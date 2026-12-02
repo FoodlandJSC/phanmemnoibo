@@ -1,0 +1,25 @@
+{
+  "name": "foodland-internal",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Hệ thống nội bộ Foodland",
+  "scripts": {
+    "dev": "pnpm --filter @foodland/web dev",
+    "build": "pnpm --filter @foodland/web build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint .",
+    "format": "prettier --write ."
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.14.0",
+    "eslint": "^9.14.0",
+    "eslint-plugin-react-hooks": "^5.0.0",
+    "globals": "^15.12.0",
+    "prettier": "^3.3.3",
+    "typescript": "^5.6.3",
+    "typescript-eslint": "^8.14.0"
+  }
+}

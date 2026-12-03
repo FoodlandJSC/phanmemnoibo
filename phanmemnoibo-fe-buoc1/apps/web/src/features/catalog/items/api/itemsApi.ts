@@ -1,11 +1,11 @@
-import type { Item } from '@foodland/shared';
-import { clone, delay } from '@/mocks/delay';
-import { ITEMS_SEED } from '@/mocks/catalogSeed';
+import type { Item, ItemInput, ItemRow } from '@foodland/shared';
+import { itemsDb } from '@/mocks/itemsDb';
 
 /** Hiện trỏ vào dữ liệu giả; khi có backend thì thay bằng http client cùng chữ ký. */
 export const itemsApi = {
-  async list(): Promise<Item[]> {
-    await delay(80);
-    return clone(ITEMS_SEED);
-  },
+  list: (): Promise<ItemRow[]> => itemsDb.list(),
+  create: (input: ItemInput): Promise<Item> => itemsDb.create(input),
+  update: (id: string, input: ItemInput): Promise<Item> => itemsDb.update(id, input),
+  remove: (id: string): Promise<void> => itemsDb.remove(id),
+  nextCode: (): Promise<string> => itemsDb.nextCode(),
 };

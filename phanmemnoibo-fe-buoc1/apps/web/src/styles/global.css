@@ -208,17 +208,6 @@ body {
   min-height: 140px;
 }
 
-.grid-footer {
-  flex: none;
-  display: flex;
-  gap: 18px;
-  padding: 3px 10px;
-  font-size: 12px;
-  background: #f6faf7;
-  border-top: 1px solid var(--fl-border);
-  border-bottom: 1px solid var(--fl-border);
-}
-
 .page-detail-tab {
   flex: none;
   padding: 4px 10px 2px;
@@ -231,62 +220,281 @@ body {
   min-height: 120px;
 }
 
+/* ---------- Thanh công cụ form chứng từ (biểu tượng trên, chữ dưới) ---------- */
+.toolbar-stacked {
+  padding: 2px 0 6px;
+  margin-bottom: 8px;
+}
+
+.toolbar-stacked .ant-btn {
+  flex-direction: column;
+  height: auto;
+  min-width: 54px;
+  padding: 3px 6px;
+  gap: 2px;
+}
+
+.toolbar-stacked .ant-btn .ant-btn-icon {
+  font-size: 17px;
+  margin: 0;
+}
+
+/* ---------- Ô chọn nhiều cột ---------- */
+.lookup-row {
+  display: flex;
+}
+
+.lookup-row > span {
+  flex: none;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding-right: 8px;
+}
+
+.lookup-head {
+  padding: 4px 12px;
+  font-weight: 600;
+  background: var(--fl-primary-soft);
+  border-bottom: 1px solid var(--fl-border);
+}
+
 /* ---------- Form đơn mua hàng ---------- */
-.po-section-title {
-  margin: 4px 0 6px;
+.po-form .ant-form-item,
+.doc-form .ant-form-item {
+  margin-bottom: 6px;
+}
+
+.po-header {
+  display: flex;
+  gap: 12px;
+  align-items: stretch;
+}
+
+.po-box {
+  margin: 0;
+  min-width: 0;
+  padding: 6px 12px 2px;
+  border: 1px solid var(--fl-border);
+  border-radius: 6px;
+}
+
+.po-box:first-child {
+  flex: 1;
+}
+
+.po-box:last-child {
+  flex: none;
+  width: 290px;
+}
+
+.po-box legend {
+  padding: 0 4px;
   font-weight: 600;
   color: var(--fl-primary);
 }
 
-.po-lines-toolbar {
+.po-row {
   display: flex;
-  gap: 4px;
-  margin-bottom: 4px;
+  gap: 8px;
+}
+
+.po-row > input {
+  flex: 1;
+}
+
+.po-supplier-code {
+  width: 220px;
+  flex: none;
+}
+
+.po-error {
+  color: #d4380d;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.po-error:empty {
+  display: none;
+}
+
+.po-row-terms .po-buyer {
+  flex: 1.4;
+}
+
+.po-row-terms .po-term {
+  flex: 1.1;
+}
+
+.po-row-terms .po-days {
+  flex: none;
+  width: 200px;
+}
+
+/* Nhãn và ô luôn cùng một hàng. */
+.po-row-terms .ant-form-item-row {
+  flex-wrap: nowrap;
+}
+
+.po-row-terms .ant-form-item-control {
+  min-width: 0;
+}
+
+/* Chế độ xem: ô bị khóa nhưng chữ vẫn phải đọc rõ. */
+.po-form .ant-input-disabled,
+.po-form .ant-picker-input > input:disabled,
+.po-form .ant-input-number-disabled .ant-input-number-input,
+.po-form .ant-select-disabled .ant-select-selection-item {
+  color: var(--fl-text);
+}
+
+.po-currency {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .po-lines {
-  height: 260px;
+  height: 250px;
+}
+
+.po-add-row {
+  height: 100%;
+  line-height: 20px;
+  padding: 0 10px;
+  color: var(--fl-muted);
+  cursor: pointer;
+  background: #fffbe6;
+}
+
+.po-remove-line {
+  border: none;
+  background: none;
+  cursor: pointer;
+  color: var(--fl-muted);
+}
+
+.po-remove-line:hover {
+  color: #d4380d;
+}
+
+.po-other {
+  height: 250px;
 }
 
 .po-totals {
-  display: flex;
-  justify-content: flex-end;
-  gap: 28px;
-  padding: 10px 4px 4px;
+  display: grid;
+  grid-template-columns: repeat(2, 300px);
+  justify-content: end;
+  column-gap: 40px;
+  row-gap: 4px;
+  padding: 8px 4px 0;
 }
 
 .po-totals .po-total-item {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
+  justify-content: space-between;
 }
 
 .po-totals .po-total-label {
-  font-size: 12px;
   color: var(--fl-muted);
 }
 
 .po-totals .po-total-value {
   font-weight: 600;
-  font-size: 14px;
 }
 
-.po-footer {
+/* ---------- Danh mục ---------- */
+.page-title {
+  flex: none;
+  margin: 0;
+  padding: 6px 10px 2px;
+  font-size: 15px;
+}
+
+.info-panel {
+  flex: none;
+  height: 190px;
+  overflow: auto;
+  margin: 0;
+  padding: 2px 10px 6px;
+  columns: 2;
+  border-top: 1px solid var(--fl-border);
+}
+
+.info-panel > div {
+  display: flex;
+  break-inside: avoid;
+  padding: 3px 0;
+}
+
+.info-panel dt {
+  width: 120px;
+  flex: none;
+  color: var(--fl-muted);
+}
+
+.info-panel dd {
+  margin: 0;
+}
+
+/* ---------- Form danh mục ---------- */
+.partner-kind {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 4px;
+}
+
+.partner-tab {
+  height: 500px;
+  overflow: auto;
+  overflow-x: hidden;
+}
+
+.form-section {
+  margin: 4px 0 6px;
+  font-weight: 600;
+  color: var(--fl-primary);
+}
+
+.form-footer {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  margin-top: 8px;
   padding-top: 10px;
   border-top: 1px solid var(--fl-border);
 }
 
-/* ---------- AG Grid: bám giao diện xanh lá dịu, mật độ gọn ---------- */
+.grid-add-row {
+  height: 100%;
+  line-height: 20px;
+  padding: 0 10px;
+  color: var(--fl-muted);
+  cursor: pointer;
+  background: #fffbe6;
+}
+
+.grid-remove-row {
+  border: none;
+  background: none;
+  cursor: pointer;
+  color: var(--fl-muted);
+}
+
+.grid-remove-row:hover {
+  color: #d4380d;
+}
+
+/* ---------- AG Grid: bám giao diện xanh lá dịu, mật độ gần MISA ---------- */
 .foodland-grid.ag-theme-quartz {
-  --ag-font-size: 13px;
+  --ag-grid-size: 4px;
+  --ag-font-size: 12px;
   --ag-font-family: inherit;
-  --ag-row-height: 28px;
-  --ag-header-height: 30px;
-  --ag-cell-horizontal-padding: 8px;
+  --ag-icon-size: 13px;
+  --ag-row-height: 22px;
+  --ag-header-height: 26px;
+  --ag-cell-horizontal-padding: 6px;
   --ag-header-background-color: #e8f3ec;
   --ag-header-foreground-color: #1f2d27;
   --ag-foreground-color: #1f2d27;
@@ -295,4 +503,204 @@ body {
   --ag-row-hover-color: rgba(47, 133, 90, 0.07);
   --ag-selected-row-background-color: rgba(47, 133, 90, 0.16);
   --ag-active-color: #2f855a;
+  /* Đường kẻ dọc giữa các cột như MISA. */
+  --ag-cell-horizontal-border: solid var(--ag-border-color);
+  --ag-header-column-separator-display: block;
+  --ag-header-column-separator-height: 100%;
+  --ag-header-column-separator-color: var(--ag-border-color);
+}
+
+.foodland-grid .header-center .ag-header-cell-label {
+  justify-content: center;
+}
+
+/* Dòng tổng ghim ở đáy lưới. */
+.foodland-grid .ag-row-pinned {
+  font-weight: 600;
+  background: #f6faf7;
+}
+
+/* ---------- Lưới cây, ô tích trong lưới, danh sách thành viên nhóm ---------- */
+.tree-toggle {
+  display: inline-block;
+  width: 16px;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  color: var(--fl-muted);
+}
+
+.foodland-grid .ag-row.tree-parent {
+  font-weight: 600;
+}
+
+.grid-check-filter {
+  width: 100%;
+  text-align: center;
+}
+
+.group-members {
+  height: 260px;
+}
+
+.group-picker {
+  height: 360px;
+}
+
+.grid-count {
+  padding: 4px 6px 8px;
+  color: var(--fl-muted);
+}
+
+/* ---------- Danh mục Vật tư hàng hóa ---------- */
+.item-tab {
+  height: 252px;
+  overflow: auto;
+  overflow-x: hidden;
+}
+
+.item-tab-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.item-tab-note {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 6px;
+  color: var(--fl-muted);
+  font-size: 12px;
+}
+
+.price-row {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.spec-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.spec-table th,
+.spec-table td {
+  border: 1px solid var(--fl-border);
+  padding: 1px 8px;
+}
+
+.spec-table th {
+  background: var(--fl-primary-soft);
+}
+
+.spec-table td:first-child,
+.spec-table td:last-child {
+  text-align: center;
+  width: 110px;
+}
+
+.spec-table td:first-child {
+  width: 36px;
+}
+
+.item-features {
+  display: flex;
+  gap: 12px;
+  height: 100%;
+}
+
+.item-features-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.item-features-text textarea.ant-input {
+  flex: 1;
+  resize: none;
+}
+
+.item-features-image {
+  width: 180px;
+}
+
+.image-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 180px;
+  margin-top: 4px;
+  border: 1px solid var(--fl-border);
+  border-radius: 6px;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.image-box img {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.item-info-tabs {
+  flex: none;
+  padding: 0 10px;
+  border-top: 1px solid var(--fl-border);
+}
+
+.item-info-tabs .ant-tabs-nav {
+  margin-bottom: 4px;
+}
+
+.item-info {
+  display: flex;
+  gap: 40px;
+  height: 160px;
+  overflow: auto;
+}
+
+.item-info > .foodland-grid {
+  flex: 1;
+}
+
+.item-info dl {
+  width: 300px;
+  margin: 0;
+}
+
+.item-info dl > div {
+  display: flex;
+  padding: 2px 0;
+}
+
+.item-info dt {
+  width: 150px;
+  flex: none;
+  color: var(--fl-muted);
+}
+
+.item-info dd {
+  margin: 0;
+}
+
+.item-info-image {
+  display: flex;
+  gap: 8px;
+}
+
+.item-info-image .image-box {
+  width: 130px;
+  height: 130px;
+  margin: 0;
+  cursor: default;
+}
+
+/* Nhãn cột phải của tab Ngầm định dài hơn. */
+.doc-form .item-prices .ant-form-item-label {
+  flex-basis: 172px !important;
 }

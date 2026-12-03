@@ -8,6 +8,7 @@ import { App } from 'antd';
 export {
   AutoComplete,
   Button,
+  Checkbox,
   Col,
   ConfigProvider,
   DatePicker,
@@ -18,10 +19,12 @@ export {
   InputNumber,
   Menu,
   Modal,
+  Radio,
   Row,
   Select,
   Space,
   Spin,
+  Table,
   Tabs,
   Tag,
   Tooltip,
@@ -36,3 +39,6 @@ export const useAppApi = App.useApp;
 
 export { Toolbar, type ToolbarAction } from './Toolbar';
 export { PeriodFilterBar, type PeriodValue } from './PeriodFilterBar';
+export { LookupSelect, type LookupColumn } from './LookupSelect';
+export { TreePickerField, type TreeOption } from './TreePickerField';
+export { NumberInput } from './NumberInput';

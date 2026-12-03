@@ -11,7 +11,7 @@
 ## Giao diện
 - Chỉ `src/shared/ui` được import `antd`. Nơi khác import từ `@/shared/ui`; cần thêm component antd thì export thêm ở đó.
 - Lưới dùng `DataGrid` ở `@/shared/grid`; truyền `defaultColDef` là hằng số khai báo ngoài component. Chỉ dùng tính năng AG Grid Community (không Enterprise: không rich select, không xuất .xlsx, không master/detail có sẵn, không nhóm hàng).
-- Giữ bố cục và hành vi giống MISA (thanh công cụ, hàng lọc cột, tab, F9/F3). Trang danh sách: vào trang chỉ **Thêm** sáng, chọn một dòng thì Sửa/Xóa/Nhân bản sáng theo dòng đó.
+- Giữ bố cục và hành vi giống MISA (thanh công cụ, hàng lọc cột, tab, F9/F3). Trang danh sách: vào trang chỉ **Thêm** sáng, chọn một dòng thì Sửa/Xóa/Nhân bản sáng theo dòng đó. Dòng đang chọn bị bộ lọc cột ẩn đi thì bỏ chọn (nút tắt, lưới chi tiết trống) `[XÁC NHẬN]` 02/12/2026.
 
 ## Dữ liệu giả → backend thật
 - Hook gọi `api/<tên>Api.ts`; hiện file này trỏ vào `src/mocks`. Khi có backend, chỉ thay thân hàm trong `api/` bằng lời gọi HTTP, giữ nguyên chữ ký.

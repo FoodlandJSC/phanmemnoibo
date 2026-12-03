@@ -1,36 +1,277 @@
-import type { Item, Supplier } from '@foodland/shared';
+import {
+  createEmptyAccountObject,
+  createEmptyItem,
+  type AccountObject,
+  type Employee,
+  type Item,
+  type ItemCategory,
+  type Unit,
+  type Warehouse,
+} from '@foodland/shared';
 
 /** Dữ liệu mẫu (giá trị giả, không phải dữ liệu thật của công ty). */
+const roundPrice = (value: number) => Math.round(value / 500) * 500;
+
+function item(
+  id: string,
+  code: string,
+  name: string,
+  unit: string,
+  purchasePrice: number,
+  vatRate: number,
+  category: string,
+  extra: Partial<Item> = {},
+): Item {
+  return {
+    ...createEmptyItem(),
+    id,
+    code,
+    name,
+    unit,
+    purchasePrice,
+    vatRate,
+    categoryCodes: [category],
+    warehouseCode: 'KHO01',
+    inventoryAccount: '1561',
+    salePrice1: roundPrice(purchasePrice * 1.25),
+    salePrice2: roundPrice(purchasePrice * 1.2),
+    salePrice3: roundPrice(purchasePrice * 1.15),
+    fixedSalePrice: roundPrice(purchasePrice * 1.1),
+    ...extra,
+  };
+}
+
 export const ITEMS_SEED: Item[] = [
-  { id: 'it-01', code: 'GAO-ST25', name: 'Gạo ST25 túi 5kg', unit: 'Túi', purchasePrice: 145000, vatRate: 5 },
-  { id: 'it-02', code: 'DAU-AN-1L', name: 'Dầu ăn thực vật chai 1L', unit: 'Chai', purchasePrice: 48000, vatRate: 8 },
-  { id: 'it-03', code: 'NUOC-MAM-500', name: 'Nước mắm 500ml', unit: 'Chai', purchasePrice: 36000, vatRate: 8 },
-  { id: 'it-04', code: 'DUONG-1KG', name: 'Đường tinh luyện 1kg', unit: 'Gói', purchasePrice: 24000, vatRate: 5 },
-  { id: 'it-05', code: 'MUOI-500', name: 'Muối i-ốt gói 500g', unit: 'Gói', purchasePrice: 6000, vatRate: 5 },
-  { id: 'it-06', code: 'MI-GOI-30', name: 'Mì gói thùng 30 gói', unit: 'Thùng', purchasePrice: 118000, vatRate: 8 },
-  { id: 'it-07', code: 'SUA-TUOI-1L', name: 'Sữa tươi hộp 1L (thùng 12)', unit: 'Thùng', purchasePrice: 360000, vatRate: 8 },
-  { id: 'it-08', code: 'TRUNG-GA-10', name: 'Trứng gà vỉ 10 quả', unit: 'Vỉ', purchasePrice: 32000, vatRate: 0 },
-  { id: 'it-09', code: 'THIT-BA-CHI', name: 'Thịt ba chỉ heo', unit: 'Kg', purchasePrice: 128000, vatRate: 0 },
-  { id: 'it-10', code: 'CA-BASA-FILLET', name: 'Cá basa phi lê', unit: 'Kg', purchasePrice: 62000, vatRate: 0 },
-  { id: 'it-11', code: 'RAU-CAI', name: 'Rau cải xanh', unit: 'Kg', purchasePrice: 18000, vatRate: 0 },
-  { id: 'it-12', code: 'CA-CHUA', name: 'Cà chua', unit: 'Kg', purchasePrice: 25000, vatRate: 0 },
-  { id: 'it-13', code: 'HANH-TAY', name: 'Hành tây', unit: 'Kg', purchasePrice: 22000, vatRate: 0 },
-  { id: 'it-14', code: 'BOT-MI-1KG', name: 'Bột mì đa dụng 1kg', unit: 'Gói', purchasePrice: 21000, vatRate: 5 },
-  { id: 'it-15', code: 'XUC-XICH-500', name: 'Xúc xích que gói 500g', unit: 'Gói', purchasePrice: 58000, vatRate: 8 },
-  { id: 'it-16', code: 'NUOC-NGOT-24', name: 'Nước ngọt lon thùng 24', unit: 'Thùng', purchasePrice: 195000, vatRate: 10 },
-  { id: 'it-17', code: 'NUOC-SUOI-24', name: 'Nước suối 500ml thùng 24', unit: 'Thùng', purchasePrice: 78000, vatRate: 8 },
-  { id: 'it-18', code: 'BANH-QUY-400', name: 'Bánh quy hộp 400g', unit: 'Hộp', purchasePrice: 52000, vatRate: 8 },
-  { id: 'it-19', code: 'CAFE-HOA-TAN', name: 'Cà phê hòa tan hộp 20 gói', unit: 'Hộp', purchasePrice: 64000, vatRate: 8 },
-  { id: 'it-20', code: 'TRA-TUI-LOC', name: 'Trà túi lọc hộp 25 gói', unit: 'Hộp', purchasePrice: 39000, vatRate: 8 },
+  item('it-01', 'GAO-ST25', 'Gạo ST25 túi 5kg', 'Túi', 145000, 5, 'GAO'),
+  item('it-02', 'DAU-AN-1L', 'Dầu ăn thực vật chai 1L', 'Chai', 48000, 8, 'GIA VI SAUCE'),
+  item('it-03', 'NUOC-MAM-500', 'Nước mắm 500ml', 'Chai', 36000, 8, 'GIA VI SAUCE'),
+  item('it-04', 'DUONG-1KG', 'Đường tinh luyện 1kg', 'Gói', 24000, 5, 'HUONG LIEU MUI'),
+  item('it-05', 'MUOI-500', 'Muối i-ốt gói 500g', 'Gói', 6000, 5, 'HUONG LIEU MUI'),
+  item('it-06', 'MI-GOI-30', 'Mì gói thùng 30 gói', 'Thùng', 118000, 8, 'NGU COC AN LIEN'),
+  item('it-07', 'SUA-TUOI-1L', 'Sữa tươi hộp 1L (thùng 12)', 'Thùng', 360000, 8, '75462'),
+  item('it-08', 'TRUNG-GA-10', 'Trứng gà vỉ 10 quả', 'Vỉ', 32000, 0, 'THUC PHAM TUOI'),
+  item('it-09', 'THIT-BA-CHI', 'Thịt ba chỉ heo', 'Kg', 128000, 0, 'THIT HEO'),
+  item('it-10', 'CA-BASA-FILLET', 'Cá basa phi lê', 'Kg', 62000, 0, 'HAI SAN DONG LANH'),
+  item('it-11', 'RAU-CAI', 'Rau cải xanh', 'Kg', 18000, 0, 'THUC PHAM TUOI'),
+  item('it-12', 'CA-CHUA', 'Cà chua', 'Kg', 25000, 0, 'THUC PHAM TUOI'),
+  item('it-13', 'HANH-TAY', 'Hành tây', 'Kg', 22000, 0, 'THUC PHAM TUOI'),
+  item('it-14', 'BOT-MI-1KG', 'Bột mì đa dụng 1kg', 'Gói', 21000, 5, 'BOT LAM BANH'),
+  item('it-15', 'XUC-XICH-500', 'Xúc xích que gói 500g', 'Gói', 58000, 8, 'THIT HEO'),
+  item('it-16', 'NUOC-NGOT-24', 'Nước ngọt lon thùng 24', 'Thùng', 195000, 10, '75462', {
+    unitConversions: [
+      { id: 'uc-1', unit: 'Lon', rate: 24, operator: '/', salePrice1: 11000, salePrice2: 10500, salePrice3: 10000, fixedSalePrice: 9500 },
+    ],
+  }),
+  item('it-17', 'NUOC-SUOI-24', 'Nước suối 500ml thùng 24', 'Thùng', 78000, 8, '75462'),
+  item('it-18', 'BANH-QUY-400', 'Bánh quy hộp 400g', 'Hộp', 52000, 8, 'BANH KEO VN'),
+  item('it-19', 'CAFE-HOA-TAN', 'Cà phê hòa tan hộp 20 gói', 'Hộp', 64000, 8, 'CA PHE COFFE'),
+  item('it-20', 'TRA-TUI-LOC', 'Trà túi lọc hộp 25 gói', 'Hộp', 39000, 8, '75462'),
 ];
 
-export const SUPPLIERS_SEED: Supplier[] = [
-  { id: 'sp-01', code: 'NCC001', name: 'Công ty Thực phẩm Hòa Bình (mẫu)', address: 'Địa chỉ mẫu 01' },
-  { id: 'sp-02', code: 'NCC002', name: 'Công ty Nông sản Xanh (mẫu)', address: 'Địa chỉ mẫu 02' },
-  { id: 'sp-03', code: 'NCC003', name: 'Công ty Thủy sản Biển Đông (mẫu)', address: 'Địa chỉ mẫu 03' },
-  { id: 'sp-04', code: 'NCC004', name: 'Cửa hàng Gạo Ba Sáu (mẫu)', address: 'Địa chỉ mẫu 04' },
-  { id: 'sp-05', code: 'NCC005', name: 'Công ty Đồ uống Sao Mai (mẫu)', address: 'Địa chỉ mẫu 05' },
-  { id: 'sp-06', code: 'NCC006', name: 'Công ty Bánh kẹo An Lạc (mẫu)', address: 'Địa chỉ mẫu 06' },
-  { id: 'sp-07', code: 'NCC007', name: 'Trang trại Trứng sữa Việt (mẫu)', address: 'Địa chỉ mẫu 07' },
-  { id: 'sp-08', code: 'NCC008', name: 'Công ty Gia vị Đại Phát (mẫu)', address: 'Địa chỉ mẫu 08' },
+/** Mặt hàng chỉ để xem danh mục; không dùng khi sinh đơn mua mẫu. */
+export const EXTRA_ITEMS_SEED: Item[] = [
+  item('it-21', 'DV-GIAO-HANG', 'Dịch vụ giao hàng (mẫu)', '', 0, 8, 'TAI SAN', {
+    type: 'service',
+    warehouseCode: null,
+    inventoryAccount: '',
+  }),
+  item('it-22', 'HANG-NGUNG', 'Mặt hàng ngừng kinh doanh (mẫu)', 'Gói', 10000, 8, 'BANH KEO VN', { isActive: false }),
 ];
+
+const supplier = (n: number, name: string, extra: Partial<AccountObject> = {}): AccountObject => {
+  const nn = String(n).padStart(2, '0');
+  return {
+    ...createEmptyAccountObject('vendor'),
+    id: `sp-${nn}`,
+    code: `NCC0${nn}`,
+    name,
+    address: `Địa chỉ mẫu ${nn}`,
+    taxCode: `00000000${nn}`,
+    phone: `0000 000 0${nn}`,
+    groupCodes: ['Nhà cung cấp'],
+    ...extra,
+  };
+};
+
+export const SUPPLIERS_SEED: AccountObject[] = [
+  supplier(1, 'Công ty Thực phẩm Hòa Bình (mẫu)', {
+    paymentTerm: 'DK005',
+    creditDays: 30,
+    buyerId: 'em-01',
+    email: 'ncc001@example.com',
+    contactName: 'Người liên hệ mẫu',
+    bankAccounts: [
+      { id: 'ba-1', accountNumber: '000000001', bankName: 'Ngân hàng mẫu', branch: 'Chi nhánh mẫu', province: 'Tỉnh mẫu' },
+    ],
+  }),
+  supplier(2, 'Công ty Nông sản Xanh (mẫu)'),
+  supplier(3, 'Công ty Thủy sản Biển Đông (mẫu)'),
+  // Vừa là nhà cung cấp vừa là khách hàng.
+  supplier(4, 'Cửa hàng Gạo Ba Sáu (mẫu)', { isCustomer: true }),
+  supplier(5, 'Công ty Đồ uống Sao Mai (mẫu)'),
+  supplier(6, 'Công ty Bánh kẹo An Lạc (mẫu)'),
+  supplier(7, 'Trang trại Trứng sữa Việt (mẫu)'),
+  supplier(8, 'Công ty Gia vị Đại Phát (mẫu)'),
+  supplier(9, 'Cá nhân bán rau (mẫu)', { isOrganization: false, taxCode: '', groupCodes: [] }),
+  supplier(10, 'Cơ sở ngừng giao dịch (mẫu)', { isActive: false }),
+];
+
+const customer = (n: number, name: string, group: string, extra: Partial<AccountObject> = {}): AccountObject => {
+  const nn = String(n).padStart(2, '0');
+  return {
+    ...createEmptyAccountObject('customer'),
+    id: `cu-${nn}`,
+    code: `KH0${nn}`,
+    name,
+    address: `Địa chỉ khách mẫu ${nn}`,
+    taxCode: `11000000${nn}`,
+    phone: `0000 111 0${nn}`,
+    groupCodes: [group],
+    salesPersonId: `em-0${(n % 8) + 1}`,
+    contactName: `Liên hệ mẫu ${nn}`,
+    contactTitle: n % 2 === 0 ? 'Quản lý' : 'Bếp trưởng',
+    ...extra,
+  };
+};
+
+export const CUSTOMERS_SEED: AccountObject[] = [
+  customer(1, 'Nhà hàng Hoa Sen (mẫu)', 'Cửa hàng ăn uống', {
+    paymentTerm: 'DK004',
+    creditDays: 15,
+    email: 'kh001@example.com',
+    invoiceRecipientName: 'Người nhận hóa đơn mẫu',
+    invoiceRecipientEmail: 'hoadon@example.com',
+  }),
+  customer(2, 'Khách sạn Biển Xanh (mẫu)', 'Khách sạn Hotel'),
+  customer(3, 'Khu nghỉ dưỡng Đồi Thông (mẫu)', 'Khu nghỉ dưỡng'),
+  customer(4, 'Quán cơm Văn Phòng Số 4 (mẫu)', 'Cơm văn phòng'),
+  customer(5, 'Bếp ăn Trường Mẫu (mẫu)', 'Trường đại học'),
+  customer(6, 'Nhà hàng Lẩu Phố (mẫu)', 'Lẩu nướng'),
+  customer(7, 'Homestay Lưng Đồi (mẫu)', 'Nhà nghỉ Homestay'),
+  customer(8, 'Nhà hàng Chay An Nhiên (mẫu)', 'Nha hang Chay'),
+  customer(9, 'Cá nhân mua lẻ (mẫu)', 'Nhà hàng quán ăn', {
+    isOrganization: false,
+    taxCode: '',
+    contactName: '',
+    contactTitle: '',
+  }),
+  customer(10, 'Quán đã đóng cửa (mẫu)', 'Cửa hàng ăn uống', { isActive: false }),
+];
+
+export const ACCOUNT_OBJECTS_SEED: AccountObject[] = [...SUPPLIERS_SEED, ...CUSTOMERS_SEED];
+
+export const EMPLOYEES_SEED: Employee[] = Array.from({ length: 8 }, (_, i) => {
+  const nn = String(i + 1).padStart(2, '0');
+  return {
+    id: `em-${nn}`,
+    code: `NV0${nn}`,
+    name: `Nhân viên mẫu ${nn}`,
+    department: i % 2 === 0 ? 'Bộ phận mẫu A' : 'Bộ phận mẫu B',
+    mobile: `0000 000 1${nn}`,
+  };
+});
+
+export const WAREHOUSES_SEED: Warehouse[] = [
+  { id: 'wh-01', code: 'KHO01', name: 'Kho mẫu A' },
+  { id: 'wh-02', code: 'KHO02', name: 'Kho mẫu B' },
+  { id: 'wh-03', code: 'KHO03', name: 'Kho mẫu C' },
+];
+
+type SeedCategory = [code: string, name: string, children?: SeedCategory[]];
+
+/** Nhóm vật tư mẫu, một phần chép từ ảnh MISA. */
+const CATEGORY_TREE: SeedCategory[] = [
+  ['75462', 'PHA CHE DO UONG'],
+  [
+    'BANH KEO',
+    'BANH KEO',
+    [
+      ['BANH KEO BRAND', 'BANH KEO nhan hieu'],
+      ['BANH KEO DONG LANH', 'BANH KEO DONG LANH'],
+      ['BANH KEO NK', 'BANH KEO NK'],
+      ['BANH KEO TRANG TRI', 'BANH KEO TRANG TRI'],
+      ['BANH KEO VN', 'BANH KEO VIET NAM'],
+      ['BANH TUOI HANG NGAY', 'BANH TUOI HANG NGAY'],
+      ['BIM BIM SNACK', 'BIM BIM SNACK'],
+      ['KEM BANH KEM', 'KEM BANH KEM'],
+      ['KEO CAO SU GUM', 'KEO CAO SU'],
+      ['MUT OMAI', 'MUT OMAI TRAI CAY CHE BIEN'],
+      ['NGU COC AN LIEN', 'NGU COC AN LIEN'],
+      ['NTP', 'NTP'],
+      ['TRAI CAY SAY AN LIEN', 'TRAI CAY HAT SAY AN LIEN'],
+    ],
+  ],
+  [
+    'BAO BI',
+    'BAO BI',
+    [
+      ['BAO BI GIAY', 'BAO BI GIAY'],
+      ['BAO BI HOP XOP', 'BAO BI HOP XOP'],
+    ],
+  ],
+  [
+    'BO SUA SAN PHAM',
+    'BO SUA SAN PHAM',
+    [
+      ['BO BUTTER', 'BO BUTTER'],
+      ['KEM TUOI CHE BIEN', 'KEM TUOI CHE BIEN'],
+      ['MERCI', 'TP MERCI'],
+      ['PHOMAI', 'PHOMAI'],
+      ['SUA CHE BIEN', 'SUA KET HOP VOI THUC PHAM'],
+      ['SUA CHUA', 'SUA CHUA UONG'],
+      ['SUA MILK', 'SUA MILK'],
+      ['VINAMILK', 'VINAMILK'],
+    ],
+  ],
+  [
+    'BRAND SUPLY',
+    'BRAND SUPLY NHÃN HIỆU',
+    [
+      ['CAMPAGNA', 'CAMPAGNA'],
+      ['CHINA FOOD', 'THUC PHAM TRUNG QUOC'],
+      ['DSHINING', 'DSHINING'],
+      ['FOBE', 'FOBE'],
+      ['INDIAN FOOD', 'THUC PHAM AN DO'],
+      ['JAPAN FOOD', 'THUC PHAM NHAT BAN'],
+      ['JAPAN HANG NHAT', 'HANG HOA NHAT BAN'],
+      ['JINHYUN', 'JINHYUN HAN QUOC'],
+      ['KOREAN FOOD', 'HAN QUOC KOREAN FOOD'],
+      ['MALAY FOOD', 'THỰC PHẨM MALAY'],
+      ['THAI LAN FOOD', 'THUC PHAM THÁI'],
+    ],
+  ],
+  ['BOT LAM BANH', 'BOT LAM BANH'],
+  ['CA PHE COFFE', 'CA PHE COFFE'],
+  ['GAO', 'GAO'],
+  ['GIA VI SAUCE', 'GIA VI SAUCE'],
+  ['HAI SAN DONG LANH', 'HAI SAN DONG LANH'],
+  ['HUONG LIEU MUI', 'HUONG LIEU MUI'],
+  ['TAI SAN', 'TAI SAN'],
+  ['THIT HEO', 'THIT HEO'],
+  ['THUC PHAM TUOI', 'THUC PHAM TUOI'],
+];
+
+function flattenCategories(nodes: SeedCategory[], parentId: string | null): ItemCategory[] {
+  return nodes.flatMap(([code, name, children = []], i) => {
+    const id = `${parentId ?? 'ic'}-${i + 1}`;
+    return [{ id, code, name, parentId, isActive: true }, ...flattenCategories(children, id)];
+  });
+}
+
+export const ITEM_CATEGORIES_SEED: ItemCategory[] = flattenCategories(CATEGORY_TREE, null);
+
+/** Chép phần nhìn thấy trong ảnh MISA (MISA có 73 đơn vị); "Kg", "Chai" viết hoa cho khớp dữ liệu mẫu. */
+const UNIT_NAMES: [name: string, description?: string][] = [
+  ['banh'], ['Bánh'], ['Bao'], ['Bìa'], ['Bịch'], ['Bình'], ['Bó'], ['Bộ'], ['bông'], ['Cái'], ['Can'],
+  ['Cành'], ['Cây'], ['Chai'], ['Chiếc'], ['Chuyến'], ['cm', 'Xentimét'], ['Cốc'], ['Con'], ['Cuốn'],
+  ['Cuộn'], ['Điếu'], ['dm', 'Đêximét'], ['đôi'], ['g', 'Gam'], ['gam'], ['Giờ'], ['goi'], ['Gói'], ['gr'],
+  ['Hộp'], ['Hũ'], ['Két'], ['Kg', 'Kilôgam'], ['Khay', 'Khay'], ['Khối'], ['Kwh', 'Kilôoát/giờ'], ['Lon'],
+  ['Lọ'], ['Lốc'], ['Thùng'], ['Túi'], ['Vỉ'],
+];
+
+export const UNITS_SEED: Unit[] = UNIT_NAMES.map(([name, description = ''], i) => ({
+  id: `un-${i + 1}`,
+  name,
+  description,
+  isActive: true,
+}));

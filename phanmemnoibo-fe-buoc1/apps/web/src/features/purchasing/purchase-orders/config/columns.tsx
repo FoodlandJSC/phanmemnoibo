@@ -1,36 +1,31 @@
-import type { ColDef, ICellRendererParams } from 'ag-grid-community';
+import type { ColDef } from 'ag-grid-community';
 import {
   PURCHASE_ORDER_STATUS_LABEL,
   type PurchaseOrderStatus,
   type PurchaseOrderSummary,
 } from '@foodland/shared';
-import { Tag } from '@/shared/ui';
 import { fmtDate, fmtNumber } from '@/shared/lib/format';
 
-function StatusCell({ value }: ICellRendererParams<PurchaseOrderSummary, PurchaseOrderStatus>) {
-  if (!value) return null;
-  return (
-    <Tag color={value === 'completed' ? 'success' : 'warning'} style={{ marginInlineEnd: 0 }}>
-      {PURCHASE_ORDER_STATUS_LABEL[value]}
-    </Tag>
-  );
-}
+/** Dòng của lưới danh sách; dòng tổng ghim ở đáy có thêm `totalLabel`. */
+export type PurchaseOrderGridRow = PurchaseOrderSummary & { totalLabel?: string };
 
 // Giá trị là chuỗi yyyy-mm-dd: để bộ lọc ngày so sánh trên giá trị gốc, chỉ định dạng khi hiển thị.
-const dateColumn: Partial<ColDef<PurchaseOrderSummary>> = {
+const dateColumn: Partial<ColDef<PurchaseOrderGridRow>> = {
   cellDataType: 'dateString',
   valueFormatter: (p) => fmtDate(p.value as string | null),
   width: 175,
+  cellStyle: { textAlign: 'center' },
+  headerClass: 'header-center',
 };
 
 /** Cột lưới danh sách Đơn mua hàng (theo ảnh MISA). */
-export const purchaseOrderColumns: ColDef<PurchaseOrderSummary>[] = [
+export const purchaseOrderColumns: ColDef<PurchaseOrderGridRow>[] = [
   {
     field: 'status',
     headerName: 'Tình trạng',
     width: 130,
-    cellRenderer: StatusCell,
-    valueFormatter: (p) => (p.value ? PURCHASE_ORDER_STATUS_LABEL[p.value as PurchaseOrderStatus] : ''),
+    valueFormatter: (p) =>
+      p.data?.totalLabel ?? (p.value ? PURCHASE_ORDER_STATUS_LABEL[p.value as PurchaseOrderStatus] : ''),
     filterValueGetter: (p) => (p.data ? PURCHASE_ORDER_STATUS_LABEL[p.data.status] : ''),
   },
   { field: 'orderDate', headerName: 'Ngày đơn hàng', ...dateColumn },
@@ -46,6 +41,5 @@ export const purchaseOrderColumns: ColDef<PurchaseOrderSummary>[] = [
     filter: 'agNumberColumnFilter',
     valueFormatter: (p) => fmtNumber(p.value as number),
   },
+  { field: 'cukcukNo', headerName: 'Số chứng từ CUKCUK', width: 190 },
 ];
-
-export const purchaseOrderGridDefaultColDef: ColDef = {};

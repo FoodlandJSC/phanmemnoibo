@@ -1,5 +1,6 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
+  CopyOutlined,
   DeleteOutlined,
   EditOutlined,
   EyeOutlined,
@@ -9,31 +10,37 @@ import {
   MessageOutlined,
   PlusOutlined,
 } from '@ant-design/icons';
-import type { ColDef, GridApi, GridReadyEvent, ModelUpdatedEvent } from 'ag-grid-community';
-import type { PurchaseOrderListParams, PurchaseOrderStatus, PurchaseOrderSummary } from '@foodland/shared';
-import { DataGrid } from '@/shared/grid';
+import type { ColDef } from 'ag-grid-community';
+import {
+  PURCHASE_ORDER_STATUS_LABEL,
+  type PurchaseOrderListParams,
+  type PurchaseOrderStatus,
+} from '@foodland/shared';
+import { DataGrid, useListGrid } from '@/shared/grid';
 import { useHotkey } from '@/shared/hooks/useHotkey';
 import { downloadCsv } from '@/shared/lib/download';
-import { fmtNumber, ISO_DATE } from '@/shared/lib/format';
+import { ISO_DATE } from '@/shared/lib/format';
 import { getPeriodRange } from '@/shared/lib/period';
 import { PeriodFilterBar, Select, Toolbar, useAppApi, type PeriodValue, type ToolbarAction } from '@/shared/ui';
 import { PurchaseOrderFormModal, type FormMode } from '../components/PurchaseOrderFormModal';
-import { purchaseOrderColumns } from '../config/columns';
-import { buildLineColumns } from '../config/lineColumns';
+import { purchaseOrderColumns, type PurchaseOrderGridRow } from '../config/columns';
+import { buildLineColumns, buildLineTotalRow } from '../config/lineColumns';
 import { useDeletePurchaseOrder, usePurchaseOrder, usePurchaseOrders } from '../hooks/usePurchaseOrders';
 
 type StatusFilter = PurchaseOrderStatus | 'all';
 
 const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
   { value: 'all', label: 'Tất cả' },
-  { value: 'pending', label: 'Chưa thực hiện' },
-  { value: 'completed', label: 'Hoàn thành' },
+  ...(Object.keys(PURCHASE_ORDER_STATUS_LABEL) as PurchaseOrderStatus[]).map((value) => ({
+    value,
+    label: PURCHASE_ORDER_STATUS_LABEL[value],
+  })),
 ];
 
 const GRID_DEFAULT_COL_DEF: ColDef = {};
 const DETAIL_DEFAULT_COL_DEF: ColDef = { filter: false, floatingFilter: false };
 const LINE_COLUMNS = buildLineColumns({ editable: false });
-const ROW_SELECTION = { mode: 'singleRow', checkboxes: false, enableClickSelection: true } as const;
+const sumAmount = (row: PurchaseOrderGridRow) => row.totalAmount;
 
 function createInitialFilter(): PeriodValue {
   const [from, to] = getPeriodRange('thisMonth');
@@ -49,27 +56,35 @@ interface FormState {
   mode: FormMode;
   id: string | null;
   nonce: number;
+  siblingIds: string[];
 }
 
 /** Danh sách Đơn mua hàng: lưới chính phía trên, chi tiết dòng hàng của đơn đang chọn phía dưới. */
 export function PurchaseOrdersPage() {
   const { message, modal } = useAppApi();
-  const gridApiRef = useRef<GridApi<PurchaseOrderSummary> | null>(null);
+  const { apiRef, selectedId, setSelectedId, stats, visibleIds, gridProps } =
+    useListGrid<PurchaseOrderGridRow>(sumAmount);
 
   const [filter, setFilter] = useState<PeriodValue>(createInitialFilter);
   const [status, setStatus] = useState<StatusFilter>('all');
   const [applied, setApplied] = useState<PurchaseOrderListParams>(() => toParams(createInitialFilter(), 'all'));
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [stats, setStats] = useState({ count: 0, sum: 0 });
-  const [formState, setFormState] = useState<FormState>({ open: false, mode: 'create', id: null, nonce: 0 });
+  const [formState, setFormState] = useState<FormState>({
+    open: false,
+    mode: 'create',
+    id: null,
+    nonce: 0,
+    siblingIds: [],
+  });
 
   const list = usePurchaseOrders(applied);
   const selectedOrder = usePurchaseOrder(selectedId);
   const deleteMutation = useDeletePurchaseOrder();
 
   const openForm = useCallback((mode: FormMode, id: string | null = null) => {
-    setFormState((prev) => ({ open: true, mode, id, nonce: prev.nonce + 1 }));
-  }, []);
+    // Thứ tự đang hiển thị trên lưới, cho nút Trước/Sau trong form.
+    const siblingIds = visibleIds();
+    setFormState((prev) => ({ open: true, mode, id, nonce: prev.nonce + 1, siblingIds }));
+  }, [visibleIds]);
   const closeForm = useCallback(() => setFormState((prev) => ({ ...prev, open: false })), []);
 
   const openCreate = useCallback(() => openForm('create'), [openForm]);
@@ -106,9 +121,9 @@ export function PurchaseOrdersPage() {
   };
 
   const handleExport = () => {
-    const api = gridApiRef.current;
+    const api = apiRef.current;
     if (!api) return;
-    downloadCsv('don-mua-hang', api.getDataAsCsv() ?? '');
+    downloadCsv('don-mua-hang', api.getDataAsCsv({ skipPinnedBottom: true }) ?? '');
   };
 
   const notReady = () => message.info('Chức năng này chưa làm ở bước đầu.');
@@ -118,6 +133,7 @@ export function PurchaseOrdersPage() {
     { key: 'add', label: 'Thêm', icon: <PlusOutlined />, title: 'Thêm (F9)', onClick: openCreate },
     { key: 'view', label: 'Chi tiết', icon: <EyeOutlined />, disabled: !hasSelection, onClick: () => openForm('view', selectedId) },
     { key: 'edit', label: 'Sửa', icon: <EditOutlined />, disabled: !hasSelection, onClick: () => openForm('edit', selectedId) },
+    { key: 'duplicate', label: 'Nhân bản', icon: <CopyOutlined />, disabled: !hasSelection, onClick: () => openForm('create', selectedId) },
     { key: 'delete', label: 'Xóa', icon: <DeleteOutlined />, danger: true, disabled: !hasSelection, onClick: handleDelete },
     { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất file CSV (mở được bằng Excel)', onClick: handleExport },
     { key: 'email', label: 'Gửi email', icon: <MailOutlined />, disabled: !hasSelection, onClick: notReady },
@@ -126,30 +142,16 @@ export function PurchaseOrdersPage() {
       key: 'clear-filter',
       label: 'Bỏ lọc cột',
       icon: <FilterOutlined />,
-      onClick: () => gridApiRef.current?.setFilterModel(null),
+      onClick: () => apiRef.current?.setFilterModel(null),
     },
   ];
 
-  const handleGridReady = (event: GridReadyEvent<PurchaseOrderSummary>) => {
-    gridApiRef.current = event.api;
-  };
-
-  const updateStats = useCallback((event: ModelUpdatedEvent<PurchaseOrderSummary>) => {
-    let count = 0;
-    let sum = 0;
-    event.api.forEachNodeAfterFilter((node) => {
-      count += 1;
-      sum += node.data?.totalAmount ?? 0;
-    });
-    setStats((prev) => (prev.count === count && prev.sum === sum ? prev : { count, sum }));
-  }, []);
-
-  const handleSelectionChanged = useCallback(() => {
-    const row = gridApiRef.current?.getSelectedRows()[0];
-    setSelectedId(row ? row.id : null);
-  }, []);
-
   const detailLines = useMemo(() => (selectedId ? selectedOrder.data?.lines ?? [] : []), [selectedId, selectedOrder.data]);
+  const detailTotalRow = useMemo(() => [buildLineTotalRow(detailLines)], [detailLines]);
+  const totalRow = useMemo(
+    () => [{ id: '__total__', totalLabel: `Số dòng = ${stats.count}`, totalAmount: stats.sum } as PurchaseOrderGridRow],
+    [stats],
+  );
 
   return (
     <div className="page">
@@ -160,27 +162,15 @@ export function PurchaseOrdersPage() {
       </PeriodFilterBar>
 
       <div className="page-grid">
-        <DataGrid<PurchaseOrderSummary>
+        <DataGrid<PurchaseOrderGridRow>
+          {...gridProps}
           rowData={list.data ?? []}
           columnDefs={purchaseOrderColumns}
           defaultColDef={GRID_DEFAULT_COL_DEF}
-          getRowId={(params) => params.data.id}
-          rowSelection={ROW_SELECTION}
+          pinnedBottomRowData={totalRow}
           loading={list.isFetching}
-          onGridReady={handleGridReady}
-          onModelUpdated={updateStats}
-          onSelectionChanged={handleSelectionChanged}
-          onRowDoubleClicked={(event) => event.data && openForm('edit', event.data.id)}
+          onRowDoubleClicked={(event) => event.data && !event.node.rowPinned && openForm('edit', event.data.id)}
         />
-      </div>
-
-      <div className="grid-footer">
-        <span>
-          Số dòng: <b>{fmtNumber(stats.count)}</b>
-        </span>
-        <span>
-          Tổng giá trị đơn hàng: <b>{fmtNumber(stats.sum)}</b>
-        </span>
       </div>
 
       <div className="page-detail-tab">Chi tiết</div>
@@ -189,6 +179,7 @@ export function PurchaseOrdersPage() {
           rowData={detailLines}
           columnDefs={LINE_COLUMNS}
           defaultColDef={DETAIL_DEFAULT_COL_DEF}
+          pinnedBottomRowData={detailTotalRow}
           getRowId={(params) => params.data.id}
           loading={selectedId !== null && selectedOrder.isFetching}
         />
@@ -196,9 +187,11 @@ export function PurchaseOrdersPage() {
 
       {formState.open && (
         <PurchaseOrderFormModal
-          key={formState.nonce}
+          formKey={formState.nonce}
           mode={formState.mode}
           id={formState.id}
+          siblingIds={formState.siblingIds}
+          onOpen={openForm}
           onClose={closeForm}
         />
       )}

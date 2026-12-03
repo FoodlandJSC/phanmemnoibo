@@ -4,13 +4,16 @@ import {
   computeLine,
   computeTotals,
   uid,
+  PAYMENT_TERMS,
+  resolvePurchaseOrderStatus,
   type PurchaseOrder,
   type PurchaseOrderInput,
   type PurchaseOrderLine,
   type PurchaseOrderListParams,
+  type PurchaseOrderManualStatus,
   type PurchaseOrderSummary,
 } from '@foodland/shared';
-import { ITEMS_SEED, SUPPLIERS_SEED } from './catalogSeed';
+import { EMPLOYEES_SEED, ITEMS_SEED, SUPPLIERS_SEED, WAREHOUSES_SEED } from './catalogSeed';
 import { clone, delay } from './delay';
 import { mulberry32, pick } from './random';
 
@@ -23,7 +26,13 @@ function seedOrders(): PurchaseOrder[] {
 
   for (let i = 0; i < ORDER_COUNT; i++) {
     const supplier = pick(rnd, SUPPLIERS_SEED);
-    const completed = rnd() > 0.4;
+    const roll = rnd();
+    const manualStatus: PurchaseOrderManualStatus | null = roll > 0.85 ? 'inProgress' : roll > 0.8 ? 'cancelled' : null;
+    // Giả lập việc đã có chứng từ mua tham chiếu tới đơn (chưa có mock chứng từ mua).
+    const hasPurchaseVoucher = manualStatus === 'inProgress' || (manualStatus === null && roll > 0.3);
+    const warehouse = pick(rnd, WAREHOUSES_SEED);
+    const term = pick(rnd, PAYMENT_TERMS);
+    const buyer = pick(rnd, EMPLOYEES_SEED);
     const lineCount = 1 + Math.floor(rnd() * 4);
     const orderDate = today.subtract(Math.floor(i * 1.3), 'day');
 
@@ -37,14 +46,16 @@ function seedOrders(): PurchaseOrder[] {
         specCode: '',
         unit: item.unit,
         quantity,
-        receivedQuantity: completed ? quantity : 0,
+        receivedQuantity: !hasPurchaseVoucher ? 0 : manualStatus === 'inProgress' ? Math.floor(quantity / 2) : quantity,
         unitPriceAfterTax: 0,
         unitPrice: item.purchasePrice,
         amount: 0,
         discountRate: rnd() > 0.8 ? 2 : 0,
         discountAmount: 0,
-        vatRate: item.vatRate,
+        vatRate: item.vatRate ?? 0,
         vatAmount: 0,
+        warehouseCode: warehouse.code,
+        expectedDate: orderDate.add(3, 'day').format(ISO_DATE),
       });
     });
 
@@ -57,8 +68,19 @@ function seedOrders(): PurchaseOrder[] {
       supplierCode: supplier.code,
       supplierName: supplier.name,
       supplierAddress: supplier.address,
+      supplierTaxCode: supplier.taxCode,
       description: `Mua hàng từ ${supplier.name}`,
-      status: completed ? 'completed' : 'pending',
+      buyerId: buyer.id,
+      paymentTerm: term.code,
+      creditDays: term.creditDays,
+      currencyCode: 'VND',
+      exchangeRate: 1,
+      deliveryPlace: '',
+      otherTerms: '',
+      cukcukNo: '',
+      manualStatus,
+      hasPurchaseVoucher,
+      status: resolvePurchaseOrderStatus(manualStatus, hasPurchaseVoucher),
       totalAmount: computeTotals(lines).payableAmount,
       lines,
     });
@@ -86,6 +108,22 @@ function assertUniqueOrderNo(orderNo: string, exceptId?: string) {
  * Khi có backend thật, thay lớp gọi trong features/.../api bằng http client cùng chữ ký.
  */
 export const purchaseOrdersDb = {
+  /** Nhà cung cấp đã có đơn mua chưa (để chặn xóa trong danh mục). */
+  hasSupplier(supplierId: string): boolean {
+    return orders.some((o) => o.supplierId === supplierId);
+  },
+
+  hasItem(itemCode: string): boolean {
+    return orders.some((o) => o.lines.some((l) => l.itemCode === itemCode));
+  },
+
+  renameItem(oldCode: string, newCode: string): void {
+    orders = orders.map((o) => ({
+      ...o,
+      lines: o.lines.map((l) => (l.itemCode === oldCode ? { ...l, itemCode: newCode } : l)),
+    }));
+  },
+
   async list(params: PurchaseOrderListParams): Promise<PurchaseOrderSummary[]> {
     await delay();
     return orders
@@ -114,6 +152,8 @@ export const purchaseOrdersDb = {
       ...input,
       id: `po-${uid()}`,
       lines,
+      hasPurchaseVoucher: false,
+      status: resolvePurchaseOrderStatus(input.manualStatus, false),
       totalAmount: computeTotals(lines).payableAmount,
     };
     orders = [order, ...orders];
@@ -122,10 +162,18 @@ export const purchaseOrdersDb = {
 
   async update(id: string, input: PurchaseOrderInput): Promise<PurchaseOrder> {
     await delay();
-    if (!orders.some((o) => o.id === id)) throw new Error('Không tìm thấy đơn mua hàng.');
+    const current = orders.find((o) => o.id === id);
+    if (!current) throw new Error('Không tìm thấy đơn mua hàng.');
     assertUniqueOrderNo(input.orderNo, id);
     const lines = input.lines.map(computeLine);
-    const order: PurchaseOrder = { ...input, id, lines, totalAmount: computeTotals(lines).payableAmount };
+    const order: PurchaseOrder = {
+      ...input,
+      id,
+      lines,
+      hasPurchaseVoucher: current.hasPurchaseVoucher,
+      status: resolvePurchaseOrderStatus(input.manualStatus, current.hasPurchaseVoucher),
+      totalAmount: computeTotals(lines).payableAmount,
+    };
     orders = orders.map((o) => (o.id === id ? order : o));
     return clone(order);
   },
@@ -134,9 +182,9 @@ export const purchaseOrdersDb = {
     await delay();
     const found = orders.find((o) => o.id === id);
     if (!found) throw new Error('Không tìm thấy đơn mua hàng.');
-    // [GIẢ ĐỊNH] Đơn đã có số lượng nhận (đã có chứng từ nhập) thì không cho xóa.
-    if (found.lines.some((l) => l.receivedQuantity > 0)) {
-      throw new Error('Đơn hàng đã có số lượng nhận, không thể xóa.');
+    // [GIẢ ĐỊNH] Đơn đã có chứng từ mua tham chiếu thì không cho xóa.
+    if (found.hasPurchaseVoucher) {
+      throw new Error('Đơn hàng đã có chứng từ mua tham chiếu, không thể xóa.');
     }
     orders = orders.filter((o) => o.id !== id);
   },

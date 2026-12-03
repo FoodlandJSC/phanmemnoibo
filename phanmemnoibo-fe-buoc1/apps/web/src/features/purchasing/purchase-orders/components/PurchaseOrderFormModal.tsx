@@ -1,43 +1,108 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { CellValueChangedEvent, ColDef } from 'ag-grid-community';
+import {
+  ArrowLeftOutlined,
+  ArrowRightOutlined,
+  CloseCircleOutlined,
+  DeleteOutlined,
+  EditOutlined,
+  FileAddOutlined,
+  FileTextOutlined,
+  MailOutlined,
+  PlusOutlined,
+  PrinterOutlined,
+  QuestionCircleOutlined,
+  ReloadOutlined,
+  SaveOutlined,
+  SearchOutlined,
+  ToolOutlined,
+  UndoOutlined,
+} from '@ant-design/icons';
+import type { CellValueChangedEvent, ColDef, RowClickedEvent } from 'ag-grid-community';
 import type { Dayjs } from 'dayjs';
 import {
   computeLine,
   computeTotals,
   createEmptyPurchaseOrderLine,
+  isManualPurchaseOrderStatus,
   PURCHASE_ORDER_STATUS_LABEL,
+  uid,
   type PurchaseOrderInput,
   type PurchaseOrderLine,
   type PurchaseOrderStatus,
+  type AccountObject,
 } from '@foodland/shared';
+import { EmployeeSelect } from '@/features/catalog/employees';
 import { useItems } from '@/features/catalog/items';
-import { useSuppliers } from '@/features/catalog/suppliers';
+import { PaymentTermSelect } from '@/features/catalog/payment-terms';
+import { SupplierFormModal, supplierLookupColumns, useSuppliers } from '@/features/catalog/suppliers';
+import { useWarehouses } from '@/features/catalog/warehouses';
 import { DataGrid } from '@/shared/grid';
 import dayjs from '@/shared/lib/dayjs';
 import { fmtNumber, ISO_DATE } from '@/shared/lib/format';
-import { Button, Col, DatePicker, Form, Input, Modal, Row, Select, Spin, useAppApi } from '@/shared/ui';
+import {
+  Button,
+  DatePicker,
+  Form,
+  Input,
+  InputNumber,
+  LookupSelect,
+  Modal,
+  Select,
+  Spin,
+  Tabs,
+  Toolbar,
+  useAppApi,
+  type ToolbarAction,
+} from '@/shared/ui';
 import { purchaseOrdersApi } from '../api/purchaseOrdersApi';
-import { buildLineColumns } from '../config/lineColumns';
-import { usePurchaseOrder, useSavePurchaseOrder } from '../hooks/usePurchaseOrders';
+import { buildLineColumns, buildLineTotalRow } from '../config/lineColumns';
+import { useDeletePurchaseOrder, usePurchaseOrder, useSavePurchaseOrder } from '../hooks/usePurchaseOrders';
 
 export type FormMode = 'create' | 'edit' | 'view';
 
 interface FormValues {
   supplierId?: string;
+  supplierName: string;
   supplierAddress: string;
+  supplierTaxCode: string;
+  description: string;
+  buyerId: string | null;
+  paymentTerm: string | null;
+  creditDays: number | null;
   orderNo: string;
   orderDate: Dayjs;
   deliveryDate: Dayjs | null;
   status: PurchaseOrderStatus;
-  description: string;
+  currencyCode: string;
+  exchangeRate: number;
+  deliveryPlace: string;
+  otherTerms: string;
 }
+
+const EMPTY_VALUES = {
+  supplierId: undefined,
+  supplierName: '',
+  supplierAddress: '',
+  supplierTaxCode: '',
+  description: '',
+  buyerId: null,
+  paymentTerm: null,
+  creditDays: null,
+  deliveryDate: null,
+  status: 'pending',
+  currencyCode: 'VND',
+  exchangeRate: 1,
+  deliveryPlace: '',
+  otherTerms: '',
+} satisfies Partial<FormValues>;
+
+const getId = (supplier: AccountObject) => supplier.id;
+const getCode = (supplier: AccountObject) => supplier.code;
 
 const LINES_DEFAULT_COL_DEF: ColDef = { filter: false, floatingFilter: false, sortable: false };
 
-const STATUS_OPTIONS = (Object.keys(PURCHASE_ORDER_STATUS_LABEL) as PurchaseOrderStatus[]).map((value) => ({
-  value,
-  label: PURCHASE_ORDER_STATUS_LABEL[value],
-}));
+/** Dòng "Bấm vào đây để thêm mới" ở cuối lưới, không thuộc dữ liệu đơn hàng. */
+const ADD_ROW: PurchaseOrderLine = { ...createEmptyPurchaseOrderLine(), id: '__add__' };
 
 const TITLE: Record<FormMode, string> = {
   create: 'Thêm Đơn mua hàng',
@@ -47,95 +112,157 @@ const TITLE: Record<FormMode, string> = {
 
 interface PurchaseOrderFormModalProps {
   mode: FormMode;
+  /** Đơn đang xem/sửa; với "create" là đơn được nhân bản (null = form trống). */
   id: string | null;
+  /** Đổi mỗi lần chuyển đơn hoặc chuyển chế độ để form khởi tạo lại. */
+  formKey: number;
+  /** Thứ tự các đơn trên lưới danh sách, dùng cho nút Trước/Sau. */
+  siblingIds: string[];
+  onOpen: (mode: FormMode, id?: string | null) => void;
   onClose: () => void;
 }
 
 /**
  * Vỏ Modal. Nội dung form nằm ở component con để useForm luôn gắn với một <Form> đã được render.
- * Trang cha mount component này khi mở và đổi `key` mỗi lần mở để form luôn khởi tạo mới.
+ * Trang cha giữ Modal mở và đổi `formKey` khi cần khởi tạo lại form.
  */
-export function PurchaseOrderFormModal({ mode, id, onClose }: PurchaseOrderFormModalProps) {
+export function PurchaseOrderFormModal({ formKey, ...props }: PurchaseOrderFormModalProps) {
   return (
     <Modal
       open
-      title={TITLE[mode]}
-      width="min(1100px, 95vw)"
+      title={TITLE[props.mode]}
+      width="min(1200px, 96vw)"
       footer={null}
       maskClosable={false}
-      onCancel={onClose}
-      style={{ top: 24 }}
+      onCancel={props.onClose}
+      style={{ top: 12 }}
     >
-      <PurchaseOrderForm mode={mode} id={id} onClose={onClose} />
+      <PurchaseOrderForm key={formKey} {...props} />
     </Modal>
   );
 }
 
-function PurchaseOrderForm({ mode, id, onClose }: PurchaseOrderFormModalProps) {
-  const { message } = useAppApi();
+function PurchaseOrderForm({
+  mode,
+  id,
+  siblingIds,
+  onOpen,
+  onClose,
+}: Omit<PurchaseOrderFormModalProps, 'formKey'>) {
+  const { message, modal } = useAppApi();
   const [form] = Form.useForm<FormValues>();
   const readOnly = mode === 'view';
 
   const suppliers = useSuppliers();
   const items = useItems();
-  const order = usePurchaseOrder(mode === 'create' ? null : id);
+  const warehouses = useWarehouses();
+  const order = usePurchaseOrder(id);
   const save = useSavePurchaseOrder();
+  const remove = useDeletePurchaseOrder();
 
   const [lines, setLines] = useState<PurchaseOrderLine[]>(() => [createEmptyPurchaseOrderLine()]);
   const [initializing, setInitializing] = useState(true);
+  const [addingSupplier, setAddingSupplier] = useState(false);
 
   const startNew = useCallback(async () => {
     const orderNo = await purchaseOrdersApi.nextOrderNo();
     form.resetFields();
-    form.setFieldsValue({
-      orderNo,
-      orderDate: dayjs(),
-      deliveryDate: null,
-      status: 'pending',
-      supplierAddress: '',
-      description: '',
-    });
+    form.setFieldsValue({ ...EMPTY_VALUES, orderNo, orderDate: dayjs() });
     setLines([createEmptyPurchaseOrderLine()]);
   }, [form]);
 
-  // Khởi tạo một lần: form trống cho "Thêm", hoặc nạp đơn đã có cho "Sửa"/"Chi tiết".
+  // Khởi tạo một lần: form trống cho "Thêm", hoặc nạp đơn đã có cho "Sửa"/"Chi tiết"/"Nhân bản".
   const loadedOrder = order.data;
+  const isCopy = mode === 'create' && id !== null;
   useEffect(() => {
-    if (mode === 'create') {
+    if (mode === 'create' && id === null) {
       void startNew().finally(() => setInitializing(false));
       return;
     }
     if (!loadedOrder) return;
     form.setFieldsValue({
       supplierId: loadedOrder.supplierId,
+      supplierName: loadedOrder.supplierName,
       supplierAddress: loadedOrder.supplierAddress,
+      supplierTaxCode: loadedOrder.supplierTaxCode,
+      description: loadedOrder.description,
+      buyerId: loadedOrder.buyerId,
+      paymentTerm: loadedOrder.paymentTerm,
+      creditDays: loadedOrder.creditDays,
       orderNo: loadedOrder.orderNo,
       orderDate: dayjs(loadedOrder.orderDate),
       deliveryDate: loadedOrder.deliveryDate ? dayjs(loadedOrder.deliveryDate) : null,
       status: loadedOrder.status,
-      description: loadedOrder.description,
+      currencyCode: loadedOrder.currencyCode,
+      exchangeRate: loadedOrder.exchangeRate,
+      deliveryPlace: loadedOrder.deliveryPlace,
+      otherTerms: loadedOrder.otherTerms,
     });
-    setLines(loadedOrder.lines.length > 0 ? loadedOrder.lines : [createEmptyPurchaseOrderLine()]);
-    setInitializing(false);
-  }, [mode, loadedOrder, form, startNew]);
+    if (!isCopy) {
+      setLines(loadedOrder.lines);
+      setInitializing(false);
+      return;
+    }
+    // [GIẢ ĐỊNH] Nhân bản: giữ thông tin và dòng hàng; số đơn mới, ngày đơn là hôm nay,
+    // bỏ ngày giao, ngày dự kiến nhận, số lượng nhận và trạng thái đặt tay.
+    setLines(loadedOrder.lines.map((line) => ({ ...line, id: uid(), receivedQuantity: 0, expectedDate: null })));
+    void purchaseOrdersApi
+      .nextOrderNo()
+      .then((orderNo) => {
+        form.setFieldsValue({ orderNo, orderDate: dayjs(), deliveryDate: null, status: 'pending' });
+      })
+      .finally(() => setInitializing(false));
+  }, [mode, id, isCopy, loadedOrder, form, startNew]);
+
+  const removeLine = useCallback((lineId: string) => {
+    setLines((prev) => prev.filter((line) => line.id !== lineId));
+  }, []);
 
   const itemList = items.data;
+  const warehouseList = warehouses.data;
   const columns = useMemo(
-    () => buildLineColumns({ editable: !readOnly, itemCodes: itemList?.map((item) => item.code) }),
-    [readOnly, itemList],
+    () =>
+      buildLineColumns({
+        editable: !readOnly,
+        // Mặt hàng đã ngừng theo dõi không còn trong ô chọn.
+        itemCodes: itemList?.filter((item) => item.isActive).map((item) => item.code),
+        warehouseCodes: warehouseList?.map((warehouse) => warehouse.code),
+        onRemove: readOnly ? undefined : removeLine,
+      }),
+    [readOnly, itemList, warehouseList, removeLine],
   );
   const totals = useMemo(() => computeTotals(lines), [lines]);
 
-  const supplierOptions = useMemo(
-    () => suppliers.data?.map((s) => ({ value: s.id, label: `${s.code} - ${s.name}` })) ?? [],
-    [suppliers.data],
-  );
+  const rowData = useMemo(() => (readOnly ? lines : [...lines, ADD_ROW]), [readOnly, lines]);
 
-  const handleSupplierChange = (supplierId: string) => {
-    const supplier = suppliers.data?.find((s) => s.id === supplierId);
+  const totalRow = useMemo(() => [buildLineTotalRow(lines)], [lines]);
+
+  const fillSupplier = (supplier: AccountObject | undefined) => {
     // Dùng setFieldsValue: setFieldValue làm rc-field-form báo nhầm "circular references".
-    form.setFieldsValue({ supplierAddress: supplier?.address ?? '' });
+    form.setFieldsValue({
+      supplierName: supplier?.name ?? '',
+      supplierAddress: supplier?.address ?? '',
+      supplierTaxCode: supplier?.taxCode ?? '',
+    });
+    // Điều khoản, số ngày nợ, nhân viên lấy theo hồ sơ nếu hồ sơ có; không có thì giữ nguyên.
+    if (supplier?.paymentTerm) {
+      form.setFieldsValue({ paymentTerm: supplier.paymentTerm, creditDays: supplier.creditDays });
+    }
+    if (supplier?.buyerId) form.setFieldsValue({ buyerId: supplier.buyerId });
   };
+
+  const handleSupplierChange = (supplierId: string | null) => {
+    fillSupplier(suppliers.data?.find((s) => s.id === supplierId));
+  };
+
+  const handleSupplierAdded = (supplier: AccountObject) => {
+    form.setFieldsValue({ supplierId: supplier.id });
+    fillSupplier(supplier);
+  };
+
+  // NCC đã ngừng theo dõi không còn trong danh sách chọn, trừ khi đơn đang dùng.
+  const currentSupplierId = Form.useWatch('supplierId', form);
+  const supplierRows = (suppliers.data ?? []).filter((s) => s.isActive || s.id === currentSupplierId);
 
   const handleCellValueChanged = (event: CellValueChangedEvent<PurchaseOrderLine>) => {
     let row: PurchaseOrderLine = { ...event.data };
@@ -149,17 +276,21 @@ function PurchaseOrderForm({ mode, id, onClose }: PurchaseOrderFormModalProps) {
           itemName: item.name,
           unit: item.unit,
           unitPrice: item.purchasePrice,
-          vatRate: item.vatRate,
+          vatRate: item.vatRate ?? 0,
+          // [GIẢ ĐỊNH] Chọn hàng thì điền Kho ngầm định của hàng.
+          warehouseCode: item.warehouseCode ?? row.warehouseCode,
         };
       }
     }
-    const computed = computeLine(row);
+    const computed = computeLine({ ...row, expectedDate: row.expectedDate || null });
     setLines((prev) => prev.map((line) => (line.id === computed.id ? computed : line)));
   };
 
   const addLine = () => setLines((prev) => [...prev, createEmptyPurchaseOrderLine()]);
 
-  const removeLastLine = () => setLines((prev) => (prev.length > 1 ? prev.slice(0, -1) : prev));
+  const handleRowClicked = (event: RowClickedEvent<PurchaseOrderLine>) => {
+    if (event.data?.id === ADD_ROW.id) addLine();
+  };
 
   const buildInput = async (): Promise<PurchaseOrderInput | null> => {
     let values: FormValues;
@@ -192,10 +323,19 @@ function PurchaseOrderForm({ mode, id, onClose }: PurchaseOrderFormModalProps) {
       deliveryDate: values.deliveryDate ? values.deliveryDate.format(ISO_DATE) : null,
       supplierId: supplier.id,
       supplierCode: supplier.code,
-      supplierName: supplier.name,
+      supplierName: values.supplierName?.trim() || supplier.name,
       supplierAddress: values.supplierAddress ?? '',
+      supplierTaxCode: values.supplierTaxCode ?? '',
       description: values.description ?? '',
-      status: values.status,
+      buyerId: values.buyerId ?? null,
+      paymentTerm: values.paymentTerm ?? null,
+      creditDays: values.creditDays ?? null,
+      currencyCode: values.currencyCode,
+      exchangeRate: values.exchangeRate,
+      deliveryPlace: values.deliveryPlace ?? '',
+      otherTerms: values.otherTerms ?? '',
+      cukcukNo: mode === 'edit' ? (loadedOrder?.cukcukNo ?? '') : '',
+      manualStatus: isManualPurchaseOrderStatus(values.status) ? values.status : null,
       lines: filled.map(computeLine),
     };
   };
@@ -207,7 +347,7 @@ function PurchaseOrderForm({ mode, id, onClose }: PurchaseOrderFormModalProps) {
       await save.mutateAsync({ id: mode === 'edit' ? (id ?? undefined) : undefined, input });
       message.success('Đã lưu đơn mua hàng.');
       if (andNew) {
-        await startNew();
+        onOpen('create');
       } else {
         onClose();
       }
@@ -216,109 +356,260 @@ function PurchaseOrderForm({ mode, id, onClose }: PurchaseOrderFormModalProps) {
     }
   };
 
+  // [GIẢ ĐỊNH] "Hoãn": bỏ những gì đang nhập; đang sửa thì quay về xem đơn đã lưu.
+  const handleUndo = () => {
+    modal.confirm({
+      title: 'Hoãn',
+      content: 'Bỏ các thay đổi chưa cất?',
+      okText: 'Bỏ thay đổi',
+      cancelText: 'Không',
+      onOk: () => onOpen(mode === 'edit' ? 'view' : 'create', id),
+    });
+  };
+
+  const handleDelete = () => {
+    if (!id) return;
+    modal.confirm({
+      title: 'Xóa đơn mua hàng',
+      content: `Bạn có chắc muốn xóa đơn hàng ${loadedOrder?.orderNo ?? ''} không?`,
+      okText: 'Xóa',
+      cancelText: 'Không',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        try {
+          await remove.mutateAsync(id);
+          message.success('Đã xóa đơn mua hàng.');
+          onClose();
+        } catch (error) {
+          message.error(error instanceof Error ? error.message : 'Không xóa được đơn hàng.');
+        }
+      },
+    });
+  };
+
+  const notReady = () => message.info('Chức năng này chưa làm ở bước đầu.');
+
+  // Tình trạng: mức tự tính (theo chứng từ mua) cộng hai mức người mua tự đặt.
+  const autoStatus: PurchaseOrderStatus = mode !== 'create' && loadedOrder?.hasPurchaseVoucher ? 'completed' : 'pending';
+  const statusOptions = ([autoStatus, 'inProgress', 'cancelled'] as const).map((value) => ({
+    value,
+    label: PURCHASE_ORDER_STATUS_LABEL[value],
+  }));
+
+  const editing = !readOnly;
+  const index = id ? siblingIds.indexOf(id) : -1;
+  const previousId = index > 0 ? siblingIds[index - 1] : undefined;
+  const nextId = index >= 0 ? siblingIds[index + 1] : undefined;
   const loading = initializing || (mode !== 'create' && order.isLoading);
 
-  return (
-    <Spin spinning={loading}>
-      <Form<FormValues> form={form} layout="vertical" size="small" disabled={readOnly}>
-        <Row gutter={12}>
-          <Col span={12}>
-            <Form.Item name="supplierId" label="Nhà cung cấp" rules={[{ required: true, message: 'Chọn nhà cung cấp' }]}>
-              <Select
-                showSearch
-                optionFilterProp="label"
-                placeholder="Chọn nhà cung cấp"
-                options={supplierOptions}
-                loading={suppliers.isLoading}
-                onChange={handleSupplierChange}
-              />
-            </Form.Item>
-          </Col>
-          <Col span={6}>
-            <Form.Item name="orderNo" label="Số đơn hàng" rules={[{ required: true, message: 'Nhập số đơn hàng' }]}>
-              <Input />
-            </Form.Item>
-          </Col>
-          <Col span={6}>
-            <Form.Item name="status" label="Tình trạng">
-              <Select options={STATUS_OPTIONS} />
-            </Form.Item>
-          </Col>
-        </Row>
-        <Row gutter={12}>
-          <Col span={12}>
-            <Form.Item name="supplierAddress" label="Địa chỉ">
-              <Input />
-            </Form.Item>
-          </Col>
-          <Col span={6}>
-            <Form.Item name="orderDate" label="Ngày đơn hàng" rules={[{ required: true, message: 'Chọn ngày' }]}>
-              <DatePicker format="DD/MM/YYYY" allowClear={false} style={{ width: '100%' }} />
-            </Form.Item>
-          </Col>
-          <Col span={6}>
-            <Form.Item name="deliveryDate" label="Ngày giao hàng">
-              <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} />
-            </Form.Item>
-          </Col>
-        </Row>
-        <Row gutter={12}>
-          <Col span={24}>
-            <Form.Item name="description" label="Diễn giải">
-              <Input />
-            </Form.Item>
-          </Col>
-        </Row>
-      </Form>
+  // Nút và trạng thái sáng/tắt theo thanh công cụ form của MISA.
+  const actions: ToolbarAction[] = [
+    { key: 'prev', label: 'Trước', icon: <ArrowLeftOutlined />, disabled: editing || !previousId, onClick: () => onOpen('view', previousId) },
+    { key: 'next', label: 'Sau', icon: <ArrowRightOutlined />, disabled: editing || !nextId, onClick: () => onOpen('view', nextId) },
+    { key: 'add', label: 'Thêm', icon: <PlusOutlined />, disabled: editing, onClick: () => onOpen('create') },
+    { key: 'edit', label: 'Sửa', icon: <EditOutlined />, disabled: editing, onClick: () => onOpen('edit', id) },
+    { key: 'save', label: 'Cất', icon: <SaveOutlined />, disabled: readOnly || loading || save.isPending, onClick: () => void submit(false) },
+    ...(mode === 'create'
+      ? [{ key: 'save-new', label: 'Cất và Thêm', icon: <FileAddOutlined />, disabled: loading || save.isPending, onClick: () => void submit(true) }]
+      : []),
+    { key: 'delete', label: 'Xóa', icon: <DeleteOutlined />, disabled: editing, onClick: handleDelete },
+    { key: 'undo', label: 'Hoãn', icon: <UndoOutlined />, disabled: readOnly, onClick: handleUndo },
+    { key: 'reload', label: 'Nạp', icon: <ReloadOutlined />, disabled: editing, onClick: notReady },
+    { key: 'utils', label: 'Tiện ích', icon: <ToolOutlined />, onClick: notReady },
+    { key: 'template', label: 'Mẫu', icon: <FileTextOutlined />, onClick: notReady },
+    { key: 'print', label: 'In', icon: <PrinterOutlined />, disabled: editing, onClick: notReady },
+    { key: 'send', label: 'Gửi email, Zalo', icon: <MailOutlined />, disabled: editing, onClick: notReady },
+    { key: 'help', label: 'Giúp', icon: <QuestionCircleOutlined />, onClick: notReady },
+    { key: 'close', label: 'Đóng', icon: <CloseCircleOutlined />, onClick: onClose },
+  ];
 
-      <div className="po-section-title">Hàng tiền</div>
-      {!readOnly && (
-        <div className="po-lines-toolbar">
-          <Button size="small" onClick={addLine}>
-            Thêm dòng
-          </Button>
-          <Button size="small" onClick={removeLastLine} disabled={lines.length <= 1}>
-            Xóa dòng cuối
-          </Button>
-        </div>
-      )}
+  const linesTab = (
+    <>
       <div className="po-lines">
         <DataGrid<PurchaseOrderLine>
-          rowData={lines}
+          rowData={rowData}
           columnDefs={columns}
           defaultColDef={LINES_DEFAULT_COL_DEF}
           getRowId={(params) => params.data.id}
+          pinnedBottomRowData={totalRow}
+          isFullWidthRow={(params) => params.rowNode.data?.id === ADD_ROW.id}
+          fullWidthCellRenderer={AddRow}
+          onRowClicked={handleRowClicked}
           singleClickEdit
           stopEditingWhenCellsLoseFocus
           onCellValueChanged={handleCellValueChanged}
         />
       </div>
+    </>
+  );
+
+  const otherTab = (
+    <div className="po-other">
+      {/* [GIẢ ĐỊNH] MISA là ô chọn nhưng chưa rõ danh sách lấy từ đâu, tạm cho nhập tay. */}
+      <Form.Item name="deliveryPlace" label="Địa điểm giao hàng">
+        <Input />
+      </Form.Item>
+      <Form.Item name="otherTerms" label="Điều khoản khác">
+        <Input.TextArea rows={3} />
+      </Form.Item>
+    </div>
+  );
+
+  return (
+    <Spin spinning={loading}>
+      <Toolbar actions={actions} stacked />
+      <Form<FormValues>
+        form={form}
+        size="small"
+        disabled={readOnly}
+        labelAlign="left"
+        colon={false}
+        labelCol={{ flex: '112px' }}
+        wrapperCol={{ flex: 1 }}
+        className="po-form"
+      >
+        <div className="po-header">
+          <fieldset className="po-box">
+            <legend>Thông tin chung</legend>
+            <Form.Item label="Nhà cung cấp" required>
+              <div className="po-row">
+                <Form.Item name="supplierId" noStyle rules={[{ required: true, message: 'Chọn nhà cung cấp' }]}>
+                  <SupplierField
+                    rows={supplierRows}
+                    loading={suppliers.isLoading}
+                    disabled={readOnly}
+                    onAdd={() => setAddingSupplier(true)}
+                    onPicked={handleSupplierChange}
+                  />
+                </Form.Item>
+                <Form.Item name="supplierName" noStyle>
+                  <Input aria-label="Tên nhà cung cấp" />
+                </Form.Item>
+              </div>
+              <Form.Item noStyle shouldUpdate>
+                {() => <div className="po-error">{form.getFieldError('supplierId')[0]}</div>}
+              </Form.Item>
+            </Form.Item>
+            <Form.Item name="supplierAddress" label="Địa chỉ">
+              <Input />
+            </Form.Item>
+            <Form.Item name="supplierTaxCode" label="Mã số thuế">
+              <Input />
+            </Form.Item>
+            <Form.Item name="description" label="Diễn giải">
+              <Input />
+            </Form.Item>
+            <div className="po-row po-row-terms">
+              <Form.Item name="buyerId" label="NV mua hàng" className="po-buyer">
+                <EmployeeSelect disabled={readOnly} onAdd={notReady} />
+              </Form.Item>
+              <Form.Item name="paymentTerm" label="Điều khoản TT" labelCol={{ flex: '96px' }} className="po-term">
+                <PaymentTermSelect
+                  disabled={readOnly}
+                  onPicked={(term) => form.setFieldsValue({ creditDays: term?.creditDays ?? null })}
+                />
+              </Form.Item>
+              <Form.Item name="creditDays" label="Số ngày được nợ" labelCol={{ flex: '112px' }} className="po-days">
+                <InputNumber min={0} precision={0} style={{ width: '100%' }} />
+              </Form.Item>
+            </div>
+            {/* [GIẢ ĐỊNH] Chưa có ảnh hộp thoại chọn chứng từ tham chiếu của MISA. */}
+            <Form.Item label="Tham chiếu">
+              <Button icon={<SearchOutlined />} title="Chọn chứng từ tham chiếu" onClick={notReady} />
+            </Form.Item>
+          </fieldset>
+
+          <fieldset className="po-box">
+            <legend>Đơn hàng</legend>
+            <Form.Item name="orderDate" label="Ngày đơn hàng" rules={[{ required: true, message: 'Chọn ngày' }]}>
+              <DatePicker format="DD/MM/YYYY" allowClear={false} style={{ width: '100%' }} />
+            </Form.Item>
+            <Form.Item name="orderNo" label="Số đơn hàng" rules={[{ required: true, message: 'Nhập số đơn hàng' }]}>
+              <Input />
+            </Form.Item>
+            <Form.Item
+              name="status"
+              label="Tình trạng"
+              tooltip="Tự cập nhật theo chứng từ mua. Chỉ chọn tay khi đang thực hiện hoặc hủy bỏ."
+            >
+              <Select options={statusOptions} />
+            </Form.Item>
+            <Form.Item name="deliveryDate" label="Ngày giao hàng">
+              <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} />
+            </Form.Item>
+          </fieldset>
+        </div>
+
+        <Tabs
+          size="small"
+          items={[
+            { key: 'lines', label: '1. Hàng tiền', children: linesTab, forceRender: true },
+            { key: 'other', label: '2. Khác', children: otherTab, forceRender: true },
+          ]}
+          tabBarExtraContent={
+            <div className="po-currency">
+              <span>Loại tiền</span>
+              {/* Mới có VND; thêm ngoại tệ khi có yêu cầu. */}
+              <Form.Item name="currencyCode" noStyle>
+                <Select style={{ width: 90 }} options={[{ value: 'VND', label: 'VND' }]} />
+              </Form.Item>
+              <span>Tỷ giá</span>
+              <Form.Item name="exchangeRate" noStyle>
+                <InputNumber disabled style={{ width: 100 }} />
+              </Form.Item>
+            </div>
+          }
+        />
+      </Form>
 
       <div className="po-totals">
         <TotalItem label="Tổng tiền hàng" value={totals.goodsAmount} />
+        <TotalItem label="Tiền thuế" value={totals.vatAmount} />
         <TotalItem label="Tiền chiết khấu" value={totals.discountAmount} />
-        <TotalItem label="Tiền thuế GTGT" value={totals.vatAmount} />
         <TotalItem label="Tổng tiền thanh toán" value={totals.payableAmount} />
       </div>
 
-      <div className="po-footer">
-        {readOnly ? (
-          <Button onClick={onClose}>Đóng</Button>
-        ) : (
-          <>
-            <Button type="primary" loading={save.isPending} onClick={() => void submit(false)}>
-              Cất
-            </Button>
-            {mode === 'create' && (
-              <Button loading={save.isPending} onClick={() => void submit(true)}>
-                Cất và Thêm
-              </Button>
-            )}
-            <Button onClick={onClose}>Hủy bỏ</Button>
-          </>
-        )}
-      </div>
+      {/* Đặt ngoài <Form> của đơn hàng để hai form không dính nhau. */}
+      {addingSupplier && (
+        <SupplierFormModal onClose={() => setAddingSupplier(false)} onSaved={handleSupplierAdded} />
+      )}
     </Spin>
+  );
+}
+
+function AddRow() {
+  return <div className="po-add-row">Bấm vào đây để thêm mới</div>;
+}
+
+/** Ô chọn mã NCC; chọn xong tự điền tên, địa chỉ, mã số thuế. */
+function SupplierField({
+  value,
+  onChange,
+  onPicked,
+  ...props
+}: {
+  value?: string;
+  onChange?: (value: string | null) => void;
+  onPicked: (value: string | null) => void;
+  rows: AccountObject[];
+  loading: boolean;
+  disabled: boolean;
+  onAdd: () => void;
+}) {
+  return (
+    <div className="po-supplier-code">
+      <LookupSelect
+        {...props}
+        columns={supplierLookupColumns}
+        getValue={getId}
+        getLabel={getCode}
+        value={value}
+        onChange={(next) => {
+          onChange?.(next);
+          onPicked(next);
+        }}
+      />
+    </div>
   );
 }
 

@@ -45,6 +45,71 @@ Khi mâu thuẫn:
 | Phí ship | Giai đoạn sau: trang theo dõi vận chuyển có thao tác "Đặt ship", lưu giá ship trên chứng từ bán. Chưa làm. |
 | Điều chuyển kho | Thêm vào FSD: phiếu xuất loại 3 → phiếu nhập loại 4. |
 
+### Quyết định bổ sung khi làm Đơn mua hàng (02/12/2026) `[XÁC NHẬN]`
+
+- **Tình trạng đơn mua** (chốt 03/12/2026, **thay** quy tắc theo số lượng nhận ở bảng trên đối với đơn mua): 4 mức "Chưa thực hiện", "Đang thực hiện", "Đã thực hiện", "Đã hủy bỏ". Tự cập nhật chỉ hai mức: chưa có chứng từ mua tham chiếu tới đơn là "Chưa thực hiện", đã có là "Đã thực hiện". "Đang thực hiện" và "Đã hủy bỏ" do người mua tự đặt khi cần. Đơn bán: chưa hỏi.
+- **Dòng đơn mua** có Kho và Ngày dự kiến nhận.
+- **Lưới** có mật độ gần MISA: dòng thấp, kẻ dọc, dòng tổng thẳng dưới cột, ngày căn giữa, tình trạng là chữ thường.
+- Danh sách có nút **Nhân bản**. Điều khoản thanh toán có thêm mục "TM" sau DK008.
+- **Đơn giá sau thuế** tự tính = đơn giá (giá gốc) + tiền thuế.
+- **Chữ trên nút** dùng cách nói dễ hiểu đang có ("Chi tiết", "Xuất excel"), không đổi theo MISA ("Xem", "Xuất khẩu"). Thanh công cụ danh sách giữ nguyên.
+- **Form chứng từ** tham khảo MISA, được đổi nếu dễ nhìn, dễ thao tác hơn. Tạm giữ đủ các nút MISA có; không dùng thì bỏ sau.
+- **Trường** thấy trong ảnh MISA thì làm giống, không cần hỏi từng trường; trường nào bỏ người dùng sẽ báo.
+- Trường FE đã thêm nhưng **SQL v9 chưa có cột** (xét khi viết Backend): `purchase_order` thiếu số ngày được nợ, địa điểm giao hàng, điều khoản khác, số chứng từ CUKCUK; `purchase_order_line` thiếu mã quy cách (đơn giá sau thuế tính được, không cần lưu). "Tham chiếu" mới có nút, chưa có dữ liệu.
+
+### Danh mục Nhà cung cấp (FE dựng 03/12/2026, chờ duyệt)
+
+- Trường làm theo ảnh MISA. **Chưa có cột trong SQL v9** (`account_object`), xét khi viết Backend: diễn giải; NV mua hàng; số nợ tối đa (số tiền; `max_debt_days` là số ngày); xưng hô; ĐT cố định của cá nhân; quốc gia, tỉnh/TP, xã/phường; thông tin liên hệ ngoài họ tên và chức danh (xưng hô, ĐT di động, ĐTDĐ khác, ĐT cố định, email, địa chỉ); đại diện theo PL.
+- `[XÁC NHẬN]` 03/12/2026: NCC cá nhân **cần** Số CMND, ngày cấp, nơi cấp. Cột `id_card_no`, `id_card_issue_date`, `id_card_issue_place` đã có nhưng `ck_employee_fields` chỉ cho nhân viên điền, nên **phải nới ràng buộc khi viết Backend**.
+- `[XÁC NHẬN]` 03/12/2026: mã NCC tự sinh, sửa tay được cả khi thêm lẫn khi sửa.
+- `[XÁC NHẬN]` 03/12/2026: cột "Ngừng theo dõi" trong danh sách là ô tích; tích hoặc bỏ tích đều hỏi lại rồi mới lưu.
+- `[XÁC NHẬN]` 03/12/2026: **bỏ ô Quận/Huyện** (cấp huyện đã bỏ từ 01/07/2025).
+- `[GIẢ ĐỊNH]` dạng mã tự sinh là `NCC` + số tiếp theo; xưng hô gợi ý Anh, Chị, Ông, Bà; địa danh gõ tay.
+- Theo FSD: NCC đã có chứng từ thì không xóa, chỉ "Ngừng theo dõi" (và không còn hiện trong ô chọn trên chứng từ mới).
+
+### Danh mục Nhóm khách hàng, nhà cung cấp (FE dựng 03/12/2026, chờ duyệt)
+
+- Theo ảnh MISA: danh sách dạng cây (Mã, Tên, Diễn giải, Ngừng theo dõi); form gồm Mã, Tên, Thuộc, Diễn giải và chọn khách hàng, NCC vào nhóm.
+- `[XÁC NHẬN]` 03/12/2026: khi viết Backend **thêm một bảng mới** cho nhóm (mã, tên, diễn giải, nhóm cha, đang theo dõi). Thay cho quyết định cũ coi nhóm khách, NCC là danh sách tĩnh (SQL v9, FSD). Chưa sửa FSD, SQL, ERD.
+- Nhóm trong dữ liệu giả chỉ là dữ liệu mẫu (40 nhóm chép từ ảnh), không cần đủ `[XÁC NHẬN]`.
+- `[GIẢ ĐỊNH]` không xóa nhóm còn nhóm con hoặc còn đối tượng; đổi mã nhóm thì đối tượng trong nhóm đổi theo; ngừng theo dõi nhóm cha không kéo theo nhóm con; nhóm đã ngừng không còn hiện trong ô chọn nhóm; "Thuộc" mặc định lấy theo dòng đang chọn.
+- Thành viên nhóm gồm cả khách hàng và NCC.
+
+### Danh mục Khách hàng (FE dựng 03/12/2026, chờ duyệt)
+
+- Trường, cột làm theo ảnh MISA. Dùng chung form, danh sách, dữ liệu với Nhà cung cấp (`features/catalog/account-objects`), đúng với việc cả hai là một bảng `account_object`: một đối tượng có thể vừa là khách vừa là NCC, mã không trùng, "Ngừng theo dõi" áp dụng cho cả hai vai trò.
+- **Chưa có cột trong SQL v9**, xét khi viết Backend: NV bán hàng của khách (cùng với NV mua hàng của NCC); người nhận hóa đơn (tên, điện thoại, địa chỉ, email). Các trường thiếu khác như mục Nhà cung cấp.
+- `[GIẢ ĐỊNH]` mã tự sinh `KH` + số tiếp theo; tiêu đề cột "Chức danh", "Người liên hệ" (bị cắt chữ trong ảnh); lọc theo nhóm cha gồm cả nhóm con; đối tượng đã có đơn mua không bỏ được vai trò NCC.
+- `[XÁC NHẬN]` 03/12/2026: xóa đối tượng vừa là khách vừa là NCC thì **chỉ mất ở danh sách đang xóa** (bỏ vai trò đó), có cảnh báo trước.
+- Chưa có chứng từ bán nên khách hàng chưa bị chặn xóa; thêm khi làm phân hệ Bán.
+
+### Danh mục Vật tư hàng hóa, Nhóm vật tư, Đơn vị tính (FE dựng 03/12/2026, chờ duyệt)
+
+Trường, cột, tab làm theo ảnh MISA.
+
+**CSDL chưa có chỗ (xét khi viết Backend, chưa sửa SQL):**
+- `[XÁC NHẬN]` 03/12/2026: **thêm bảng mới** khi viết Backend cho: nhóm vật tư (SQL v9 và FSD đang coi là danh sách tĩnh, chỉ có `item.category_codes`); đơn vị tính (đang là danh sách tĩnh); bậc chiết khấu theo số lượng; cấu hình mã quy cách của từng vật tư (SQL chỉ có cờ `track_spec`).
+- Cần thêm cột ở `item`: mô tả; thời hạn BH; nguồn gốc; diễn giải khi mua, khi bán; giá bán là đơn giá sau thuế; nhóm HHDV chịu thuế TTĐB; có chiết khấu; đặc tính.
+- `item.main_unit` là NOT NULL, trong khi form MISA không bắt buộc ĐVT chính (dịch vụ có thể không có).
+- `item.item_type` ghi 1 Hàng hóa, 2 Thành phẩm, 3 NVL, 4 Dịch vụ; ô "Tính chất" của MISA là Vật tư hàng hóa, Thành phẩm, Dịch vụ, Chỉ là diễn giải.
+- Thêm cột cho đơn giá mua cố định theo loại tiền, đơn vị: không cần, `item_price` (PURCHASE_FIXED, có `unit`, `currency_code`) đủ dùng.
+- `[XÁC NHẬN]` 03/12/2026: form vật tư **không có ô số lô, hạn dùng**: danh mục là danh sách hàng đang bán, không phải tồn kho. SQL có `track_lot`, `expiry_warning_days` nhưng không đưa lên form. Khi làm Kho cần hỏi quy tắc nhập lô trên phiếu nhập (FSD đang dựa vào `track_lot`).
+- SQL có `cogs_account` (TK giá vốn) mà form MISA không có ô: chưa đưa lên form.
+
+**Đã chốt `[XÁC NHẬN]` 03/12/2026:**
+- Mã vật tư tự sinh `VT` + số, cho sửa tay.
+- **Bỏ chức năng "Công thức tính số lượng"** khỏi phần mềm.
+- Hộp giá theo ảnh MISA: "Nhập đơn giá bán" (bán 1, 2, 3, cố định); "Danh sách đơn giá mua cố định / gần nhất" (loại tiền, đơn vị tính, đơn giá).
+
+**`[GIẢ ĐỊNH]`:**
+- Đơn giá mua gần nhất chỉ xem (do chứng từ mua tính ra, SQL v9 không lưu), dù hộp thoại MISA trông như sửa được.
+- Loại chiết khấu chỉ có "Theo %"; phép tính chuyển đổi là Nhân, Chia; 5 mã quy cách; thuế suất 0, 5, 8, 10%; ảnh tối đa 2 MB; tài khoản gợi ý vài số thường dùng.
+- Không xóa vật tư đã có đơn mua; không xóa nhóm còn nhóm con hoặc vật tư; không xóa, không đổi tên đơn vị tính đang dùng.
+- Chọn hàng trên đơn mua thì điền Kho ngầm định; hàng ngừng theo dõi không còn trong ô chọn.
+- Số lượng tồn, giá trị tồn, đơn giá mua gần nhất là số giả, chờ phân hệ Kho và Mua.
+
+**Chưa làm:** Sửa hàng loạt, In, Nhập excel, Danh sách chứng từ phát sinh mã quy cách, nhóm chịu thuế TTĐB; đơn mua chưa chọn được đơn vị chuyển đổi.
+
 ## 5. Quy trình thật của FoodlandJSC (thay F1 đến F5 trong FSD)
 
 **Bán:** tổ bán lập **phiếu xuất** (chọn khách, dòng hàng, chọn lô, giá bán điền sẵn, tích "Chờ hàng về" nếu thiếu) → cất thì giá bán được ghi vào báo giá khách → kho xuất, vận chuyển giao → **kế toán** lập **chứng từ bán từ phiếu xuất** (thuế theo thuế suất của hàng) → chọn **Chưa thu** (vào công nợ) hoặc **Thu tiền ngay** (tiền mặt hoặc chuyển khoản, chọn quỹ) → khi tiền về (chuyển khoản có ủy nhiệm chi; tiền mặt do người nhận hàng mang lên kế toán) lập phiếu thu qua "Thu tiền khách hàng" → ghi sổ (kế toán hoặc ADMIN).
@@ -78,7 +143,7 @@ Hai điều dễ sai khi dựng FE:
 
 ## 7. Quyết định công nghệ đã chốt `[XÁC NHẬN]`
 
-Ant Design + AG Grid **Community** (không dùng tính năng Enterprise), monorepo pnpm, kiến trúc FE feature-based. Giao diện bám sát MISA (bố cục, thanh công cụ, lưới có hàng lọc theo cột, tab, phím tắt F9/F3), hiện đại hơn về hình thức, tông xanh lá dịu. Trang danh sách: vào trang chỉ **Thêm** sáng; chọn một dòng thì Sửa, Xóa, Nhân bản sáng theo dòng đó. Mục "Chưa sử dụng" trong tài liệu chức năng không làm ở giai đoạn đầu.
+Ant Design + AG Grid **Community** (không dùng tính năng Enterprise), monorepo pnpm, kiến trúc FE feature-based. Giao diện bám sát MISA (bố cục, thanh công cụ, lưới có hàng lọc theo cột, tab, phím tắt F9/F3), hiện đại hơn về hình thức, tông xanh lá dịu. Trang danh sách: vào trang chỉ **Thêm** sáng; chọn một dòng thì Sửa, Xóa, Nhân bản sáng theo dòng đó; dòng đang chọn bị bộ lọc cột ẩn đi thì bỏ chọn (chốt 02/12/2026). Mục "Chưa sử dụng" trong tài liệu chức năng không làm ở giai đoạn đầu.
 
 Luật mã (đã có trong `apps/web/CLAUDE.md`): chỉ `src/shared/ui` được import `antd`; `shared` không import `features`/`app`; feature khác chỉ import nhau qua `index.ts`; hook gọi `api/<tên>Api.ts` trỏ vào `src/mocks`, khi có backend chỉ thay thân hàm trong `api/`, giữ chữ ký.
 

@@ -15,6 +15,8 @@ interface LookupSelectProps<T> {
   getValue: (row: T) => string;
   /** Chữ hiện trong ô sau khi chọn. */
   getLabel: (row: T) => string;
+  /** Form.Item truyền vào để nhãn trỏ đúng ô. */
+  id?: string;
   value?: string | null;
   onChange?: (value: string | null) => void;
   /** Có nút "+" (thêm nhanh) cạnh ô chọn như MISA. */
@@ -37,6 +39,7 @@ export function LookupSelect<T>({
   columns,
   getValue,
   getLabel,
+  id,
   value,
   onChange,
   onAdd,
@@ -68,6 +71,7 @@ export function LookupSelect<T>({
   return (
     <Space.Compact block>
       <Select<string, LookupOption>
+        id={id}
         showSearch
         allowClear
         style={{ width: '100%', minWidth: 0 }}

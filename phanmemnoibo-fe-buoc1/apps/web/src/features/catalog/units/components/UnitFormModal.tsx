@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { CloseCircleOutlined, FileAddOutlined, SaveOutlined } from '@ant-design/icons';
 import type { Unit } from '@foodland/shared';
-import { Button, Form, Input, Modal, useAppApi } from '@/shared/ui';
+import { Button, Form, Input, Modal, useAppApi, SaveButton } from '@/shared/ui';
 import { useSaveUnit } from '../hooks/useUnits';
 
 export type UnitFormMode = 'create' | 'edit' | 'copy';
@@ -84,13 +84,13 @@ function UnitForm({ mode, source, onClose, onSaved, onSaveAndNew }: UnitFormModa
         <Input.TextArea rows={3} />
       </Form.Item>
       <div className="form-footer">
-        <Button type="primary" icon={<SaveOutlined />} loading={save.isPending} onClick={() => void submit(false)}>
+        <SaveButton type="primary" icon={<SaveOutlined />} loading={save.isPending} onClick={() => void submit(false)}>
           Cất
-        </Button>
+        </SaveButton>
         {mode !== 'edit' && (
-          <Button icon={<FileAddOutlined />} loading={save.isPending} onClick={() => void submit(true)}>
+          <SaveButton icon={<FileAddOutlined />} loading={save.isPending} onClick={() => void submit(true)}>
             Cất & Thêm
-          </Button>
+          </SaveButton>
         )}
         <Button icon={<CloseCircleOutlined />} onClick={onClose}>
           Hủy bỏ

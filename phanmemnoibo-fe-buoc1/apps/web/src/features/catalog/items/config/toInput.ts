@@ -7,5 +7,6 @@ export function toInput(row: ItemRow): ItemInput {
   delete input.stockQuantity;
   delete input.stockValue;
   delete input.lastPurchasePrice;
+  delete input.lastPurchase;
   return input as ItemInput;
 }

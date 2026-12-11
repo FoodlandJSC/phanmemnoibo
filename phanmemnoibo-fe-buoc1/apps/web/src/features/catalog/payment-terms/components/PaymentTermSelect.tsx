@@ -1,5 +1,7 @@
-import { PAYMENT_TERMS, type PaymentTerm } from '@foodland/shared';
+import { useMemo } from 'react';
+import type { PaymentTerm } from '@foodland/shared';
 import { LookupSelect, type LookupColumn } from '@/shared/ui';
+import { paymentTermHooks } from '../hooks/paymentTermHooks';
 
 const columns: LookupColumn<PaymentTerm>[] = [
   { title: 'Mã điều khoản', width: 110, render: (t) => t.code },
@@ -18,17 +20,20 @@ interface PaymentTermSelectProps {
   onAdd?: () => void;
 }
 
+/** Ô chọn điều khoản thanh toán lấy từ danh mục; điều khoản ngừng theo dõi không còn trong danh sách. */
 export function PaymentTermSelect({ onChange, onPicked, ...props }: PaymentTermSelectProps) {
+  const terms = paymentTermHooks.useList();
+  const rows = useMemo(() => (terms.data ?? []).filter((t) => t.isActive || t.code === props.value), [terms.data, props.value]);
   return (
     <LookupSelect
       {...props}
-      rows={PAYMENT_TERMS}
+      rows={rows}
       columns={columns}
       getValue={getValue}
       getLabel={getLabel}
       onChange={(code) => {
         onChange?.(code);
-        onPicked?.(PAYMENT_TERMS.find((t) => t.code === code));
+        onPicked?.(rows.find((t) => t.code === code));
       }}
     />
   );

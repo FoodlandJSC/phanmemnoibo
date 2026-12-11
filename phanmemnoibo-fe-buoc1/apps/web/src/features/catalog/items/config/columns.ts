@@ -53,7 +53,7 @@ export function buildItemColumns({
 export const conversionViewColumns: ColDef<UnitConversion>[] = [
   { field: 'unit', headerName: 'Đơn vị chuyển đổi', width: 150 },
   { field: 'rate', headerName: 'Tỷ lệ chuyển đổi', width: 140, type: 'rightAligned', valueFormatter: money },
-  { colId: 'operator', headerName: 'Phép tính', width: 100, valueGetter: (p) => (p.data?.operator === '/' ? 'Chia' : 'Nhân') },
+  { colId: 'operator', headerName: 'Phép tính', width: 100, valueGetter: (p) => (!p.data?.operator ? '' : p.data.operator === '/' ? 'Chia' : 'Nhân') },
   { field: 'salePrice1', headerName: 'Đơn giá bán 1', width: 120, type: 'rightAligned', valueFormatter: money },
   { field: 'salePrice2', headerName: 'Đơn giá bán 2', width: 120, type: 'rightAligned', valueFormatter: money },
   { field: 'salePrice3', headerName: 'Đơn giá bán 3', width: 120, type: 'rightAligned', valueFormatter: money },

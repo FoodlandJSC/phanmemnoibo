@@ -44,3 +44,17 @@ export function getPeriodRange(key: PeriodKey, today: Dayjs = dayjs()): [Dayjs, 
       return [today.startOf('month'), today.endOf('day')];
   }
 }
+
+/** Tên một kỳ: tròn tháng, quý, năm thì gọi tên ("Tháng 12 năm 2026"), không thì "Từ ngày … đến ngày …". */
+export function periodLabel(from: string, to: string): string {
+  const start = dayjs(from);
+  const end = dayjs(to);
+  const whole = start.date() === 1 && end.isSame(end.endOf('month'), 'day') && start.year() === end.year();
+  if (whole) {
+    const months = end.month() - start.month() + 1;
+    if (months === 1) return `Tháng ${start.month() + 1} năm ${start.year()}`;
+    if (months === 3 && start.month() % 3 === 0) return `Quý ${start.month() / 3 + 1} năm ${start.year()}`;
+    if (months === 12) return `Năm ${start.year()}`;
+  }
+  return `Từ ngày ${start.format('DD/MM/YYYY')} đến ngày ${end.format('DD/MM/YYYY')}`;
+}

@@ -1,13 +1,18 @@
 import {
   createEmptyAccountObject,
   createEmptyItem,
+  REGIONS,
   type AccountObject,
-  type Employee,
+  type Department,
   type Item,
   type ItemCategory,
   type Unit,
   type Warehouse,
 } from '@foodland/shared';
+import dayjs from '@/shared/lib/dayjs';
+import { ISO_DATE } from '@/shared/lib/format';
+
+const daysAgo = (days: number) => dayjs().subtract(days, 'day').format(ISO_DATE);
 
 /** Dữ liệu mẫu (giá trị giả, không phải dữ liệu thật của công ty). */
 const roundPrice = (value: number) => Math.round(value / 500) * 500;
@@ -42,10 +47,10 @@ function item(
 }
 
 export const ITEMS_SEED: Item[] = [
-  item('it-01', 'GAO-ST25', 'Gạo ST25 túi 5kg', 'Túi', 145000, 5, 'GAO'),
+  item('it-01', 'GAO-ST25', 'Gạo ST25 túi 5kg', 'Túi', 145000, 5, 'GAO', { minStock: 500 }),
   item('it-02', 'DAU-AN-1L', 'Dầu ăn thực vật chai 1L', 'Chai', 48000, 8, 'GIA VI SAUCE'),
   item('it-03', 'NUOC-MAM-500', 'Nước mắm 500ml', 'Chai', 36000, 8, 'GIA VI SAUCE'),
-  item('it-04', 'DUONG-1KG', 'Đường tinh luyện 1kg', 'Gói', 24000, 5, 'HUONG LIEU MUI'),
+  item('it-04', 'DUONG-1KG', 'Đường tinh luyện 1kg', 'Gói', 24000, 5, 'HUONG LIEU MUI', { minStock: 500 }),
   item('it-05', 'MUOI-500', 'Muối i-ốt gói 500g', 'Gói', 6000, 5, 'HUONG LIEU MUI'),
   item('it-06', 'MI-GOI-30', 'Mì gói thùng 30 gói', 'Thùng', 118000, 8, 'NGU COC AN LIEN'),
   item('it-07', 'SUA-TUOI-1L', 'Sữa tươi hộp 1L (thùng 12)', 'Thùng', 360000, 8, '75462'),
@@ -82,6 +87,7 @@ const supplier = (n: number, name: string, extra: Partial<AccountObject> = {}): 
   const nn = String(n).padStart(2, '0');
   return {
     ...createEmptyAccountObject('vendor'),
+    createdDate: '2025-06-01',
     id: `sp-${nn}`,
     code: `NCC0${nn}`,
     name,
@@ -127,7 +133,10 @@ const customer = (n: number, name: string, group: string, extra: Partial<Account
     taxCode: `11000000${nn}`,
     phone: `0000 111 0${nn}`,
     groupCodes: [group],
+    // Chừa vài khách chưa có vùng để thấy trường hợp chưa nhập.
+    region: n % 7 === 0 ? '' : (REGIONS[n % REGIONS.length] ?? ''),
     salesPersonId: `em-0${(n % 8) + 1}`,
+    createdDate: '2025-06-01',
     contactName: `Liên hệ mẫu ${nn}`,
     contactTitle: n % 2 === 0 ? 'Quản lý' : 'Bếp trưởng',
     ...extra,
@@ -146,9 +155,10 @@ export const CUSTOMERS_SEED: AccountObject[] = [
   customer(3, 'Khu nghỉ dưỡng Đồi Thông (mẫu)', 'Khu nghỉ dưỡng'),
   customer(4, 'Quán cơm Văn Phòng Số 4 (mẫu)', 'Cơm văn phòng'),
   customer(5, 'Bếp ăn Trường Mẫu (mẫu)', 'Trường đại học'),
-  customer(6, 'Nhà hàng Lẩu Phố (mẫu)', 'Lẩu nướng'),
+  // Hai khách thêm vào phần mềm gần đây, để thử "khách mới" của thống kê.
+  customer(6, 'Nhà hàng Lẩu Phố (mẫu)', 'Lẩu nướng', { createdDate: daysAgo(60) }),
   customer(7, 'Homestay Lưng Đồi (mẫu)', 'Nhà nghỉ Homestay'),
-  customer(8, 'Nhà hàng Chay An Nhiên (mẫu)', 'Nha hang Chay'),
+  customer(8, 'Nhà hàng Chay An Nhiên (mẫu)', 'Nha hang Chay', { createdDate: daysAgo(25) }),
   customer(9, 'Cá nhân mua lẻ (mẫu)', 'Nhà hàng quán ăn', {
     isOrganization: false,
     taxCode: '',
@@ -158,23 +168,54 @@ export const CUSTOMERS_SEED: AccountObject[] = [
   customer(10, 'Quán đã đóng cửa (mẫu)', 'Cửa hàng ăn uống', { isActive: false }),
 ];
 
-export const ACCOUNT_OBJECTS_SEED: AccountObject[] = [...SUPPLIERS_SEED, ...CUSTOMERS_SEED];
-
-export const EMPLOYEES_SEED: Employee[] = Array.from({ length: 8 }, (_, i) => {
-  const nn = String(i + 1).padStart(2, '0');
+const employee = (n: number, extra: Partial<AccountObject> = {}): AccountObject => {
+  const nn = String(n).padStart(2, '0');
   return {
+    ...createEmptyAccountObject('employee'),
+    createdDate: '2025-06-01',
     id: `em-${nn}`,
     code: `NV0${nn}`,
     name: `Nhân viên mẫu ${nn}`,
-    department: i % 2 === 0 ? 'Bộ phận mẫu A' : 'Bộ phận mẫu B',
-    mobile: `0000 000 1${nn}`,
+    gender: n % 3 === 0 ? 'female' : 'male',
+    phone: `0000 000 1${nn}`,
+    departmentCode: n % 2 === 0 ? 'VP01' : 'KD01',
+    jobTitle: n % 2 === 0 ? 'Bán hàng' : 'Thủ kho',
+    contractType: n % 4 === 0 ? 'collaborator' : 'oneYear',
+    ...extra,
   };
-});
+};
+
+export const EMPLOYEES_SEED: AccountObject[] = [
+  employee(1, {
+    birthDate: '1990-01-01',
+    idCardNo: '000000000001',
+    idIssueDate: '2021-01-01',
+    idIssuePlace: 'Nơi cấp mẫu',
+    address: 'Địa chỉ nhân viên mẫu',
+    email: 'nv001@example.com',
+    departmentCode: 'CARRY',
+    jobTitle: 'Vận chuyển',
+    bankAccounts: [
+      { id: 'ba-em-1', accountNumber: '000000009', bankName: 'Ngân hàng mẫu', branch: '', province: '' },
+    ],
+  }),
+  ...[2, 3, 4, 5, 6, 7, 8].map((n) => employee(n)),
+];
+
+/** Chỉ để xem danh mục; không dùng khi sinh đơn mua mẫu. */
+export const FORMER_EMPLOYEE: AccountObject = employee(9, { name: 'Nhân viên đã nghỉ (mẫu)', isActive: false });
+
+export const ACCOUNT_OBJECTS_SEED: AccountObject[] = [
+  ...SUPPLIERS_SEED,
+  ...CUSTOMERS_SEED,
+  ...EMPLOYEES_SEED,
+  FORMER_EMPLOYEE,
+];
 
 export const WAREHOUSES_SEED: Warehouse[] = [
-  { id: 'wh-01', code: 'KHO01', name: 'Kho mẫu A' },
-  { id: 'wh-02', code: 'KHO02', name: 'Kho mẫu B' },
-  { id: 'wh-03', code: 'KHO03', name: 'Kho mẫu C' },
+  { id: 'wh-01', code: 'KHO01', name: 'Kho mẫu A', inventoryAccount: '1561', address: 'Địa chỉ kho mẫu A', isActive: true },
+  { id: 'wh-02', code: 'KHO02', name: 'Kho mẫu B', inventoryAccount: '1561', address: 'Địa chỉ kho mẫu B', isActive: true },
+  { id: 'wh-03', code: 'KHO03', name: 'Kho mẫu C', inventoryAccount: '1561', address: '', isActive: true },
 ];
 
 type SeedCategory = [code: string, name: string, children?: SeedCategory[]];
@@ -275,3 +316,26 @@ export const UNITS_SEED: Unit[] = UNIT_NAMES.map(([name, description = ''], i) =
   description,
   isActive: true,
 }));
+
+const department = (id: string, code: string, name: string, parentId: string | null, level = 'Phòng ban'): Department => ({
+  id,
+  code,
+  name,
+  parentId,
+  level,
+  salaryExpenseAccount: '',
+  isActive: true,
+});
+
+/** Đơn vị mẫu, một phần theo ô chọn "Đơn vị" trong ảnh MISA. */
+export const DEPARTMENTS_SEED: Department[] = [
+  department('dp-1', 'FL', 'FoodlandJSC', null, 'Công ty'),
+  department('dp-2', 'CARRY', 'Tổ vận chuyển', 'dp-1'),
+  department('dp-3', 'KD', 'Kho đông', 'dp-1'),
+  department('dp-4', 'KD01', 'Kho đông', 'dp-3'),
+  department('dp-5', 'KD02', 'Kho mát', 'dp-3'),
+  department('dp-6', 'KDM01', 'Kho đông mới', 'dp-3'),
+  department('dp-7', 'KDM02', 'Kho mát mới', 'dp-3'),
+  department('dp-8', 'KHO', 'Kho ngoài', 'dp-1'),
+  department('dp-9', 'VP01', 'Văn phòng bán', 'dp-1'),
+];

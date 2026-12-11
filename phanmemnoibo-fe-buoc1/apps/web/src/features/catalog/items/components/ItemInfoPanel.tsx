@@ -1,5 +1,5 @@
 import type { ItemRow, UnitConversion } from '@foodland/shared';
-import { DataGrid } from '@/shared/grid';
+import { DetailGrid } from '@/shared/grid';
 import { fmtNumber } from '@/shared/lib/format';
 import { Tabs } from '@/shared/ui';
 import { conversionViewColumns } from '../config/columns';
@@ -38,11 +38,18 @@ export function ItemInfoPanel({ item }: { item?: ItemRow }) {
       <Pairs
         rows={[
           ['Đơn giá mua cố định', num(item?.purchasePrice)],
-          ['Đơn giá mua gần nhất', num(item?.lastPurchasePrice)],
           ['Đơn giá bán', num(item?.salePrice1)],
           ['Thuế suất GTGT (%)', num(item?.vatRate)],
           ['Thuế suất thuế NK (%)', num(item?.importTaxRate)],
           ['Thuế suất thuế XK (%)', num(item?.exportTaxRate)],
+        ]}
+      />
+      <Pairs
+        rows={[
+          ['Giá gốc gần nhất', num(item?.lastPurchase?.costBeforeTax)],
+          ['Tiền thuế', num(item?.lastPurchase?.costTax)],
+          ['Phí vận chuyển', num(item?.lastPurchase?.costShipping)],
+          ['Giá nhập gần nhất', num(item?.lastPurchase?.cost)],
         ]}
       />
       <div className="item-info-image">
@@ -54,11 +61,12 @@ export function ItemInfoPanel({ item }: { item?: ItemRow }) {
 
   const conversions = (
     <div className="item-info">
-      <DataGrid<UnitConversion>
-        rowData={item?.unitConversions ?? NO_CONVERSIONS}
-        columnDefs={conversionViewColumns}
+      <DetailGrid<UnitConversion>
+        rows={item?.unitConversions ?? NO_CONVERSIONS}
+        columns={conversionViewColumns}
+        labelField="unit"
         defaultColDef={VIEW_COL_DEF}
-        getRowId={(p) => p.data.id}
+        getRowId={(row) => row.id}
       />
     </div>
   );

@@ -1,4 +1,4 @@
-import { purchaseOrdersDb } from '@/mocks/purchaseOrdersDb';
+import { purchaseOrdersDb } from '@/mocks/audited';
 
 /**
  * Lớp gọi API của Đơn mua hàng. Hiện trỏ vào dữ liệu giả (src/mocks).

@@ -1,24 +1,30 @@
 import { uid, type Item, type ItemInput, type ItemRow } from '@foodland/shared';
 import { EXTRA_ITEMS_SEED, ITEMS_SEED } from './catalogSeed';
 import { clone, delay } from './delay';
+import { inventoryDb } from './inventoryDb';
+import { purchasesOf } from './purchaseCost';
 import { purchaseOrdersDb } from './purchaseOrdersDb';
+import { returnsUseItem } from './purchaseReturnStore';
+import { receiptsUseItem, renameReceiptItem } from './receiptStore';
+import { salesOrdersDb } from './salesOrdersDb';
+import { salesReturnsUseItem } from './salesReturnStore';
+import { renameSalesItem, salesUseItem } from './salesStore';
 
 /** Dữ liệu giả trong bộ nhớ, mô phỏng backend. Tải lại trang là về dữ liệu mẫu. */
 let items: Item[] = clone([...ITEMS_SEED, ...EXTRA_ITEMS_SEED]);
 
-/** Chưa có phân hệ Kho, Mua hàng: số tồn và giá mua gần nhất của hàng mẫu là số bịa. */
-const SAMPLE_STOCK = new Map(
-  ITEMS_SEED.map((item, i) => [item.id, { quantity: (i * 7) % 60, lastPrice: item.purchasePrice }]),
-);
-
 function toRow(item: Item): ItemRow {
-  const sample = SAMPLE_STOCK.get(item.id);
-  const stockQuantity = sample?.quantity ?? 0;
+  const { quantity, value } = inventoryDb.balanceOf(item.id);
+  const [latest] = purchasesOf(item.id, item.unit, []);
+  const lastPurchase = latest
+    ? { costBeforeTax: latest.costBeforeTax, costTax: latest.costTax, costShipping: latest.costShipping, cost: latest.cost }
+    : null;
   return {
     ...item,
-    stockQuantity,
-    stockValue: stockQuantity * (sample?.lastPrice ?? 0),
-    lastPurchasePrice: sample?.lastPrice ?? 0,
+    stockQuantity: quantity,
+    stockValue: value,
+    lastPurchasePrice: lastPurchase?.costBeforeTax ?? 0,
+    lastPurchase,
   };
 }
 
@@ -72,7 +78,11 @@ export const itemsDb = {
     const updated: Item = { ...input, id };
     items = items.map((i) => (i.id === id ? updated : i));
     // Backend thật tham chiếu theo item_id; ở đây đơn mua giữ mã nên phải đổi theo.
-    if (current.code !== updated.code) purchaseOrdersDb.renameItem(current.code, updated.code);
+    if (current.code !== updated.code) {
+      purchaseOrdersDb.renameItem(current.code, updated.code);
+      renameReceiptItem(current.code, updated.code);
+      renameSalesItem(current.code, updated.code);
+    }
     return clone(updated);
   },
 
@@ -80,7 +90,7 @@ export const itemsDb = {
     await delay();
     const current = items.find((i) => i.id === id);
     if (!current) throw new Error('Không tìm thấy vật tư hàng hóa.');
-    if (purchaseOrdersDb.hasItem(current.code)) {
+    if (purchaseOrdersDb.hasItem(current.code) || receiptsUseItem(current.code) || salesUseItem(current.code) || salesOrdersDb.hasItem(id) || returnsUseItem(id) || salesReturnsUseItem(id)) {
       throw new Error('Vật tư đã phát sinh chứng từ, không thể xóa. Hãy tích "Ngừng theo dõi".');
     }
     items = items.filter((i) => i.id !== id);

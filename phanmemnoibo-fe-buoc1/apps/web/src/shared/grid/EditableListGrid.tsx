@@ -1,5 +1,11 @@
 import { useCallback, useMemo } from 'react';
-import type { CellValueChangedEvent, ColDef, ICellRendererParams, RowClickedEvent } from 'ag-grid-community';
+import type {
+  CellValueChangedEvent,
+  ColDef,
+  ColGroupDef,
+  ICellRendererParams,
+  RowClickedEvent,
+} from 'ag-grid-community';
 import { DataGrid } from './DataGrid';
 
 const ADD_ID = '__add__';
@@ -11,8 +17,8 @@ function AddRow() {
 
 type RemoveCellProps = ICellRendererParams<{ id: string }> & { onRemove: (id: string) => void };
 
-function RemoveCell({ data, onRemove }: RemoveCellProps) {
-  if (!data) return null;
+function RemoveCell({ data, node, onRemove }: RemoveCellProps) {
+  if (!data || node.rowPinned) return null;
   return (
     <button type="button" className="grid-remove-row" title="Xóa dòng" onClick={() => onRemove(data.id)}>
       ✕
@@ -23,10 +29,18 @@ function RemoveCell({ data, onRemove }: RemoveCellProps) {
 interface EditableListGridProps<T extends { id: string }> {
   rows: T[];
   /** Phải là hằng số khai báo ngoài component. */
-  columns: ColDef<T>[];
+  columns: (ColDef<T> | ColGroupDef<T>)[];
+  /** Dòng tổng ghim ở đáy. */
+  totalRow?: T[];
   createRow: () => T;
-  onChange?: (rows: T[]) => void;
+  /**
+   * `edited` có khi người dùng vừa sửa một ô. AG Grid ghi thẳng giá trị mới vào đối tượng của dòng
+   * (để bấm nút ngay khi đang gõ vẫn đọc đúng), nên không so được trước và sau bằng dữ liệu.
+   */
+  onChange?: (rows: T[], edited?: { id: string; field: string }) => void;
   readOnly?: boolean;
+  /** Danh sách cố định (lấy từ chứng từ khác): vẫn sửa ô được, nhưng không thêm, không xóa dòng. */
+  fixedRows?: boolean;
   height?: number;
 }
 
@@ -37,17 +51,21 @@ export function EditableListGrid<T extends { id: string }>({
   createRow,
   onChange,
   readOnly = false,
+  fixedRows = false,
   height = 160,
+  totalRow,
 }: EditableListGridProps<T>) {
   const addRow = useMemo(() => ({ id: ADD_ID }) as T, []);
-  const rowData = useMemo(() => (readOnly ? rows : [...rows, addRow]), [rows, readOnly, addRow]);
+  const rowData = useMemo(() => (readOnly || fixedRows ? rows : [...rows, addRow]), [rows, readOnly, fixedRows, addRow]);
 
   const remove = useCallback((id: string) => onChange?.(rows.filter((r) => r.id !== id)), [rows, onChange]);
 
-  const columnDefs = useMemo<ColDef<T>[]>(() => {
+  const columnDefs = useMemo<(ColDef<T> | ColGroupDef<T>)[]>(() => {
     if (readOnly) return columns;
+    if (fixedRows) return columns.map((c) => ('children' in c ? c : { editable: true, ...c }));
     return [
-      ...columns.map((c) => ({ editable: true, ...c })),
+      // Cột gộp giữ nguyên: cột con tự khai báo editable.
+      ...columns.map((c) => ('children' in c ? c : { editable: true, ...c })),
       {
         colId: 'remove',
         headerName: '',
@@ -58,10 +76,13 @@ export function EditableListGrid<T extends { id: string }>({
         cellRendererParams: { onRemove: remove },
       },
     ];
-  }, [columns, readOnly, remove]);
+  }, [columns, readOnly, fixedRows, remove]);
 
   const handleCellValueChanged = (event: CellValueChangedEvent<T>) => {
-    onChange?.(rows.map((r) => (r.id === event.data.id ? { ...event.data } : r)));
+    onChange?.(
+      rows.map((r) => (r.id === event.data.id ? { ...event.data } : r)),
+      { id: event.data.id, field: event.colDef.field ?? '' },
+    );
   };
 
   const handleRowClicked = (event: RowClickedEvent<T>) => {
@@ -75,6 +96,7 @@ export function EditableListGrid<T extends { id: string }>({
         columnDefs={columnDefs}
         defaultColDef={DEFAULT_COL_DEF}
         getRowId={(params) => params.data.id}
+        pinnedBottomRowData={totalRow}
         isFullWidthRow={(params) => params.rowNode.data?.id === ADD_ID}
         fullWidthCellRenderer={AddRow}
         onRowClicked={handleRowClicked}

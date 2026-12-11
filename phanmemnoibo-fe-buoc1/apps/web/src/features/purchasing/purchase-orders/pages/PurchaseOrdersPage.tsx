@@ -22,6 +22,7 @@ import { downloadCsv } from '@/shared/lib/download';
 import { ISO_DATE } from '@/shared/lib/format';
 import { getPeriodRange } from '@/shared/lib/period';
 import { PeriodFilterBar, Select, Toolbar, useAppApi, type PeriodValue, type ToolbarAction } from '@/shared/ui';
+import { useReadOnly } from '@/shared/auth/access';
 import { PurchaseOrderFormModal, type FormMode } from '../components/PurchaseOrderFormModal';
 import { purchaseOrderColumns, type PurchaseOrderGridRow } from '../config/columns';
 import { buildLineColumns, buildLineTotalRow } from '../config/lineColumns';
@@ -80,6 +81,7 @@ export function PurchaseOrdersPage() {
   const selectedOrder = usePurchaseOrder(selectedId);
   const deleteMutation = useDeletePurchaseOrder();
 
+  const readOnly = useReadOnly();
   const openForm = useCallback((mode: FormMode, id: string | null = null) => {
     // Thứ tự đang hiển thị trên lưới, cho nút Trước/Sau trong form.
     const siblingIds = visibleIds();
@@ -169,7 +171,7 @@ export function PurchaseOrdersPage() {
           defaultColDef={GRID_DEFAULT_COL_DEF}
           pinnedBottomRowData={totalRow}
           loading={list.isFetching}
-          onRowDoubleClicked={(event) => event.data && !event.node.rowPinned && openForm('edit', event.data.id)}
+          onRowDoubleClicked={(event) => event.data && !event.node.rowPinned && openForm(readOnly ? 'view' : 'edit', event.data.id)}
         />
       </div>
 

@@ -4,6 +4,7 @@ import type { ColDef } from 'ag-grid-community';
 import type { Dayjs } from 'dayjs';
 import {
   createEmptyAccountObject,
+  REGIONS,
   uid,
   type AccountObject,
   type AccountObjectInput,
@@ -12,7 +13,9 @@ import {
   type PartnerRole,
 } from '@foodland/shared';
 import { EmployeeSelect } from '@/features/catalog/employees';
+import { PartnerGroupField } from '@/features/catalog/partner-groups';
 import { PaymentTermSelect } from '@/features/catalog/payment-terms';
+import { bankAccountColumns, createBankAccount } from '@/shared/catalog';
 import { EditableListGrid } from '@/shared/grid';
 import dayjs from '@/shared/lib/dayjs';
 import { ISO_DATE } from '@/shared/lib/format';
@@ -28,14 +31,16 @@ import {
   Modal,
   Radio,
   Row,
+  Select,
   Space,
   Tabs,
   useAppApi,
+  SaveButton,
 } from '@/shared/ui';
 import { accountObjectsApi } from '../api/accountObjectsApi';
 import { ROLE_CONFIG } from '../config/roles';
 import { useSaveAccountObject } from '../hooks/useAccountObjects';
-import { GroupField } from './GroupField';
+import { withAccess } from '@/shared/ui';
 
 export type AccountObjectFormMode = 'create' | 'edit' | 'copy';
 
@@ -46,16 +51,10 @@ type FormValues = Omit<AccountObjectInput, 'idIssueDate' | 'bankAccounts' | 'del
 /** [GIẢ ĐỊNH] Chưa rõ danh sách "Xưng hô" của MISA; gợi ý sẵn, vẫn gõ tự do được. */
 const SALUTATIONS = ['Anh', 'Chị', 'Ông', 'Bà'].map((value) => ({ value }));
 
-const bankColumns: ColDef<BankAccount>[] = [
-  { field: 'accountNumber', headerName: 'Số tài khoản', width: 150 },
-  { field: 'bankName', headerName: 'Tên ngân hàng', flex: 1, minWidth: 160 },
-  { field: 'branch', headerName: 'Chi nhánh', width: 150 },
-  { field: 'province', headerName: 'Tỉnh/TP của ngân hàng', width: 170 },
-];
+const REGION_OPTIONS = [{ value: '', label: '(Chưa chọn)' }, ...REGIONS.map((value) => ({ value, label: value }))];
 
 const deliveryColumns: ColDef<DeliveryPlace>[] = [{ field: 'address', headerName: 'Địa điểm', flex: 1 }];
 
-const createBankAccount = (): BankAccount => ({ id: uid(), accountNumber: '', bankName: '', branch: '', province: '' });
 const createDeliveryPlace = (): DeliveryPlace => ({ id: uid(), address: '' });
 
 const titleOf = (role: PartnerRole, mode: AccountObjectFormMode) => {
@@ -74,7 +73,7 @@ interface AccountObjectFormModalProps {
   onSaved?: (object: AccountObject) => void;
 }
 
-export function AccountObjectFormModal({ role, mode, source, onClose, onSaved }: AccountObjectFormModalProps) {
+function AccountObjectFormModalView({ role, mode, source, onClose, onSaved }: AccountObjectFormModalProps) {
   // "Cất và Thêm" dựng lại form trống bằng cách đổi key.
   const [round, setRound] = useState(0);
   const first = round === 0;
@@ -102,6 +101,8 @@ export function AccountObjectFormModal({ role, mode, source, onClose, onSaved }:
     </Modal>
   );
 }
+
+export const AccountObjectFormModal = withAccess((props) => [props.role === 'customer' ? 'customers' : 'vendors'], AccountObjectFormModalView);
 
 function AccountObjectForm({
   role,
@@ -203,7 +204,7 @@ function AccountObjectForm({
     <>
       {full('address', 'Địa chỉ')}
       {full('description', 'Diễn giải')}
-      {full('groupCodes', 'Nhóm KH, NCC', <GroupField />)}
+      {full('groupCodes', 'Nhóm KH, NCC', <PartnerGroupField />)}
     </>
   );
   const paymentFields = {
@@ -226,7 +227,7 @@ function AccountObjectForm({
         parser={(v) => Number((v ?? '').replace(/\D/g, ''))}
       />,
     ),
-    employee: half(config.employeeField, config.employeeLabel, <EmployeeSelect onAdd={notReady} />),
+    employee: half(config.employeeField, config.employeeLabel, <EmployeeSelect />),
   };
 
   const generalTab = (
@@ -282,7 +283,7 @@ function AccountObjectForm({
       <div className="form-section">Tài khoản ngân hàng</div>
       <EditableListGrid<BankAccount>
         rows={bankAccounts}
-        columns={bankColumns}
+        columns={bankAccountColumns}
         createRow={createBankAccount}
         onChange={setBankAccounts}
         height={130}
@@ -295,6 +296,7 @@ function AccountObjectForm({
       <div className="form-section">Vị trí địa lý</div>
       {/* [GIẢ ĐỊNH] MISA là ô chọn; chưa có danh mục địa danh nên tạm cho gõ tay. */}
       <Row gutter={16}>
+        {role === 'customer' && half('region', 'Vùng miền', <Select options={REGION_OPTIONS} />)}
         {half('country', 'Quốc gia')}
         {half('province', 'Tỉnh/TP')}
         {half('ward', 'Xã/Phường')}
@@ -377,13 +379,13 @@ function AccountObjectForm({
       />
 
       <div className="form-footer">
-        <Button type="primary" icon={<SaveOutlined />} loading={save.isPending} onClick={() => void submit(false)}>
+        <SaveButton type="primary" icon={<SaveOutlined />} loading={save.isPending} onClick={() => void submit(false)}>
           Cất
-        </Button>
+        </SaveButton>
         {mode !== 'edit' && (
-          <Button icon={<FileAddOutlined />} loading={save.isPending} onClick={() => void submit(true)}>
+          <SaveButton icon={<FileAddOutlined />} loading={save.isPending} onClick={() => void submit(true)}>
             Cất và Thêm
-          </Button>
+          </SaveButton>
         )}
         <Button icon={<CloseCircleOutlined />} onClick={onClose}>
           Hủy bỏ

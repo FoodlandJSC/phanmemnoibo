@@ -67,7 +67,6 @@ body {
 }
 
 .topbar-user {
-  font-weight: 600;
   white-space: nowrap;
 }
 
@@ -113,6 +112,15 @@ body {
   padding: 6px 14px;
   color: inherit;
   text-decoration: none;
+}
+
+.nav-button {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 .nav-item:hover {
@@ -389,6 +397,12 @@ body {
   column-gap: 40px;
   row-gap: 4px;
   padding: 8px 4px 0;
+}
+
+/* Đọc từ trên xuống rồi sang cột phải: tiền hàng, chiết khấu, thuế, phí, tổng. */
+.po-totals-stacked {
+  grid-auto-flow: column;
+  grid-template-rows: repeat(3, auto);
 }
 
 .po-totals .po-total-item {
@@ -703,4 +717,2541 @@ body {
 /* Nhãn cột phải của tab Ngầm định dài hơn. */
 .doc-form .item-prices .ant-form-item-label {
   flex-basis: 172px !important;
+}
+
+/* ---------- Trang Tồn kho ---------- */
+.stock-cards {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 8px;
+}
+
+.stock-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 150px;
+  padding: 4px 12px;
+  text-align: left;
+  font: inherit;
+  color: var(--fl-muted);
+  background: #fff;
+  border: 1px solid var(--fl-border);
+  border-radius: 6px;
+}
+
+button.stock-card {
+  cursor: pointer;
+}
+
+.stock-card[aria-pressed='true'] {
+  border-color: var(--fl-primary);
+  background: var(--fl-primary-soft);
+  box-shadow: inset 0 0 0 1px var(--fl-primary);
+}
+
+.stock-card strong {
+  font-size: 17px;
+  color: var(--fl-text);
+}
+
+.stock-card-negative strong,
+.stock-card-expired strong {
+  color: #cf1322;
+}
+
+.stock-card-expiring strong,
+.stock-card-belowMin strong {
+  color: #ad6800;
+}
+
+.foodland-grid .stock-danger {
+  color: #cf1322;
+  font-weight: 600;
+  background: #fff1f0;
+}
+
+.foodland-grid .stock-warn {
+  color: #ad4e00;
+  background: #fff7e6;
+}
+
+.foodland-grid .stock-low {
+  color: #ad6800;
+  background: #fffbe6;
+}
+
+.stock-detail-grid {
+  width: 100%;
+  height: 170px;
+}
+
+.stock-history-grid {
+  width: 100%;
+  height: 52vh;
+}
+
+.stock-detail-title {
+  color: var(--fl-muted);
+}
+
+/* ---------- Bảng kiểm kê ---------- */
+.count-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.count-title h2 {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+
+.count-stamp {
+  padding: 2px 16px;
+  font-weight: 700;
+  color: #cf1322;
+  border: 2px solid #cf1322;
+}
+
+.count-tab {
+  height: 140px;
+}
+
+.count-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0 2px;
+}
+
+/* Kiểm kê quỹ: số dư theo sổ, thực tế, chênh lệch */
+.count-balance {
+  display: grid;
+  grid-template-columns: 240px 180px;
+  gap: 6px 8px;
+  align-items: center;
+  padding-top: 8px;
+}
+
+.count-balance .count-money input,
+.count-balance .count-money.ant-input {
+  text-align: right;
+}
+
+.count-diff {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.count-diff .ant-input {
+  width: 180px;
+  flex: none;
+}
+
+.reconcile-head {
+  display: flex;
+  gap: 24px;
+  padding: 6px 10px 0;
+  margin-bottom: 8px;
+  border: 1px solid var(--fl-border);
+  border-radius: 6px;
+}
+
+.reconcile-grid {
+  height: 56vh;
+}
+
+/* ---------- Chứng từ mua hàng ---------- */
+.voucher-title,
+.voucher-payment {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.voucher-title h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.voucher-method-label {
+  margin-left: 24px;
+}
+
+.voucher-head {
+  height: 206px;
+  overflow: auto;
+}
+
+.voucher-head.bank-pay-head {
+  height: 236px;
+}
+
+.voucher-head .po-box .po-row > .ant-form-item {
+  flex: 1;
+}
+
+.voucher-head .po-box .ant-form-item,
+.voucher-terms .ant-form-item {
+  margin-bottom: 4px;
+}
+
+.voucher-terms {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.voucher-terms .ant-form-item-row {
+  flex-wrap: nowrap;
+}
+
+.voucher-terms .ant-form-item:first-child {
+  width: 330px;
+}
+
+.po-refs {
+  margin-right: 8px;
+  color: var(--fl-primary);
+}
+
+.voucher-costs {
+  height: 200px;
+}
+
+.voucher-cost-actions {
+  display: flex;
+  gap: 8px;
+  padding: 6px 0 2px;
+}
+
+.voucher-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding-top: 6px;
+}
+
+.voucher-footer-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.voucher-footer .po-totals {
+  padding-top: 0;
+}
+
+/* ---------- Chứng từ bán, chọn lô ---------- */
+.grid-pick-lot {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--fl-primary);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.picker-note {
+  padding-top: 6px;
+  color: var(--fl-muted);
+  font-size: 12px;
+}
+
+.sales-invoiced {
+  flex: none !important;
+}
+
+.sales-other {
+  height: 230px;
+  overflow: auto;
+}
+
+.sales-other .ant-form-item {
+  margin-bottom: 6px;
+}
+
+.sales-other > .po-row > .ant-form-item:last-child {
+  flex: 1;
+}
+
+.voucher-head.sales-head-partner {
+  height: 232px;
+}
+
+.picker-short {
+  color: #d4380d;
+}
+
+/* Chờ hàng về */
+.allocate-body {
+  max-height: 62vh;
+  overflow: auto;
+}
+
+.allocate-group {
+  margin-bottom: 12px;
+}
+
+.allocate-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.issue-status {
+  padding: 0 8px;
+  border: 1px solid #d48806;
+  border-radius: 10px;
+  color: #ad6800;
+  font-size: 12px;
+}
+
+.issue-status.done {
+  border-color: var(--fl-border);
+  color: inherit;
+}
+
+.cell-not-issued {
+  color: #ad6800;
+  font-weight: 600;
+}
+
+/* Bảng chọn mã hàng */
+.item-lookup {
+  width: 820px;
+  background: #fff;
+  border: 1px solid var(--fl-border);
+  box-shadow: 0 6px 16px rgb(0 0 0 / 12%);
+  font-size: 13px;
+}
+
+.item-lookup-search {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+}
+
+.item-lookup-search input {
+  flex: 1;
+  padding: 2px 8px;
+  border: 1px solid var(--fl-border);
+  font: inherit;
+}
+
+.item-lookup-search button {
+  width: 28px;
+  background: #fff;
+  border: 1px solid var(--fl-border);
+  cursor: pointer;
+}
+
+.item-lookup-list {
+  max-height: 232px;
+  overflow: auto;
+}
+
+.item-lookup table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.item-lookup th,
+.item-lookup td {
+  padding: 3px 8px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.item-lookup th {
+  position: sticky;
+  top: 0;
+  background: #eaf4ee;
+  font-weight: 600;
+}
+
+.item-lookup .num {
+  text-align: right;
+}
+
+.item-lookup tbody tr {
+  cursor: pointer;
+}
+
+.item-lookup tbody tr:hover,
+.item-lookup tbody tr.active {
+  background: #fdf6d8;
+}
+
+.item-lookup-empty {
+  padding: 8px;
+}
+
+.picker-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 24px;
+  margin-bottom: 8px;
+}
+
+.picker-taken {
+  font-weight: 600;
+}
+
+.item-lookup.narrow {
+  width: 520px;
+}
+
+/* Trả lại hàng mua */
+.return-source {
+  display: flex;
+  gap: 4px;
+  width: 260px;
+}
+
+.return-source > .ant-space-compact {
+  flex: 1;
+}
+
+.ref-link {
+  margin-right: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fl-primary);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.return-other {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 8px;
+}
+
+.return-other .return-other-name {
+  flex: 1;
+}
+
+.return-pick-supplier {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 360px;
+  margin-bottom: 8px;
+}
+
+.return-pick-supplier label {
+  white-space: nowrap;
+}
+
+/* Báo giá */
+.quote-lines-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+  border-bottom: 1px solid var(--fl-border);
+}
+
+.quote-lines-tab {
+  padding: 4px 12px;
+  border: 1px solid var(--fl-border);
+  border-bottom: 0;
+  background: #fff;
+  color: var(--fl-primary);
+  font-weight: 600;
+}
+
+/* Đơn đặt hàng */
+.order-source {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 16px;
+}
+
+.order-source .ant-space-compact {
+  width: 260px;
+}
+
+.detail-tabs {
+  display: flex;
+  flex-direction: column;
+  margin-top: 4px;
+}
+
+.detail-tabs .ant-tabs {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* Cách mép trái và lưới phía trên như nhãn "Chi tiết" ở các trang khác. */
+.detail-tabs .ant-tabs-nav {
+  margin: 0;
+  padding: 4px 10px 0;
+}
+
+.detail-tabs .ant-tabs-tab {
+  padding: 4px 4px 6px;
+  font-weight: 600;
+}
+
+.detail-tabs .ant-tabs-content-holder,
+.detail-tabs .ant-tabs-content,
+.detail-tabs .ant-tabs-tabpane {
+  height: 100%;
+}
+
+.detail-tabs .ant-tabs-content-holder {
+  flex: 1;
+  min-height: 0;
+}
+
+.source-pick-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.voucher-head.order-head {
+  height: 226px;
+}
+
+.source-lookup {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.source-lookup .ant-space-compact {
+  width: 300px;
+}
+
+.source-pick-search {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+/* Ô người dùng được sửa trong lưới chọn. */
+.cell-editable {
+  background: #fffbe6;
+}
+
+/* Công nợ */
+.debt-aging {
+  display: flex;
+  gap: 12px;
+  padding: 8px 10px;
+  overflow: auto;
+}
+
+.debt-aging-box {
+  flex: 1;
+  min-width: 260px;
+  padding: 6px 12px;
+  border: 1px solid var(--fl-border);
+  border-radius: 6px;
+}
+
+.debt-aging-box strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--fl-primary);
+}
+
+.debt-aging-box > div {
+  display: flex;
+  justify-content: space-between;
+  padding: 1px 0;
+}
+
+/* Quỹ: thu, chi tiền */
+.cash-balance {
+  padding-right: 12px;
+  color: var(--fl-muted);
+}
+
+.cash-balance b {
+  margin-left: 6px;
+  color: var(--fl-primary);
+  font-size: 15px;
+}
+
+.settle-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.settle-filter {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.settle-box {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--fl-border);
+  border-radius: 6px;
+}
+
+.settle-box.settle-amount {
+  flex: none;
+}
+
+/* Hộp thu, trả tiền: nhãn và ô thẳng hàng như các form chứng từ. */
+.settle-form {
+  margin-bottom: 8px;
+}
+
+.settle-form .po-box:last-child {
+  width: 320px;
+}
+
+.settle-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 24px;
+}
+
+.settle-fetch {
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-start;
+  margin-bottom: 6px;
+}
+
+.settle-taxes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+  padding: 6px 10px;
+}
+
+.settle-tax-checks {
+  display: flex;
+  gap: 24px;
+}
+
+.cell-readonly {
+  background: #f2f2f2;
+}
+
+.settle-notice {
+  margin-bottom: 8px;
+  padding: 6px 10px;
+  color: #614700;
+  background: #fff7e0;
+  border: 1px solid #ffe7ba;
+  border-radius: 4px;
+}
+
+.settle-notice .anticon {
+  margin-right: 6px;
+  color: #faad14;
+}
+
+.settle-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  margin-top: 8px;
+  padding: 4px 8px;
+  background: var(--fl-primary-soft);
+}
+
+/* ---------- Danh mục tài khoản ---------- */
+.account-form-body {
+  display: flex;
+  gap: 12px;
+  align-items: stretch;
+}
+
+.account-form-body .po-box:first-child {
+  flex: 1;
+}
+
+.account-form-body .po-box:last-child {
+  flex: none;
+  width: 330px;
+}
+
+.track-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.default-account-name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.default-account-name label {
+  flex: none;
+}
+
+.default-account-add {
+  padding: 8px 0;
+}
+
+/* ---------- Công cụ dụng cụ ---------- */
+.tool-title {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+
+.tool-sources {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.tool-sources span:not(:first-child) {
+  margin-left: 16px;
+}
+
+/* Chỉ có một khung nên không theo bề rộng khung "Chứng từ" bên phải của các form khác. */
+.po-box.tool-box:last-child {
+  width: auto;
+}
+
+/* Nhãn và ô cùng một hàng cả khi hai ô chia đôi một dòng. */
+.tool-fields .ant-form-item-row {
+  flex-wrap: nowrap;
+}
+
+.tool-fields .ant-form-item-control {
+  min-width: 0;
+}
+
+.tool-fields .ant-checkbox-wrapper {
+  white-space: nowrap;
+}
+
+.tool-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 24px;
+}
+
+.tool-fields .po-row > .ant-form-item {
+  flex: 1;
+}
+
+/* Phân bổ chi phí CCDC */
+.cost-period {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.cost-period > span:first-child {
+  flex: 0 0 104px;
+}
+
+.cost-period .ant-input,
+.cost-period .ant-input-number,
+.cost-period .ant-select {
+  width: 90px;
+}
+
+.cost-grid {
+  height: 330px;
+}
+
+.cost-grid.cost-grid-short {
+  height: 292px;
+}
+
+.cost-actions {
+  display: flex;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+.pick-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 8px;
+}
+
+/* Danh mục Ngân hàng */
+.bank-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px;
+  gap: 12px;
+}
+
+.bank-logo-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 6px;
+  border: 1px solid var(--fl-border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.bank-logo-box.bank-logo-preview {
+  cursor: default;
+}
+
+.bank-logo-box img {
+  max-width: 130px;
+  max-height: 90px;
+}
+
+.bank-logo-box input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.bank-logo {
+  max-width: 90px;
+  max-height: 24px;
+  vertical-align: middle;
+}
+
+.bank-logo-text {
+  font-weight: 700;
+  color: var(--fl-primary);
+}
+
+/* Loại tiền */
+.reading-default {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.reading-example {
+  display: grid;
+  grid-template-columns: 180px 200px auto;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.reading-words {
+  grid-column: 2 / -1;
+}
+
+.reading-example > button {
+  justify-self: start;
+}
+
+.unit-after {
+  margin-left: 8px;
+}
+
+/* ---------- Số dư ban đầu ---------- */
+.opening-page > .ant-tabs {
+  flex: 1;
+  min-height: 0;
+  padding: 0 10px;
+}
+
+.opening-page > .ant-tabs > .ant-tabs-content-holder,
+.opening-page > .ant-tabs > .ant-tabs-content-holder > .ant-tabs-content,
+.opening-page > .ant-tabs > .ant-tabs-content-holder > .ant-tabs-content > .ant-tabs-tabpane-active {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+
+.balance-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.balance-footer > span:first-child {
+  flex: 1;
+  text-align: left;
+}
+
+.partner-detail-head {
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--fl-border);
+  border-radius: 6px;
+  line-height: 1.9;
+}
+
+.partner-detail-head span {
+  margin-left: 32px;
+}
+
+/* ---------- Loại tài sản cố định ---------- */
+.po-box.asset-accounts:first-of-type,
+.po-box.asset-accounts:last-of-type {
+  flex: none;
+  width: auto;
+  margin-bottom: 8px;
+}
+
+/* antd tạo kiểu cho legend trong form (kẻ ngang, cách dưới 24px); trả về kiểu khung gọn. */
+.ant-form .po-box.asset-accounts legend {
+  width: auto;
+  margin: 0;
+  border: 0;
+  font-size: 13px;
+}
+
+.asset-accounts > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 16px;
+}
+
+.asset-accounts .ant-form-item {
+  margin-bottom: 6px;
+}
+
+/* Tài khoản của tôi */
+.topbar-user {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: none;
+  padding: 0 4px;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+}
+.account-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 96px;
+  height: 96px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--fl-primary-soft);
+  color: var(--fl-primary);
+  font-size: 38px;
+  font-weight: 600;
+}
+.account-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.topbar-user .account-avatar {
+  width: 24px;
+  height: 24px;
+  font-size: 12px;
+}
+.account-page {
+  box-sizing: border-box;
+  overflow-y: auto;
+  padding: 20px;
+  background: var(--fl-bg);
+}
+.account-layout {
+  width: 100%;
+  max-width: 920px;
+  margin: 0 auto;
+}
+/* Phần đầu và thanh tab ghép thành một thẻ. */
+.account-head {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 18px 20px 10px;
+  border: 1px solid var(--fl-border);
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+  background: #fff;
+}
+.account-head .account-avatar {
+  width: 72px;
+  height: 72px;
+  font-size: 30px;
+}
+.account-head-name {
+  flex: 1;
+  min-width: 0;
+}
+.account-head-name h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+.account-head-name p {
+  margin: 0;
+  color: #667;
+}
+.account-head ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.account-head li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+}
+.account-head li .anticon {
+  color: var(--fl-primary);
+}
+.account-avatar-pick {
+  position: relative;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+}
+.account-camera {
+  position: absolute;
+  right: -2px;
+  bottom: 2px;
+  padding: 4px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--fl-border);
+}
+.account-tabs > .ant-tabs-nav {
+  margin: 0 0 14px;
+  padding: 0 20px;
+  border: 1px solid var(--fl-border);
+  border-top: 0;
+  border-radius: 0 0 10px 10px;
+  background: #fff;
+}
+.account-tabs > .ant-tabs-nav::before {
+  display: none;
+}
+.account-card {
+  margin-bottom: 14px;
+  padding: 16px 20px;
+  border: 1px solid var(--fl-border);
+  border-radius: 10px;
+  background: #fff;
+}
+.account-card > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.account-card h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.account-card header p {
+  margin: 2px 0 0;
+  color: #667;
+}
+.account-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 20px;
+}
+.account-grid .ant-form-item {
+  margin-bottom: 14px;
+}
+.account-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.account-setting {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) 110px 128px;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0;
+  border-top: 1px solid var(--fl-border);
+}
+.account-card > header + .account-setting {
+  border-top: 0;
+  padding-top: 0;
+}
+.account-setting:last-child {
+  padding-bottom: 0;
+}
+.account-setting-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: var(--fl-primary-soft);
+  color: var(--fl-primary);
+  font-size: 17px;
+}
+.account-setting-text {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 14px;
+}
+.account-setting-text > span {
+  color: #667;
+  overflow-wrap: anywhere;
+}
+.account-setting .ant-tag {
+  margin: 0;
+}
+.account-back {
+  margin-bottom: 10px;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+}
+.log-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.log-filter > .ant-input-affix-wrapper {
+  flex: 1;
+  min-width: 200px;
+}
+.log-two-lines {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.5;
+}
+.log-two-lines small {
+  color: #7a858c;
+}
+.log-two-lines .ant-tag {
+  margin: 0 0 0 4px;
+}
+.log-device {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.log-device .account-setting-icon {
+  width: 30px;
+  height: 30px;
+  font-size: 15px;
+}
+.log-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.log-login .anticon {
+  color: var(--fl-primary);
+}
+.log-login-failed {
+  color: #c53030;
+}
+.log-logout .anticon {
+  color: #7a858c;
+}
+.log-password .anticon {
+  color: #b7791f;
+}
+
+.account-card .ant-table-wrapper .ant-table-tbody > tr.ant-table-row-selected > .ant-table-cell {
+  background: var(--fl-primary-soft);
+}
+.account-card tr.ant-table-row-selected .account-setting-icon {
+  background: #fff;
+}
+
+@media (max-width: 900px) {
+  .account-grid,
+  .account-setting-text {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .account-head {
+    flex-wrap: wrap;
+  }
+}
+
+/* Đăng nhập */
+.login-loading {
+  display: block;
+  margin-top: 40vh;
+}
+.login-page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  overflow: auto;
+  background: linear-gradient(160deg, var(--fl-primary-soft), var(--fl-bg) 60%);
+}
+.login-card {
+  box-sizing: border-box;
+  width: 380px;
+  max-width: calc(100% - 32px);
+  margin: auto;
+  padding: 32px 32px 20px;
+  border: 1px solid var(--fl-border);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 12px 32px rgb(31 78 54 / 10%);
+}
+.login-brand {
+  color: var(--fl-primary);
+  font-size: 30px;
+  font-weight: 700;
+  text-align: center;
+}
+.login-company {
+  margin: 2px 0 22px;
+  color: #667;
+  text-align: center;
+}
+.login-error {
+  margin-bottom: 14px;
+  padding: 8px 12px;
+  border: 1px solid #feb2b2;
+  border-radius: 6px;
+  background: #fff5f5;
+  color: #c53030;
+}
+.login-help {
+  margin: 16px 0 0;
+  color: #667;
+  text-align: center;
+}
+
+.toolbar-readonly {
+  align-self: center;
+  margin-right: 8px;
+  padding: 1px 10px;
+  border: 1px solid #ecc94b;
+  border-radius: 10px;
+  background: #fffff0;
+  color: #975a16;
+  white-space: nowrap;
+}
+
+/* Vai trò và quyền */
+.role-layout {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  border-top: 1px solid var(--fl-border);
+}
+.role-list {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  gap: 4px;
+  width: 220px;
+  overflow-y: auto;
+  padding: 10px;
+  border-right: 1px solid var(--fl-border);
+}
+.role-list > button:not(.ant-btn) {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  padding: 8px 10px;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+.role-list > button:not(.ant-btn):hover {
+  background: var(--fl-primary-soft);
+}
+.role-list > button.active,
+.role-list > button.active:hover:not(.ant-btn) {
+  background: var(--fl-primary);
+  color: #fff;
+}
+.role-list small {
+  opacity: 0.7;
+}
+.role-editor {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 12px 16px 0;
+  background: var(--fl-bg);
+}
+.role-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.role-head > .ant-input {
+  width: 260px;
+  font-weight: 600;
+}
+.role-locked {
+  margin: 0 0 10px;
+  color: #975a16;
+}
+.role-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+  align-items: start;
+  gap: 12px;
+}
+.role-group {
+  padding: 10px 14px;
+  border: 1px solid var(--fl-border);
+  border-radius: 8px;
+  background: #fff;
+}
+.role-group h3 {
+  margin: 0 0 4px;
+  font-size: 13px;
+  color: var(--fl-primary);
+}
+.role-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 0;
+  border-top: 1px solid var(--fl-border);
+}
+.role-actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 0;
+  background: var(--fl-bg);
+}
+
+.read-only-body .ant-form-item-control-input,
+.read-only-body .ag-cell {
+  pointer-events: none;
+}
+
+.role-group > .ant-checkbox-wrapper {
+  display: flex;
+  margin: 0;
+  padding: 4px 0;
+}
+
+.audit-file {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 12px;
+  background: #fff7e6;
+  border-bottom: 1px solid #ffd591;
+}
+.audit-detail {
+  flex: none;
+  height: 190px;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--fl-border);
+  background: #fff;
+}
+.audit-detail-empty {
+  align-items: center;
+  justify-content: center;
+  color: #8c8c8c;
+}
+.audit-detail header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--fl-border);
+}
+.audit-detail header span {
+  color: #8c8c8c;
+}
+.audit-detail-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  gap: 16px;
+  padding: 8px 12px;
+  overflow: auto;
+}
+.audit-detail-body h4 {
+  margin: 0 0 4px;
+  font-size: 12px;
+  color: var(--fl-primary);
+}
+.audit-detail-body p {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.form-two-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 16px;
+  margin-bottom: 8px;
+}
+.form-two-cols .ant-form-item {
+  min-width: 0;
+}
+.doc-form .form-two-cols .ant-form-item {
+  margin-bottom: 10px;
+}
+.doc-form .form-two-cols .ant-form-item-label {
+  padding-bottom: 3px;
+}
+
+/* Giao nhận */
+.stock-card-danger strong {
+  color: #cf1322;
+}
+
+.stock-card-warn strong {
+  color: #ad6800;
+}
+
+.filter-bar .filter-note {
+  font-size: 12px;
+  color: var(--fl-text-secondary, #6b7a70);
+}
+
+.foodland-grid .delivery-ready,
+.foodland-grid .arrival-partial {
+  color: #ad6800;
+  font-weight: 600;
+}
+
+.foodland-grid .delivery-shipping {
+  color: #0958d9;
+  font-weight: 600;
+}
+
+.foodland-grid .delivery-delivered,
+.foodland-grid .arrival-done {
+  color: var(--fl-primary);
+  font-weight: 600;
+}
+
+/* ---------- Thống kê bán hàng, Nhân viên bán hàng ---------- */
+.analytics-tabs {
+  flex: none;
+}
+
+.analytics-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.analytics-panel {
+  margin: 8px;
+  padding: 8px 12px;
+  background: #fff;
+  border: 1px solid var(--fl-border);
+  border-radius: 6px;
+}
+
+.analytics-panel h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fl-primary);
+}
+
+.analytics-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+}
+
+.analytics-note {
+  margin: 0 0 6px;
+  color: var(--fl-muted);
+}
+
+.kpi-card {
+  min-width: 140px;
+}
+
+.kpi-note {
+  font-size: 12px;
+  color: var(--fl-muted);
+}
+
+.kpi-note.kpi-up,
+.foodland-grid .stats-up {
+  color: var(--fl-primary);
+}
+
+.kpi-note.kpi-down,
+.foodland-grid .stats-down {
+  color: #cf1322;
+}
+
+.foodland-grid .stats-up,
+.foodland-grid .stats-down {
+  font-weight: 600;
+}
+
+.trend-bars {
+  display: flex;
+  gap: 3px;
+  align-items: stretch;
+}
+
+.trend-bar-col {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 8px;
+}
+
+.trend-bar-track {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+}
+
+.trend-bar {
+  width: 100%;
+  background: var(--fl-primary);
+  border-radius: 2px 2px 0 0;
+}
+
+.trend-bar-col:hover .trend-bar {
+  background: #1f6b44;
+}
+
+.trend-bar-label {
+  height: 16px;
+  overflow: visible;
+  font-size: 11px;
+  color: var(--fl-muted);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.hbars {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hbars li {
+  display: grid;
+  grid-template-columns: minmax(120px, 36%) 1fr 110px 40px;
+  gap: 8px;
+  align-items: center;
+  padding: 3px 0;
+}
+
+.hbar-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hbar-track {
+  height: 8px;
+  background: var(--fl-primary-soft);
+  border-radius: 4px;
+}
+
+.hbar-fill {
+  height: 100%;
+  background: var(--fl-primary);
+  border-radius: 4px;
+}
+
+.hbar-value {
+  text-align: right;
+}
+
+.hbar-share {
+  color: var(--fl-muted);
+  text-align: right;
+}
+
+.hbars-empty {
+  margin: 0;
+  color: var(--fl-muted);
+}
+
+.staff-detail {
+  flex: 3 1 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 150px;
+}
+
+.staff-detail .ant-tabs {
+  flex: 1;
+  min-height: 0;
+}
+
+.staff-detail .ant-tabs-content-holder {
+  flex: 1;
+  min-height: 0;
+}
+
+.staff-detail .ant-tabs-content,
+.staff-detail .ant-tabs-tabpane {
+  height: 100%;
+}
+
+.staff-detail-grid {
+  width: 100%;
+  height: 100%;
+}
+
+.staff-detail-chart {
+  padding: 8px 4px;
+}
+
+.analytics-compare-range {
+  padding: 1px 8px;
+  color: var(--fl-primary);
+  background: #f1f8f3;
+  border: 1px solid var(--fl-border);
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.analytics-method h4 {
+  margin: 10px 0 4px;
+  color: var(--fl-primary);
+}
+
+.analytics-method ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.analytics-method li {
+  margin-bottom: 3px;
+}
+
+.filter-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+/* Phí vận chuyển cả đơn: dải riêng trên lưới hàng để không bị bỏ sót, xem lại cũng thấy ngay. */
+.voucher-shipping {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0 4px;
+  padding: 8px 12px;
+  border: 1px solid var(--fl-primary);
+  border-radius: 6px;
+  background: #eef7f0;
+  font-size: 14px;
+}
+
+.voucher-shipping label {
+  font-weight: 600;
+}
+
+.voucher-shipping-required {
+  color: #d4380d;
+}
+
+.voucher-shipping-value {
+  font-size: 16px;
+}
+
+.voucher-shipping-note {
+  font-size: 12px;
+  color: #5f6b63;
+}
+
+/* ---------- Bàn làm việc: Tổng quan ---------- */
+.dash {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px;
+  background: var(--fl-bg);
+}
+
+.dash-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.dash-kpis .stock-card {
+  background: #fff;
+}
+
+.dash-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.dash-card {
+  min-width: 0;
+  padding: 10px 12px;
+  background: #fff;
+  border: 1px solid var(--fl-border);
+  border-radius: 6px;
+}
+
+.dash-card > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  margin-bottom: 8px;
+}
+
+.dash-card h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.dash-card header small {
+  order: 3;
+  flex-basis: 100%;
+  font-size: 12px;
+  color: var(--fl-muted);
+}
+
+.dash-card header a {
+  margin-left: auto;
+  font-size: 12px;
+}
+
+.dash-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-table th,
+.dash-table td {
+  padding: 3px 8px;
+  text-align: right;
+  border-bottom: 1px solid var(--fl-border);
+}
+
+.dash-table th {
+  color: var(--fl-muted);
+  font-weight: 500;
+}
+
+.dash-table th:first-child,
+.dash-table td:first-child {
+  text-align: left;
+}
+
+.gbars-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.gbars-legend {
+  display: flex;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gbars-legend i,
+.gbars-tip i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 5px;
+  border-radius: 2px;
+}
+
+.gbars-toggle {
+  padding: 0;
+  font-size: inherit;
+  color: var(--fl-primary);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.gbars-table {
+  margin-top: 12px;
+  overflow: auto;
+}
+
+.gbars-chart {
+  display: flex;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.gbars-axis {
+  position: relative;
+  width: 56px;
+  flex: none;
+  font-size: 11px;
+  color: var(--fl-muted);
+}
+
+.gbars-axis span {
+  position: absolute;
+  right: 0;
+  transform: translateY(50%);
+  white-space: nowrap;
+}
+
+.gbars-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.gbars-plot {
+  position: relative;
+  display: flex;
+}
+
+.gbars-grid {
+  position: absolute;
+  right: 0;
+  left: 0;
+  border-top: 1px solid #edf1ee;
+}
+
+.gbars-zero {
+  border-top-color: #9aa8a0;
+}
+
+.gbars-group {
+  position: relative;
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  gap: 2px;
+  padding: 0 4px;
+}
+
+.gbars-group:hover {
+  background: rgb(47 133 90 / 7%);
+}
+
+.gbars-slot {
+  position: relative;
+  flex: 1;
+  max-width: 18px;
+}
+
+.gbars-bar {
+  position: absolute;
+  right: 0;
+  left: 0;
+  min-height: 2px;
+  border-radius: 4px 4px 0 0;
+}
+
+.gbars-down {
+  border-radius: 0 0 4px 4px;
+}
+
+.gbars-tip {
+  position: absolute;
+  top: 0;
+  left: 60%;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px;
+  font-size: 12px;
+  white-space: nowrap;
+  background: #fff;
+  border: 1px solid var(--fl-border);
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 12%);
+  pointer-events: none;
+}
+
+.gbars-tip-left {
+  right: 60%;
+  left: auto;
+}
+
+.gbars-labels {
+  display: flex;
+  font-size: 11px;
+  color: var(--fl-muted);
+}
+
+.gbars-labels span {
+  flex: 1;
+  min-width: 0;
+  padding-top: 3px;
+  text-align: center;
+}
+
+/* Báo cáo */
+.report-list {
+  max-width: 900px;
+  padding: 12px 20px;
+}
+
+.report-list h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+
+.report-modules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--fl-border);
+}
+
+.report-list .report-modules button {
+  width: auto;
+  padding: 6px 9px;
+  white-space: nowrap;
+  border-bottom: 2px solid transparent;
+}
+
+.report-list .report-modules button[aria-pressed='true'] {
+  font-weight: 600;
+  border-bottom-color: var(--fl-primary, #2e7d52);
+}
+
+.report-list section + section {
+  margin-top: 28px;
+}
+
+.report-list h3 {
+  margin: 0 0 6px;
+  padding-bottom: 6px;
+  font-size: 14px;
+  color: var(--fl-primary, #2e7d52);
+  border-bottom: 2px solid var(--fl-primary, #2e7d52);
+}
+
+.report-list ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 0 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.report-list button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 4px;
+  font: inherit;
+  text-align: left;
+  color: var(--fl-text);
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--fl-border);
+  cursor: pointer;
+}
+
+.report-list button:hover {
+  background: var(--fl-primary-soft);
+}
+
+/* Hai cột thẳng hàng: nhãn rộng bằng nhau, ô nhập kéo hết phần còn lại. */
+.report-params {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 24px;
+  margin-bottom: 10px;
+}
+
+.report-params label {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.report-params label.wide {
+  grid-column: 1 / -1;
+}
+
+.report-params .ant-select,
+.report-params .ant-picker,
+.report-params .ant-input,
+.report-params .ant-input-number {
+  width: 100%;
+}
+
+.report-params-hint,
+.report-params-error {
+  margin: 4px 0;
+  font-size: 12px;
+  color: var(--fl-muted);
+}
+
+.report-params-error {
+  color: #b42318;
+}
+
+.report-params-footer {
+  display: flex;
+  gap: 8px;
+}
+
+.report-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 12px 12px;
+  background: #fff;
+}
+
+.report-body-paper {
+  background: var(--fl-bg);
+  padding-top: 12px;
+}
+
+.report-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 0;
+  position: sticky;
+  left: 0;
+}
+
+.report-head h2 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.report-head small {
+  color: var(--fl-muted);
+}
+
+.report-table {
+  min-width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.report-table th,
+.report-table td {
+  padding: 3px 6px;
+  border: 1px solid var(--fl-border);
+  overflow-wrap: break-word;
+  vertical-align: top;
+}
+
+.report-table th {
+  background: var(--fl-primary-soft);
+  font-weight: 600;
+}
+
+.report-table thead th {
+  vertical-align: middle;
+}
+
+.report-table thead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.report-filter th {
+  padding: 2px;
+  background: #fff;
+}
+
+.report-filter input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  border: 1px solid var(--fl-border);
+  border-radius: 3px;
+}
+
+.report-table .num,
+.report-paper-table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.report-table .center,
+.report-paper-table .center {
+  text-align: center;
+}
+
+.report-group td {
+  font-weight: 600;
+  background: #f7faf8;
+}
+
+.report-group span {
+  position: sticky;
+  left: 6px;
+}
+
+.report-subtotal td,
+.report-total td,
+.report-strong td {
+  font-weight: 600;
+}
+
+.report-total td {
+  position: sticky;
+  bottom: -12px;
+  background: var(--fl-primary-soft);
+}
+
+.report-link {
+  padding: 0;
+  font: inherit;
+  color: #1d4ed8;
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.report-paper {
+  max-width: 860px;
+  margin: 0 auto 12px;
+  padding: 24px 32px;
+  background: #fff;
+  border: 1px solid var(--fl-border);
+}
+
+.report-paper header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.report-paper header h2 {
+  margin: 4px 0;
+  text-align: center;
+  font-size: 17px;
+}
+
+.report-paper header i {
+  text-align: center;
+}
+
+.report-paper p {
+  margin: 6px 0;
+}
+
+.report-paper-table {
+  width: 100%;
+  table-layout: fixed;
+  margin-bottom: 8px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.report-paper-table td,
+.report-paper-table th {
+  padding: 3px 8px;
+  overflow-wrap: break-word;
+  border: 1px solid #9aa8a0;
+}
+
+.report-paper-caption {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.report-notice-head {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 16px;
+  align-items: start;
+  margin: 8px 0;
+}
+
+.report-table .report-minus,
+.report-minus {
+  color: #b42318;
+}
+
+.report-signs {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 12px;
+  min-height: 90px;
+}
+
+.report-signs-right {
+  justify-content: flex-end;
+}
+
+.report-signs div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.report-signer {
+  margin-top: auto;
+  font-weight: 600;
+}
+
+.report-unit {
+  text-align: right;
+  font-style: italic;
+}
+
+.report-line-bold {
+  font-weight: 600;
+}
+
+.report-italic td {
+  font-style: italic;
+}
+
+/* Bảng nhiều cột trên khổ dọc (thuyết minh). */
+.report-paper-table-dense {
+  font-size: 10px;
+}
+
+.report-paper .report-paper-table-dense td,
+.report-paper .report-paper-table-dense th {
+  padding: 2px 3px;
+}
+
+.report-paper-wide {
+  max-width: 1100px;
+}
+
+.report-paper-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.report-paper-top div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.report-paper-wide header,
+.report-paper-portrait header {
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+/* Mẫu in nhiều cột (tuổi nợ): dùng hết bề ngang, chữ nhỏ để số không dính nhau. */
+.report-paper-wide.report-paper-dense {
+  max-width: none;
+  padding: 20px 14px;
+}
+
+.report-paper-dense .report-paper-table {
+  font-size: 10px;
+}
+
+.report-paper-dense .report-paper-table td,
+.report-paper-dense .report-paper-table th {
+  padding: 2px;
+}
+
+.report-paper-dense .report-paper-table .center {
+  white-space: nowrap;
+}
+
+.report-sign-date {
+  text-align: right;
+  padding-right: 6%;
+  font-style: italic;
+}
+
+.report-signs-around {
+  justify-content: space-around;
+}
+
+.report-more {
+  text-align: center;
+  color: var(--fl-muted);
+}
+
+.print-root {
+  display: none;
+}
+
+/* Mẫu khổ dọc (B01, B02, B03, B09). */
+@page portrait-paper {
+  size: A4 portrait;
+  margin: 10mm;
+}
+
+/* Bảng trên 30 cột (số lượng bán, doanh số theo năm). */
+@page wide-table {
+  size: A3 landscape;
+  margin: 8mm;
+}
+
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 8mm;
+  }
+
+  html,
+  body {
+    height: auto;
+    background: #fff;
+  }
+
+  body:has(.print-root) > :not(.print-root) {
+    display: none !important;
+  }
+
+  .print-root {
+    display: block;
+    font-size: 10px;
+  }
+
+  .print-root .report-new-page {
+  break-before: page;
+}
+
+.print-root .report-table {
+    /* Chừa chỗ cho viền ngoài, nếu không máy in cắt mất viền phải. */
+    width: calc(100% - 2px) !important;
+    margin-left: 1px;
+    min-width: 0;
+    table-layout: auto;
+  }
+
+  .print-root .report-table col {
+    width: auto !important;
+  }
+
+  /* Bảng nhiều cột (theo mã quy cách): chữ nhỏ lại cho vừa khổ, cột chữ không bị bóp. */
+  .print-root .report-table-wide {
+    font-size: 8px;
+  }
+
+  .print-root .report-table-wide td:nth-child(7):not(.num),
+  .print-root .report-table-wide td.long {
+    min-width: 110px;
+    width: 12%;
+  }
+
+  .print-root .report-table thead,
+  .print-root .report-total td {
+    position: static;
+  }
+
+  /* Dòng tổng chỉ in một lần ở cuối, không lặp mỗi trang. */
+  .print-root .report-table tfoot {
+    display: table-row-group;
+  }
+
+  .print-root .report-table th,
+  .print-root .report-table td {
+    padding: 2px 3px;
+  }
+
+  .print-root .report-filter {
+    display: none;
+  }
+
+  .print-root .report-total td {
+    white-space: nowrap;
+  }
+
+  /* Chừa chỗ cho viền ngoài, nếu không máy in cắt mất viền phải của bảng. */
+  .print-root .report-paper-table {
+    width: calc(100% - 2px);
+    margin-left: 1px;
+  }
+
+  .print-root .report-paper-dense .report-paper-table {
+    font-size: 8.5px;
+  }
+
+  .print-root .report-link {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .print-root .report-paper {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    break-after: page;
+  }
+
+  .print-root .report-paper:last-child {
+    break-after: auto;
+  }
+
+  .print-root .report-paper-portrait {
+    page: portrait-paper;
+  }
+
+  .print-root.print-a3 {
+    page: wide-table;
+  }
+
+  .print-root .report-sign-block {
+    break-inside: avoid;
+  }
+
+  .print-root .report-paper-table-dense {
+    font-size: 8px;
+  }
+}
+
+.report-parent td {
+  background: var(--fl-primary-soft);
+  font-weight: 600;
+}
+
+.report-warning {
+  margin: 8px 0;
+}
+
+.report-caption-lines {
+  white-space: pre-line;
+}
+
+/* Câu dài (giả định hoạt động liên tục): xếp mỗi lựa chọn một dòng. */
+.report-params .report-params-radio-stack .ant-radio-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.report-params-statements {
+  width: 100%;
+  margin: 8px 0;
+  border-collapse: collapse;
+}
+
+.report-params-statements th,
+.report-params-statements td {
+  padding: 3px 8px;
+  text-align: left;
+  border: 1px solid var(--fl-border);
+}
+
+.report-params-statements th {
+  background: var(--fl-primary-soft);
+  font-weight: 600;
+}
+
+.report-params-statements td:first-child {
+  width: 36px;
+  text-align: center;
+}
+
+/* "Từ [Tháng] [năm]" của báo cáo theo kỳ, "So sánh với [n] Năm trước". */
+.report-params-step {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr) 100px;
+  align-items: center;
+  gap: 8px;
+}
+
+.report-params label .report-params-step {
+  display: flex;
+}
+
+.report-params label .report-params-step .ant-input-number {
+  width: 100px;
+}
+
+.report-params-step > .ant-input-number:nth-child(2) {
+  grid-column: 2;
+}
+
+.report-params-sign {
+  margin-bottom: 0;
+}
+
+.report-params-radio {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  grid-column: 1 / -1;
+}
+
+/* Nút chọn một của antd cũng là <label> — không cho ăn theo kiểu lưới nhãn/ô nhập ở trên. */
+.report-params .report-params-radio label {
+  display: inline-flex;
+  gap: 0;
 }

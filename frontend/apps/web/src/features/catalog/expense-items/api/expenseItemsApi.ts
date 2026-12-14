@@ -1,11 +1,7 @@
 import type { ExpenseItem, ExpenseItemInput } from '@foodland/shared';
+import { catalogApi, type CatalogApi } from '@/shared/api/catalog';
+import { USE_BACKEND } from '@/shared/api/http';
 import { expenseItemsDb } from '@/mocks/expenseItemsDb';
 
-/** Hiện trỏ vào dữ liệu giả; khi có backend thì thay bằng http client cùng chữ ký. */
-export const expenseItemsApi = {
-  list: (): Promise<ExpenseItem[]> => expenseItemsDb.list(),
-  create: (input: ExpenseItemInput): Promise<ExpenseItem> => expenseItemsDb.create(input),
-  update: (id: string, input: ExpenseItemInput): Promise<ExpenseItem> => expenseItemsDb.update(id, input),
-  setActive: (id: string, isActive: boolean): Promise<void> => expenseItemsDb.setActive(id, isActive),
-  remove: (id: string): Promise<void> => expenseItemsDb.remove(id),
-};
+/** Có backend (VITE_USE_BACKEND=true) thì gọi máy chủ, không thì dùng dữ liệu giả. */
+export const expenseItemsApi: CatalogApi<ExpenseItem, ExpenseItemInput> = USE_BACKEND ? catalogApi<ExpenseItem, ExpenseItemInput>('expense-items') : expenseItemsDb;

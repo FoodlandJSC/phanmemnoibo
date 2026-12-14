@@ -1,4 +1,7 @@
+import type { PaymentTerm } from '@foodland/shared';
+import { catalogApi, type CatalogApi } from '@/shared/api/catalog';
+import { USE_BACKEND } from '@/shared/api/http';
 import { paymentTermsDb } from '@/mocks/otherCatalogsDb';
 
-/** Hiện trỏ vào dữ liệu giả; khi có backend thì thay bằng http client cùng chữ ký. */
-export const paymentTermsApi = paymentTermsDb;
+/** Có backend (VITE_USE_BACKEND=true) thì gọi máy chủ, không thì dùng dữ liệu giả. */
+export const paymentTermsApi: CatalogApi<PaymentTerm> = USE_BACKEND ? catalogApi<PaymentTerm>('payment-terms') : paymentTermsDb;

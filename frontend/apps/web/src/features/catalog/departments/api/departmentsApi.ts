@@ -1,11 +1,7 @@
 import type { Department, DepartmentInput } from '@foodland/shared';
+import { catalogApi, type CatalogApi } from '@/shared/api/catalog';
+import { USE_BACKEND } from '@/shared/api/http';
 import { departmentsDb } from '@/mocks/departmentsDb';
 
-/** Hiện trỏ vào dữ liệu giả; khi có backend thì thay bằng http client cùng chữ ký. */
-export const departmentsApi = {
-  list: (): Promise<Department[]> => departmentsDb.list(),
-  create: (input: DepartmentInput): Promise<Department> => departmentsDb.create(input),
-  update: (id: string, input: DepartmentInput): Promise<Department> => departmentsDb.update(id, input),
-  setActive: (id: string, isActive: boolean): Promise<void> => departmentsDb.setActive(id, isActive),
-  remove: (id: string): Promise<void> => departmentsDb.remove(id),
-};
+/** Có backend (VITE_USE_BACKEND=true) thì gọi máy chủ, không thì dùng dữ liệu giả. */
+export const departmentsApi: CatalogApi<Department, DepartmentInput> = USE_BACKEND ? catalogApi<Department, DepartmentInput>('departments') : departmentsDb;

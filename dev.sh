@@ -47,7 +47,7 @@ kill_tree() {
   for child in $(pgrep -P "$1" 2>/dev/null || true); do kill_tree "$child"; done
   kill "$1" 2>/dev/null || true
 }
-cleanup() { trap - INT TERM EXIT; say "Đang tắt..."; for pid in "${PIDS[@]}"; do kill_tree "$pid"; done; wait 2>/dev/null || true; }
+cleanup() { trap - INT TERM EXIT; say "Đang tắt..."; for pid in "${PIDS[@]}"; do kill_tree "$pid"; done; sleep 1; for pid in "${PIDS[@]}"; do kill_tree "$pid"; done; wait 2>/dev/null || true; }
 trap cleanup INT TERM EXIT
 
 say "Backend: http://localhost:3000   Frontend: http://localhost:5173"

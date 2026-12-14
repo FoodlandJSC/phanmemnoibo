@@ -1,9 +1,15 @@
 import type { ReactNode } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { isWriteBlocked } from '@/shared/auth/access';
 import { AntdApp, ConfigProvider, antdViVN } from '@/shared/ui';
 import { appTheme } from './theme';
 
 const queryClient = new QueryClient({
+  mutationCache: new MutationCache({
+    onMutate: (_variables, mutation) => {
+      if (!mutation.meta?.always && isWriteBlocked()) throw new Error('Bạn chỉ có quyền xem phần này.');
+    },
+  }),
   defaultOptions: {
     queries: {
       staleTime: 30_000,

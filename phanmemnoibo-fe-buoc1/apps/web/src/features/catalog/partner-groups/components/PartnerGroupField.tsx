@@ -1,14 +1,15 @@
 import { buildGroupTree } from '@foodland/shared';
-import { PartnerGroupFormModal, usePartnerGroups } from '@/features/catalog/partner-groups';
 import { TreePickerField } from '@/shared/ui';
+import { usePartnerGroups } from '../hooks/usePartnerGroups';
+import { PartnerGroupFormModal } from './PartnerGroupFormModal';
 
-interface GroupFieldProps {
+interface PartnerGroupFieldProps {
   value?: string[];
   onChange?: (codes: string[]) => void;
 }
 
-/** Ô "Nhóm KH, NCC" của đối tượng. */
-export function GroupField(props: GroupFieldProps) {
+/** Ô "Nhóm KH, NCC" trên form đối tượng, nhân viên. */
+export function PartnerGroupField(props: PartnerGroupFieldProps) {
   const groups = usePartnerGroups();
   return (
     <TreePickerField

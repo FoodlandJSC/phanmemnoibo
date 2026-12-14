@@ -46,26 +46,25 @@ FSD hiện chỉ có 6 module (Hệ thống, Danh mục, Bán hàng, Mua hàng, 
 
 ## 3. Quy trình cần sửa trong FSD
 
-Quy trình thật của FoodlandJSC khác FSD ở chỗ: tổ bán lập phiếu xuất trước, kế toán lập chứng từ bán và phiếu thu sau. Các luồng dưới thay F1 đến F5 trong FSD và thêm luồng công nợ.
+Các luồng dưới thay F1 đến F5 trong FSD và thêm luồng công nợ. (Sửa ngày 04/12/2026: **người bán lập chứng từ bán, phiếu xuất sinh kèm**; bản trước ghi nhầm là tổ bán lập phiếu xuất trước.)
 
 ### F1. Bán hàng (thay luồng cũ)
 
-1. Tổ bán (SALES) lập phiếu xuất kho loại 1: chọn khách, thêm dòng hàng.
-2. Mỗi dòng hiện hộp thoại tồn của mặt hàng theo phiếu nhập: số phiếu nhập, ngày, kho, ĐVT, SL nhập, SL tồn, đơn giá, giá trị tồn, số lô, hạn dùng. Người dùng chọn kho, lô, phiếu nhập lấy hàng (phím F8 như MISA). Giá vốn của dòng bằng đơn giá của lô đã chọn.
+1. Người bán (SALES) lập chứng từ bán có "Kiêm phiếu xuất kho": chọn khách, thêm dòng hàng.
+2. Ô mã hàng hiện bảng số lượng tồn và các giá bán; chọn xong tự mở hộp thoại tồn của mặt hàng theo phiếu nhập: số phiếu nhập, ngày, kho, ĐVT, SL nhập, SL tồn, đơn giá, giá trị tồn, số lô, hạn dùng. Người dùng chọn kho, lô, phiếu nhập lấy hàng (phím F8 như MISA). Giá vốn của dòng bằng đơn giá của lô đã chọn.
 3. Đơn giá bán điền sẵn: giá trong báo giá của khách nếu có, không thì giá bán 1. Sửa tay được.
 4. Hàng thiếu: tích "Chờ hàng về", để trống lô, giá vốn bằng 0 đến khi hàng nhập về. Hàng còn tồn mà chưa đủ vẫn trừ âm; người bán sau sẽ thấy tồn âm.
-5. Cất phiếu: giá vừa bán được ghi vào bảng báo giá khách.
-6. Kho xuất hàng cho bên vận chuyển giao. Kho lọc cột "Chờ hàng về" để biết dòng nào đang chờ.
-7. Kế toán lập chứng từ bán từ phiếu xuất ("Lập từ phiếu xuất"): dòng hàng và giá bán kéo từ phiếu; thuế theo thuế suất của hàng; tổng thanh toán = giá bán + thuế.
-8. Kế toán chọn Chưa thu (vào công nợ, nhập hạn thanh toán) hoặc Thu tiền ngay (tiền mặt hoặc chuyển khoản, chọn quỹ).
-9. Chưa thu: khi tiền về (chuyển khoản có ủy nhiệm chi, tiền mặt do người nhận mang lên) kế toán lập phiếu thu qua Thu tiền khách hàng, chọn chứng từ công nợ để trừ.
-10. Ghi sổ do kế toán hoặc ADMIN.
+5. Chọn Chưa thu (vào công nợ, nhập hạn thanh toán) hoặc Thu tiền ngay (tiền mặt hoặc chuyển khoản). Cất: sinh phiếu xuất kho, giá vừa bán được ghi vào bảng báo giá khách.
+6. Kho xuất hàng cho bên vận chuyển giao. Dòng đang chờ xem tại Kho → Chờ hàng về. Chứng từ còn dòng chờ (hoặc không kiêm phiếu xuất) ở trạng thái chưa xuất hàng; xuất đủ thì đã xuất.
+7. Thuế theo thuế suất của hàng; tổng thanh toán = giá bán + thuế.
+8. Chưa thu: khi tiền về (chuyển khoản có ủy nhiệm chi, tiền mặt do người nhận mang lên) kế toán lập phiếu thu qua Thu tiền khách hàng, chọn chứng từ công nợ để trừ.
+9. Ghi sổ do kế toán hoặc ADMIN.
 
 ### F2. Mua hàng
 
 1. Hàng về, kho hoặc bộ phận mua hàng lập chứng từ mua: nhập giá gốc và thuế từng dòng; giá nhập tự tính = giá gốc + thuế.
 2. Loại 1 sinh phiếu nhập kho và lớp nhập (lô, hạn dùng). Giá nhập là giá vốn của lớp.
-3. Dòng phiếu xuất đang "Chờ hàng về" hoặc tồn âm: khi hàng về, kho mở danh sách xuất chờ phân bổ, chọn lô vừa nhập; hệ thống cập nhật giá vốn và sổ kho.
+3. Dòng phiếu xuất đang "Chờ hàng về" hoặc tồn âm: khi cất phiếu nhập, hệ thống hiện các dòng đang chờ để phân bổ (ai cũng phân bổ được; đủ hàng thì điền sẵn, thiếu thì người dùng tự nhập từng đơn; đồng ý một lần). Phần để lại xem và phân bổ ở Kho → Chờ hàng về. Hệ thống cập nhật giá vốn và sổ kho. Đơn được xuất đủ thì phiếu xuất lấy ngày hoàn thành. Phân bổ nhầm thì "Bỏ phân bổ" trên phiếu nhập.
 4. Chưa trả: vào công nợ phải trả với hạn thanh toán. Khi hàng về và có hóa đơn, kế toán lập phiếu chi (Trả tiền nhà cung cấp) hoặc ủy nhiệm chi.
 
 Phần phân bổ chi phí mua hàng giữ nguyên.
@@ -81,7 +80,9 @@ Phần phân bổ chi phí mua hàng giữ nguyên.
 
 ### F4. Trả lại hàng
 
-- Trả lại hàng giảm trừ công nợ bắt buộc chọn chứng từ bán hoặc mua gốc, để trừ đúng đơn đang nợ. Hiện ô này cho để trống.
+- Trả lại hàng **bán**: **bắt buộc** chứng từ bán gốc (`[XÁC NHẬN]` 07/12/2026), giữ đúng quy định 02/12. Chỉ hàng mua là không bắt buộc.
+- Trả lại hàng bán và mua, trả/nhận tiền mặt: **bỏ ô chọn quỹ** (`[XÁC NHẬN]` 07/12/2026). Khi làm BE cần nới `ck_sret_fund`, `ck_pret_fund` (và FSD dòng "nhận tiền ngay bắt buộc có quỹ") để `fund_id` không bắt buộc; sửa SQL phải báo người dùng trước.
+- Trả lại hàng **mua** (đổi ngày 05/12/2026): **không bắt buộc** chứng từ mua gốc. Hàng đã bán không trả lại được. Đổi hàng thì phiếu trả có tổng tiền bằng 0. Không đổi trạng thái đơn mua.
 - Hàng bán bị trả lại nhập kho theo lô và hạn dùng của dòng xuất gốc, đơn giá nhập bằng giá vốn của lô đó (đề xuất, xem mục 9).
 
 ### F5. Kho
@@ -99,9 +100,9 @@ Phần phân bổ chi phí mua hàng giữ nguyên.
 
 ### Phân quyền cần sửa (mục 6 của FSD)
 
-- SALES: lập phiếu xuất kèm giá bán; sửa bảng giá bán 1/2/3 và báo giá khách (hiện chỉ xem danh mục hàng hóa); không ghi sổ.
+- SALES: lập chứng từ bán kèm phiếu xuất; sửa bảng giá bán 1/2/3 và báo giá khách (hiện chỉ xem danh mục hàng hóa); không ghi sổ.
 - WAREHOUSE: tạo, sửa chứng từ mua chưa ghi sổ để nhập giá gốc, thuế khi hàng về (hiện chỉ xem mục Mua hàng).
-- Giá vốn hiển thị cho ai: chốt ở mục 9, vì hộp thoại chọn lô làm lộ giá nhập.
+- Giá vốn: **SALES được xem** (chốt 04/12/2026).
 
 ## 4. Quy tắc giá và ánh xạ vào CSDL
 
@@ -118,15 +119,15 @@ Bốn loại giá chạy theo một chuỗi: giá gốc và thuế (kho, mua hà
 
 ### Báo giá khách
 
-- Bảng customer_price lưu giá theo khách và mặt hàng: giá đã báo hoặc giá bán lần gần nhất. Lần sau phiếu xuất tự điền giá này.
-- Ghi hoặc ghi đè khi cất phiếu xuất loại 1. Báo giá chính thức (bảng quotation) khi khách đồng ý cũng ghi vào đây (đề xuất, chờ xác nhận).
+- Bảng customer_price lưu giá theo khách và mặt hàng: giá đã báo hoặc giá bán lần gần nhất. Lần sau chứng từ bán tự điền giá này.
+- Ghi hoặc ghi đè khi cất chứng từ bán. **Báo giá chính thức (bảng quotation) khi cất cũng ghi vào đây (`[XÁC NHẬN]` 07/12/2026)**; cái nào ghi sau thì thắng. Sửa giá trong báo giá thì đổi theo, xóa báo giá thì bỏ giá đó. Báo giá hết hạn không tự bỏ giá, người dùng tự sửa hoặc xóa.
 - Khớp theo đơn vị tính: một dòng cho ĐVC (đơn vị tính chính), một dòng cho mỗi ĐVT quy đổi nếu đã từng bán theo ĐVT đó.
 
 ### Giá vốn gồm VAT
 
 - Giá vốn gồm VAT nên lãi gộp trong phần mềm này thấp hơn MISA (MISA tách VAT đầu vào ra tài khoản 1331). Báo cáo ghi chú rõ điều này để không bị hiểu là sai số.
 - Phía mua, giá trị nhập kho (value_amount) luôn gồm VAT; bỏ cách tách 1331 đang có trong ghi chú SQL.
-- Hàng "Chờ hàng về": giá vốn bằng 0 tới khi kho chọn lô sau khi hàng về; lúc đó giá vốn và sổ kho được cập nhật.
+- Hàng "Chờ hàng về": giá vốn bằng 0 tới khi được phân bổ lô sau khi hàng về; lúc đó giá vốn và sổ kho được cập nhật.
 
 ### Vận chuyển (giai đoạn sau)
 
@@ -153,7 +154,7 @@ Chỉ thêm một bảng (40 thành 41 bảng) và vài cột. Chưa sửa SQL h
 | Mục | Sửa gì | Lý do |
 |---|---|---|
 | v_receivable_outstanding, v_payable_outstanding | Thêm điều kiện is_posted; trừ thêm hàng trả lại giảm trừ công nợ đã ghi sổ | Hiện không lọc ghi sổ và bỏ qua hàng trả lại |
-| sales_return, purchase_return | CHECK: settlement_method = 'OFFSET_DEBT' bắt buộc có chứng từ gốc (sales_voucher_id, purchase_voucher_id) | Trừ đúng đơn đang nợ |
+| sales_return | CHECK: settlement_method = 'OFFSET_DEBT' bắt buộc có chứng từ gốc (sales_voucher_id). Không áp cho purchase_return (05/12/2026); sales_return giữ bắt buộc (07/12/2026) | Trừ đúng đơn đang nợ |
 | cash_voucher | Thêm INTERNAL_TRANSFER vào doc_type và reason_code; quỹ đích nằm ở cash_voucher_line.bank_fund_id | Chuyển tiền nội bộ |
 | Trạng thái đơn bán, đơn mua (sales_order, purchase_order) | Ghi chú status: 0 Chưa thực hiện, 1 Đang thực hiện, 2 Hoàn thành, 3 Đã hủy. Số lượng nhận hoặc đã giao tính từ dòng chứng từ, không lưu. Báo giá (quotation) giữ bộ trạng thái riêng, còn tạm: 0 Mới, 1 Đã gửi, 2 KH đồng ý, 3 Từ chối | Đã chốt 4 trạng thái |
 | Ghi chú giá vốn | Giá vốn đã gồm VAT; chỉ tính đích danh qua stock_issue_allocation; bỏ ghi chú "tính giá xuất kho" và bình quân | Đã chốt cách tính giá |
@@ -229,9 +230,9 @@ Logic phân bổ xuất, giá vốn, tồn âm và công nợ phải được gi
 
 | Điểm | Đề xuất |
 |---|---|
-| Báo giá khách | Ghi khi cất phiếu xuất; không đặt hạn hiệu lực; báo giá chính thức khi khách đồng ý cũng ghi vào customer_price |
+| Báo giá khách | Ghi khi cất chứng từ bán hoặc cất báo giá, cái nào sau thì thắng; không tự hết hạn; xóa báo giá thì bỏ giá của nó |
 | Giá vốn | Gồm VAT của lô được chọn |
-| Ai thấy giá vốn | Ẩn với SALES; kế toán, kho, ADMIN thấy. Lưu ý hộp thoại chọn lô cho thấy giá nhập, nên cần chốt hộp thoại hiển thị cột đơn giá cho SALES hay không |
+| Ai thấy giá vốn | **Đã chốt 04/12/2026:** SALES cũng được xem, cùng kế toán, kho, ADMIN |
 | Ai nhập giá nhập | WAREHOUSE (và bộ phận mua hàng) nhập giá gốc, thuế |
 | Hàng trả lại | Nhập kho theo lô, hạn dùng và giá vốn của dòng xuất gốc |
 | Nợ khó đòi | Không làm ở giai đoạn đầu |

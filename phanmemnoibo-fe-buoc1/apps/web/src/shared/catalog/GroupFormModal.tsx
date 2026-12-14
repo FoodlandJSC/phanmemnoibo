@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { CloseCircleOutlined, FileAddOutlined, SaveOutlined } from '@ant-design/icons';
 import type { ColDef } from 'ag-grid-community';
 import { buildGroupTree, flattenGroupTree } from '@foodland/shared';
-import { Button, Col, Form, Input, Modal, Row, Select, useAppApi } from '@/shared/ui';
+import { Button, Col, Form, Input, Modal, Row, Select, useAppApi, SaveButton } from '@/shared/ui';
 import { MemberGrid } from './MemberGrid';
 import type { GroupFormMode, GroupRecord, GroupSaveValues } from './types';
 
@@ -185,7 +185,7 @@ function GroupForm<G extends GroupRecord, M extends { id: string }>({
       />
 
       <div className="form-footer">
-        <Button
+        <SaveButton
           type="primary"
           icon={<SaveOutlined />}
           loading={saving}
@@ -193,11 +193,11 @@ function GroupForm<G extends GroupRecord, M extends { id: string }>({
           onClick={() => void submit(false)}
         >
           Cất
-        </Button>
+        </SaveButton>
         {mode !== 'edit' && (
-          <Button icon={<FileAddOutlined />} loading={saving} disabled={members.loading} onClick={() => void submit(true)}>
+          <SaveButton icon={<FileAddOutlined />} loading={saving} disabled={members.loading} onClick={() => void submit(true)}>
             Cất & Thêm
-          </Button>
+          </SaveButton>
         )}
         <Button icon={<CloseCircleOutlined />} onClick={onClose}>
           Hủy bỏ

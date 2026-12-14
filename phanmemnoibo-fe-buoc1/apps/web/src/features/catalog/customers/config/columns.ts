@@ -1,6 +1,8 @@
 import type { ColDef } from 'ag-grid-community';
+import type { AccountObject } from '@foodland/shared';
 import type { AccountObjectColumnContext, AccountObjectRow } from '@/features/catalog/account-objects';
 import { inactiveColumn } from '@/shared/grid';
+import type { LookupColumn } from '@/shared/ui';
 
 /**
  * Cột danh sách Khách hàng, theo thứ tự trong ảnh MISA.
@@ -17,6 +19,7 @@ export function buildCustomerColumns({
     { field: 'contactName', headerName: 'Người liên hệ', width: 130 },
     { field: 'name', headerName: 'Tên khách hàng', width: 260 },
     { field: 'address', headerName: 'Địa chỉ', flex: 1, minWidth: 240 },
+    { field: 'region', headerName: 'Vùng miền', width: 120 },
     {
       colId: 'groups',
       headerName: 'Nhóm KH, NCC',
@@ -27,3 +30,12 @@ export function buildCustomerColumns({
     { field: 'phone', headerName: 'Điện thoại', width: 150 },
   ];
 }
+
+/** Cột ô chọn khách hàng trên chứng từ, theo ảnh MISA. */
+export const customerLookupColumns: LookupColumn<AccountObject>[] = [
+  { title: 'Mã khách hàng', width: 130, render: (c) => c.code },
+  { title: 'Tên khách hàng', width: 250, render: (c) => c.name },
+  { title: 'Địa chỉ', width: 220, render: (c) => c.address },
+  { title: 'Mã số thuế', width: 110, render: (c) => c.taxCode },
+  { title: 'Điện thoại', width: 120, render: (c) => c.phone },
+];

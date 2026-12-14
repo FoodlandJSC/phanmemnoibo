@@ -12,7 +12,15 @@ import {
   ReloadOutlined,
 } from '@ant-design/icons';
 import type { ColDef } from 'ag-grid-community';
-import { buildGroupTree, codesInGroup, flattenGroupTree, type AccountObject, type PartnerRole } from '@foodland/shared';
+import {
+  ACCOUNT_ROLES,
+  buildGroupTree,
+  codesInGroup,
+  flattenGroupTree,
+  otherRolesOf,
+  type AccountObject,
+  type PartnerRole,
+} from '@foodland/shared';
 import { useGroupNames, usePartnerGroups } from '@/features/catalog/partner-groups';
 import { DataGrid, useListGrid } from '@/shared/grid';
 import { useConfirmToggleActive } from '@/shared/hooks/useConfirmToggleActive';
@@ -98,9 +106,9 @@ export function AccountObjectsPage({ role, buildColumns }: AccountObjectsPagePro
 
   const handleDelete = () => {
     if (!selected) return;
-    const other = ROLE_CONFIG[config.otherRole];
-    const warning = selected[other.flag]
-      ? ` Đối tượng này cũng là ${other.noun}: chỉ bỏ khỏi danh sách ${config.noun}, danh sách ${other.noun} vẫn còn.`
+    const others = otherRolesOf(selected, role).map((r) => ACCOUNT_ROLES[r].noun).join(', ');
+    const warning = others
+      ? ` Đối tượng này cũng là ${others}: chỉ bỏ khỏi danh sách ${config.noun}, danh sách ${others} vẫn còn.`
       : '';
     modal.confirm({
       title: `Xóa ${config.noun}`,

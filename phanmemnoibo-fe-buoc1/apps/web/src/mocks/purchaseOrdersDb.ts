@@ -1,106 +1,89 @@
-import dayjs from '@/shared/lib/dayjs';
-import { ISO_DATE } from '@/shared/lib/format';
 import {
   computeLine,
   computeTotals,
-  uid,
-  PAYMENT_TERMS,
   resolvePurchaseOrderStatus,
+  uid,
+  type OpenOrderLine,
   type PurchaseOrder,
   type PurchaseOrderInput,
-  type PurchaseOrderLine,
   type PurchaseOrderListParams,
-  type PurchaseOrderManualStatus,
   type PurchaseOrderSummary,
 } from '@foodland/shared';
-import { EMPLOYEES_SEED, ITEMS_SEED, SUPPLIERS_SEED, WAREHOUSES_SEED } from './catalogSeed';
 import { clone, delay } from './delay';
-import { mulberry32, pick } from './random';
+import { purchaseStore, type StoredOrder } from './purchaseStore';
 
-const ORDER_COUNT = 90;
-
-function seedOrders(): PurchaseOrder[] {
-  const rnd = mulberry32(20261120);
-  const today = dayjs();
-  const result: PurchaseOrder[] = [];
-
-  for (let i = 0; i < ORDER_COUNT; i++) {
-    const supplier = pick(rnd, SUPPLIERS_SEED);
-    const roll = rnd();
-    const manualStatus: PurchaseOrderManualStatus | null = roll > 0.85 ? 'inProgress' : roll > 0.8 ? 'cancelled' : null;
-    // Giả lập việc đã có chứng từ mua tham chiếu tới đơn (chưa có mock chứng từ mua).
-    const hasPurchaseVoucher = manualStatus === 'inProgress' || (manualStatus === null && roll > 0.3);
-    const warehouse = pick(rnd, WAREHOUSES_SEED);
-    const term = pick(rnd, PAYMENT_TERMS);
-    const buyer = pick(rnd, EMPLOYEES_SEED);
-    const lineCount = 1 + Math.floor(rnd() * 4);
-    const orderDate = today.subtract(Math.floor(i * 1.3), 'day');
-
-    const lines: PurchaseOrderLine[] = Array.from({ length: lineCount }, (_, k) => {
-      const item = pick(rnd, ITEMS_SEED);
-      const quantity = 5 + Math.floor(rnd() * 95);
-      return computeLine({
-        id: `pol-${i}-${k}`,
-        itemCode: item.code,
-        itemName: item.name,
-        specCode: '',
-        unit: item.unit,
-        quantity,
-        receivedQuantity: !hasPurchaseVoucher ? 0 : manualStatus === 'inProgress' ? Math.floor(quantity / 2) : quantity,
-        unitPriceAfterTax: 0,
-        unitPrice: item.purchasePrice,
-        amount: 0,
-        discountRate: rnd() > 0.8 ? 2 : 0,
-        discountAmount: 0,
-        vatRate: item.vatRate ?? 0,
-        vatAmount: 0,
-        warehouseCode: warehouse.code,
-        expectedDate: orderDate.add(3, 'day').format(ISO_DATE),
-      });
-    });
-
-    result.push({
-      id: `po-${i}`,
-      orderNo: `DMH${10000 + ORDER_COUNT - i}`,
-      orderDate: orderDate.format(ISO_DATE),
-      deliveryDate: orderDate.add(3, 'day').format(ISO_DATE),
-      supplierId: supplier.id,
-      supplierCode: supplier.code,
-      supplierName: supplier.name,
-      supplierAddress: supplier.address,
-      supplierTaxCode: supplier.taxCode,
-      description: `Mua hàng từ ${supplier.name}`,
-      buyerId: buyer.id,
-      paymentTerm: term.code,
-      creditDays: term.creditDays,
-      currencyCode: 'VND',
-      exchangeRate: 1,
-      deliveryPlace: '',
-      otherTerms: '',
-      cukcukNo: '',
-      manualStatus,
-      hasPurchaseVoucher,
-      status: resolvePurchaseOrderStatus(manualStatus, hasPurchaseVoucher),
-      totalAmount: computeTotals(lines).payableAmount,
-      lines,
-    });
-  }
-  return result;
+/** Gắn các số liệu tính từ chứng từ mua: số lượng nhận, chứng từ tham chiếu, tình trạng. */
+function hydrate(order: StoredOrder): PurchaseOrder {
+  const voucherNos = new Set<string>();
+  const lines = order.lines.map((line) => {
+    let receivedQuantity = 0;
+    for (const voucher of purchaseStore.vouchers) {
+      for (const voucherLine of voucher.lines) {
+        if (voucherLine.purchaseOrderLineId !== line.id) continue;
+        receivedQuantity += voucherLine.quantity;
+        voucherNos.add(voucher.voucherNo);
+      }
+    }
+    return { ...line, receivedQuantity };
+  });
+  return {
+    ...order,
+    lines,
+    voucherNos: [...voucherNos],
+    hasPurchaseVoucher: voucherNos.size > 0,
+    status: resolvePurchaseOrderStatus(order.manualStatus, lines),
+  };
 }
 
-let orders: PurchaseOrder[] = seedOrders();
-
 function toSummary(order: PurchaseOrder): PurchaseOrderSummary {
-  const summary: PurchaseOrderSummary & { lines?: PurchaseOrderLine[] } = { ...order };
+  const summary: PurchaseOrderSummary & { lines?: PurchaseOrder['lines'] } = { ...order };
   delete summary.lines;
   return summary;
 }
 
+function find(id: string): StoredOrder {
+  const found = purchaseStore.orders.find((o) => o.id === id);
+  if (!found) throw new Error('Không tìm thấy đơn mua hàng.');
+  return found;
+}
+
 function assertUniqueOrderNo(orderNo: string, exceptId?: string) {
-  const duplicated = orders.some(
+  const duplicated = purchaseStore.orders.some(
     (o) => o.id !== exceptId && o.orderNo.toLowerCase() === orderNo.toLowerCase(),
   );
   if (duplicated) throw new Error(`Số đơn hàng "${orderNo}" đã tồn tại.`);
+}
+
+function toStored(id: string, input: PurchaseOrderInput): StoredOrder {
+  const lines = input.lines.map(computeLine);
+  return { ...input, id, lines, totalAmount: computeTotals(lines).payableAmount };
+}
+
+/** Phần chưa nhận của các đơn còn hiệu lực. */
+function openLines(): OpenOrderLine[] {
+  return purchaseStore.orders
+    .map(hydrate)
+    .filter((o) => o.status === 'pending' || o.status === 'inProgress')
+    .flatMap((o) =>
+      o.lines
+        .filter((l) => l.quantity > l.receivedQuantity)
+        .map((l) => ({
+          id: l.id,
+          orderId: o.id,
+          orderNo: o.orderNo,
+          orderDate: o.orderDate,
+          supplierId: o.supplierId,
+          supplierName: o.supplierName,
+          itemCode: l.itemCode,
+          itemName: l.itemName,
+          unit: l.unit,
+          warehouseCode: l.warehouseCode,
+          quantity: l.quantity - l.receivedQuantity,
+          unitPrice: l.unitPrice,
+          discountRate: l.discountRate,
+          vatRate: l.vatRate,
+        })),
+    );
 }
 
 /**
@@ -108,91 +91,79 @@ function assertUniqueOrderNo(orderNo: string, exceptId?: string) {
  * Khi có backend thật, thay lớp gọi trong features/.../api bằng http client cùng chữ ký.
  */
 export const purchaseOrdersDb = {
-  /** Nhà cung cấp đã có đơn mua chưa (để chặn xóa trong danh mục). */
+  /* Đối tượng, vật tư đã nằm trên chứng từ mua (đơn hoặc chứng từ) thì không xóa được. */
   hasSupplier(supplierId: string): boolean {
-    return orders.some((o) => o.supplierId === supplierId);
+    return [...purchaseStore.orders, ...purchaseStore.vouchers].some((d) => d.supplierId === supplierId);
+  },
+
+  hasBuyer(employeeId: string): boolean {
+    return [...purchaseStore.orders, ...purchaseStore.vouchers].some((d) => d.buyerId === employeeId);
   },
 
   hasItem(itemCode: string): boolean {
-    return orders.some((o) => o.lines.some((l) => l.itemCode === itemCode));
+    return (
+      purchaseStore.orders.some((o) => o.lines.some((l) => l.itemCode === itemCode)) ||
+      purchaseStore.vouchers.some((v) => v.lines.some((l) => l.itemCode === itemCode))
+    );
   },
 
   renameItem(oldCode: string, newCode: string): void {
-    orders = orders.map((o) => ({
-      ...o,
-      lines: o.lines.map((l) => (l.itemCode === oldCode ? { ...l, itemCode: newCode } : l)),
-    }));
+    const rename = <T extends { itemCode: string }>(line: T) =>
+      line.itemCode === oldCode ? { ...line, itemCode: newCode } : line;
+    purchaseStore.orders = purchaseStore.orders.map((o) => ({ ...o, lines: o.lines.map(rename) }));
+    purchaseStore.vouchers = purchaseStore.vouchers.map((v) => ({ ...v, lines: v.lines.map(rename) }));
   },
+
+  openLines,
+
+  /** Phần đã đặt nhà cung cấp mà chưa nhận. */
+  incomingLines: openLines,
 
   async list(params: PurchaseOrderListParams): Promise<PurchaseOrderSummary[]> {
     await delay();
-    return orders
-      .filter(
-        (o) =>
-          o.orderDate >= params.from &&
-          o.orderDate <= params.to &&
-          (!params.status || params.status === 'all' || o.status === params.status),
-      )
+    return purchaseStore.orders
+      .filter((o) => o.orderDate >= params.from && o.orderDate <= params.to)
+      .map(hydrate)
+      .filter((o) => !params.status || params.status === 'all' || o.status === params.status)
       .sort((a, b) => b.orderDate.localeCompare(a.orderDate) || b.orderNo.localeCompare(a.orderNo))
       .map(toSummary);
   },
 
   async get(id: string): Promise<PurchaseOrder> {
     await delay();
-    const found = orders.find((o) => o.id === id);
-    if (!found) throw new Error('Không tìm thấy đơn mua hàng.');
-    return clone(found);
+    return clone(hydrate(find(id)));
   },
 
   async create(input: PurchaseOrderInput): Promise<PurchaseOrder> {
     await delay();
     assertUniqueOrderNo(input.orderNo);
-    const lines = input.lines.map(computeLine);
-    const order: PurchaseOrder = {
-      ...input,
-      id: `po-${uid()}`,
-      lines,
-      hasPurchaseVoucher: false,
-      status: resolvePurchaseOrderStatus(input.manualStatus, false),
-      totalAmount: computeTotals(lines).payableAmount,
-    };
-    orders = [order, ...orders];
-    return clone(order);
+    const order = toStored(`po-${uid()}`, input);
+    purchaseStore.orders = [order, ...purchaseStore.orders];
+    return clone(hydrate(order));
   },
 
   async update(id: string, input: PurchaseOrderInput): Promise<PurchaseOrder> {
     await delay();
-    const current = orders.find((o) => o.id === id);
-    if (!current) throw new Error('Không tìm thấy đơn mua hàng.');
+    find(id);
     assertUniqueOrderNo(input.orderNo, id);
-    const lines = input.lines.map(computeLine);
-    const order: PurchaseOrder = {
-      ...input,
-      id,
-      lines,
-      hasPurchaseVoucher: current.hasPurchaseVoucher,
-      status: resolvePurchaseOrderStatus(input.manualStatus, current.hasPurchaseVoucher),
-      totalAmount: computeTotals(lines).payableAmount,
-    };
-    orders = orders.map((o) => (o.id === id ? order : o));
-    return clone(order);
+    const order = toStored(id, input);
+    purchaseStore.orders = purchaseStore.orders.map((o) => (o.id === id ? order : o));
+    return clone(hydrate(order));
   },
 
   async remove(id: string): Promise<void> {
     await delay();
-    const found = orders.find((o) => o.id === id);
-    if (!found) throw new Error('Không tìm thấy đơn mua hàng.');
     // [GIẢ ĐỊNH] Đơn đã có chứng từ mua tham chiếu thì không cho xóa.
-    if (found.hasPurchaseVoucher) {
+    if (hydrate(find(id)).hasPurchaseVoucher) {
       throw new Error('Đơn hàng đã có chứng từ mua tham chiếu, không thể xóa.');
     }
-    orders = orders.filter((o) => o.id !== id);
+    purchaseStore.orders = purchaseStore.orders.filter((o) => o.id !== id);
   },
 
   async nextOrderNo(): Promise<string> {
     await delay(60);
     let max = 10000;
-    for (const o of orders) {
+    for (const o of purchaseStore.orders) {
       const match = /^DMH(\d+)$/.exec(o.orderNo);
       if (match) max = Math.max(max, Number(match[1]));
     }

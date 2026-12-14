@@ -27,7 +27,7 @@ type Row<G extends GroupRecord> = TreeNode<G> & { collapsed?: boolean; totalLabe
 type TreeCellProps = ICellRendererParams<Row<GroupRecord>> & { onToggle: (id: string) => void };
 
 /** Ô mã nhóm: thụt lề theo cấp, nút ⊟/⊞ cho nhóm có nhóm con (AG Grid Community không có cây). */
-function TreeCell({ data, node, onToggle }: TreeCellProps) {
+export function TreeCell({ data, node, onToggle }: TreeCellProps) {
   if (!data) return null;
   if (node.rowPinned) return <>{data.totalLabel}</>;
   return (
@@ -53,6 +53,8 @@ const GRID_DEFAULT_COL_DEF: ColDef = { sortable: false };
 
 interface TreeCatalogPageProps<G extends GroupRecord> {
   title: string;
+  /** Tên gọi một dòng trong thông báo xóa. */
+  noun?: string;
   codeHeader: string;
   nameHeader: string;
   /** Cột nằm giữa "Tên" và "Ngừng theo dõi". Phải là hằng số khai báo ngoài component. */
@@ -64,11 +66,14 @@ interface TreeCatalogPageProps<G extends GroupRecord> {
   onRemove: (id: string) => Promise<unknown>;
   onSetActive: (id: string, isActive: boolean) => Promise<unknown>;
   renderForm: (state: GroupFormState<G>, close: () => void) => ReactNode;
+  /** Nút thêm của riêng từng danh mục, đặt sau "Thu gọn" (ví dụ "Chuyển tài khoản hạch toán..."). */
+  extraActions?: ToolbarAction[];
 }
 
 /** Trang danh mục nhóm dạng cây. Không sắp xếp theo cột để giữ thứ tự cây. */
 export function TreeCatalogPage<G extends GroupRecord>({
   title,
+  noun = 'nhóm',
   codeHeader,
   nameHeader,
   extraColumns,
@@ -79,6 +84,7 @@ export function TreeCatalogPage<G extends GroupRecord>({
   onRemove,
   onSetActive,
   renderForm,
+  extraActions = [],
 }: TreeCatalogPageProps<G>) {
   const { message, modal } = useAppApi();
   const confirmToggle = useConfirmToggleActive();
@@ -159,15 +165,15 @@ export function TreeCatalogPage<G extends GroupRecord>({
   const handleDelete = () => {
     if (!selected) return;
     modal.confirm({
-      title: 'Xóa nhóm',
-      content: `Bạn có chắc muốn xóa nhóm "${selected.name}" không?`,
+      title: `Xóa ${noun}`,
+      content: `Bạn có chắc muốn xóa ${noun} "${selected.name}" không?`,
       okText: 'Xóa',
       cancelText: 'Không',
       okButtonProps: { danger: true },
       onOk: async () => {
         try {
           await onRemove(selected.id);
-          message.success('Đã xóa nhóm.');
+          message.success(`Đã xóa ${noun}.`);
         } catch (error) {
           message.error(error instanceof Error ? error.message : 'Không xóa được.');
         }
@@ -195,6 +201,7 @@ export function TreeCatalogPage<G extends GroupRecord>({
       icon: allCollapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />,
       onClick: () => setCollapsed(new Set(allCollapsed ? [] : parentIds)),
     },
+    ...extraActions,
     { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất file CSV (mở được bằng Excel)', onClick: handleExport },
     { key: 'clear-filter', label: 'Bỏ lọc cột', icon: <FilterOutlined />, onClick: () => apiRef.current?.setFilterModel(null) },
     { key: 'feedback', label: 'Góp ý', icon: <MessageOutlined />, onClick: notReady },

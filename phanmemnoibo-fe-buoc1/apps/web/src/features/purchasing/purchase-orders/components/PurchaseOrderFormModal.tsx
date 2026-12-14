@@ -13,7 +13,6 @@ import {
   QuestionCircleOutlined,
   ReloadOutlined,
   SaveOutlined,
-  SearchOutlined,
   ToolOutlined,
   UndoOutlined,
 } from '@ant-design/icons';
@@ -25,6 +24,7 @@ import {
   createEmptyPurchaseOrderLine,
   isManualPurchaseOrderStatus,
   PURCHASE_ORDER_STATUS_LABEL,
+  resolvePurchaseOrderStatus,
   uid,
   type PurchaseOrderInput,
   type PurchaseOrderLine,
@@ -32,7 +32,7 @@ import {
   type AccountObject,
 } from '@foodland/shared';
 import { EmployeeSelect } from '@/features/catalog/employees';
-import { useItems } from '@/features/catalog/items';
+import { useItems, useQuickAddItem } from '@/features/catalog/items';
 import { PaymentTermSelect } from '@/features/catalog/payment-terms';
 import { SupplierFormModal, supplierLookupColumns, useSuppliers } from '@/features/catalog/suppliers';
 import { useWarehouses } from '@/features/catalog/warehouses';
@@ -40,7 +40,6 @@ import { DataGrid } from '@/shared/grid';
 import dayjs from '@/shared/lib/dayjs';
 import { fmtNumber, ISO_DATE } from '@/shared/lib/format';
 import {
-  Button,
   DatePicker,
   Form,
   Input,
@@ -57,6 +56,7 @@ import {
 import { purchaseOrdersApi } from '../api/purchaseOrdersApi';
 import { buildLineColumns, buildLineTotalRow } from '../config/lineColumns';
 import { useDeletePurchaseOrder, usePurchaseOrder, useSavePurchaseOrder } from '../hooks/usePurchaseOrders';
+import { withAccess } from '@/shared/ui';
 
 export type FormMode = 'create' | 'edit' | 'view';
 
@@ -126,7 +126,7 @@ interface PurchaseOrderFormModalProps {
  * Vỏ Modal. Nội dung form nằm ở component con để useForm luôn gắn với một <Form> đã được render.
  * Trang cha giữ Modal mở và đổi `formKey` khi cần khởi tạo lại form.
  */
-export function PurchaseOrderFormModal({ formKey, ...props }: PurchaseOrderFormModalProps) {
+function PurchaseOrderFormModalView({ formKey, ...props }: PurchaseOrderFormModalProps) {
   return (
     <Modal
       open
@@ -141,6 +141,8 @@ export function PurchaseOrderFormModal({ formKey, ...props }: PurchaseOrderFormM
     </Modal>
   );
 }
+
+export const PurchaseOrderFormModal = withAccess(['purchaseOrders'], PurchaseOrderFormModalView);
 
 function PurchaseOrderForm({
   mode,
@@ -220,16 +222,21 @@ function PurchaseOrderForm({
 
   const itemList = items.data;
   const warehouseList = warehouses.data;
+  const { addItem, itemModal } = useQuickAddItem(itemList, (lineId, code) => {
+    const line = lines.find((l) => l.id === lineId);
+    if (line) applyLine({ ...line, itemCode: code }, true);
+  });
   const columns = useMemo(
     () =>
       buildLineColumns({
         editable: !readOnly,
         // Mặt hàng đã ngừng theo dõi không còn trong ô chọn.
-        itemCodes: itemList?.filter((item) => item.isActive).map((item) => item.code),
+        items: itemList?.filter((item) => item.isActive),
+        onAddItem: addItem,
         warehouseCodes: warehouseList?.map((warehouse) => warehouse.code),
         onRemove: readOnly ? undefined : removeLine,
       }),
-    [readOnly, itemList, warehouseList, removeLine],
+    [readOnly, itemList, warehouseList, removeLine, addItem],
   );
   const totals = useMemo(() => computeTotals(lines), [lines]);
 
@@ -264,9 +271,9 @@ function PurchaseOrderForm({
   const currentSupplierId = Form.useWatch('supplierId', form);
   const supplierRows = (suppliers.data ?? []).filter((s) => s.isActive || s.id === currentSupplierId);
 
-  const handleCellValueChanged = (event: CellValueChangedEvent<PurchaseOrderLine>) => {
-    let row: PurchaseOrderLine = { ...event.data };
-    if (event.colDef.field === 'itemCode') {
+  const applyLine = (source: PurchaseOrderLine, itemChanged: boolean) => {
+    let row: PurchaseOrderLine = { ...source };
+    if (itemChanged) {
       const code = String(row.itemCode ?? '').trim().toLowerCase();
       const item = itemList?.find((i) => i.code.toLowerCase() === code);
       if (item) {
@@ -286,11 +293,24 @@ function PurchaseOrderForm({
     setLines((prev) => prev.map((line) => (line.id === computed.id ? computed : line)));
   };
 
+  const handleCellValueChanged = (event: CellValueChangedEvent<PurchaseOrderLine>) =>
+    applyLine(event.data, event.colDef.field === 'itemCode');
+
   const addLine = () => setLines((prev) => [...prev, createEmptyPurchaseOrderLine()]);
 
   const handleRowClicked = (event: RowClickedEvent<PurchaseOrderLine>) => {
     if (event.data?.id === ADD_ROW.id) addLine();
   };
+
+  // Tình trạng: mức tự tính theo số lượng đã nhận, cộng mức người mua tự đặt.
+  const autoStatus: PurchaseOrderStatus =
+    mode !== 'create' && loadedOrder ? resolvePurchaseOrderStatus(null, loadedOrder.lines) : 'pending';
+  const manualChoices: PurchaseOrderStatus[] = autoStatus === 'completed' ? ['cancelled'] : ['inProgress', 'cancelled'];
+  const statusOptions = [...new Set<PurchaseOrderStatus>([autoStatus, ...manualChoices])].map((value) => ({
+    value,
+    label: PURCHASE_ORDER_STATUS_LABEL[value],
+  }));
+  const voucherNos = mode === 'create' ? [] : (loadedOrder?.voucherNos ?? []);
 
   const buildInput = async (): Promise<PurchaseOrderInput | null> => {
     let values: FormValues;
@@ -335,7 +355,8 @@ function PurchaseOrderForm({
       deliveryPlace: values.deliveryPlace ?? '',
       otherTerms: values.otherTerms ?? '',
       cukcukNo: mode === 'edit' ? (loadedOrder?.cukcukNo ?? '') : '',
-      manualStatus: isManualPurchaseOrderStatus(values.status) ? values.status : null,
+      // Chỉ lưu khi người mua chọn khác mức tự tính.
+      manualStatus: values.status !== autoStatus && isManualPurchaseOrderStatus(values.status) ? values.status : null,
       lines: filled.map(computeLine),
     };
   };
@@ -388,13 +409,6 @@ function PurchaseOrderForm({
   };
 
   const notReady = () => message.info('Chức năng này chưa làm ở bước đầu.');
-
-  // Tình trạng: mức tự tính (theo chứng từ mua) cộng hai mức người mua tự đặt.
-  const autoStatus: PurchaseOrderStatus = mode !== 'create' && loadedOrder?.hasPurchaseVoucher ? 'completed' : 'pending';
-  const statusOptions = ([autoStatus, 'inProgress', 'cancelled'] as const).map((value) => ({
-    value,
-    label: PURCHASE_ORDER_STATUS_LABEL[value],
-  }));
 
   const editing = !readOnly;
   const index = id ? siblingIds.indexOf(id) : -1;
@@ -501,7 +515,7 @@ function PurchaseOrderForm({
             </Form.Item>
             <div className="po-row po-row-terms">
               <Form.Item name="buyerId" label="NV mua hàng" className="po-buyer">
-                <EmployeeSelect disabled={readOnly} onAdd={notReady} />
+                <EmployeeSelect disabled={readOnly} />
               </Form.Item>
               <Form.Item name="paymentTerm" label="Điều khoản TT" labelCol={{ flex: '96px' }} className="po-term">
                 <PaymentTermSelect
@@ -513,9 +527,9 @@ function PurchaseOrderForm({
                 <InputNumber min={0} precision={0} style={{ width: '100%' }} />
               </Form.Item>
             </div>
-            {/* [GIẢ ĐỊNH] Chưa có ảnh hộp thoại chọn chứng từ tham chiếu của MISA. */}
+            {/* Các chứng từ mua tham chiếu tới đơn; lập tham chiếu từ phía chứng từ mua. */}
             <Form.Item label="Tham chiếu">
-              <Button icon={<SearchOutlined />} title="Chọn chứng từ tham chiếu" onClick={notReady} />
+              <span className="po-refs">{voucherNos.join(', ')}</span>
             </Form.Item>
           </fieldset>
 
@@ -530,7 +544,7 @@ function PurchaseOrderForm({
             <Form.Item
               name="status"
               label="Tình trạng"
-              tooltip="Tự cập nhật theo chứng từ mua. Chỉ chọn tay khi đang thực hiện hoặc hủy bỏ."
+              tooltip="Tự cập nhật theo số lượng đã nhận trên chứng từ mua. Chọn tay khi đang thực hiện hoặc hủy bỏ."
             >
               <Select options={statusOptions} />
             </Form.Item>
@@ -570,6 +584,7 @@ function PurchaseOrderForm({
       </div>
 
       {/* Đặt ngoài <Form> của đơn hàng để hai form không dính nhau. */}
+      {itemModal}
       {addingSupplier && (
         <SupplierFormModal onClose={() => setAddingSupplier(false)} onSaved={handleSupplierAdded} />
       )}

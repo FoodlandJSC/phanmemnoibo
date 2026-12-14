@@ -15,6 +15,7 @@ import {
   Space,
   Tabs,
   useAppApi,
+  SaveButton,
 } from '@/shared/ui';
 import { itemsApi } from '../api/itemsApi';
 import { TYPE_OPTIONS, WARRANTY_OPTIONS } from '../config/options';
@@ -26,6 +27,7 @@ import { ItemDiscountTab } from './ItemDiscountTab';
 import { ItemFeatureTab } from './ItemFeatureTab';
 import { ItemSpecTab } from './ItemSpecTab';
 import { ItemUnitsTab } from './ItemUnitsTab';
+import { withAccess } from '@/shared/ui';
 
 export type ItemFormMode = 'create' | 'edit' | 'copy';
 
@@ -40,9 +42,11 @@ interface ItemFormModalProps {
   /** Vật tư đang sửa hoặc được nhân bản. */
   source?: ItemRow;
   onClose: () => void;
+  /** Thêm nhanh từ chứng từ: nhận mã vật tư vừa lưu. */
+  onSaved?: (code: string) => void;
 }
 
-export function ItemFormModal({ mode, source, onClose }: ItemFormModalProps) {
+function ItemFormModalView({ mode, source, onClose, onSaved }: ItemFormModalProps) {
   // "Cất & Thêm" dựng lại form trống bằng cách đổi key.
   const [round, setRound] = useState(0);
   const first = round === 0;
@@ -55,13 +59,16 @@ export function ItemFormModal({ mode, source, onClose }: ItemFormModalProps) {
         mode={currentMode}
         source={first ? source : undefined}
         onClose={onClose}
+        onSaved={onSaved}
         onSaveAndNew={() => setRound((n) => n + 1)}
       />
     </Modal>
   );
 }
 
-function ItemForm({ mode, source, onClose, onSaveAndNew }: ItemFormModalProps & { onSaveAndNew: () => void }) {
+export const ItemFormModal = withAccess(['items'], ItemFormModalView);
+
+function ItemForm({ mode, source, onClose, onSaved, onSaveAndNew }: ItemFormModalProps & { onSaveAndNew: () => void }) {
   const { message } = useAppApi();
   const [form] = Form.useForm<ItemInput>();
   const save = useSaveItem();
@@ -115,6 +122,7 @@ function ItemForm({ mode, source, onClose, onSaveAndNew }: ItemFormModalProps & 
     try {
       await save.mutateAsync({ id: mode === 'edit' ? source?.id : undefined, input });
       message.success('Đã lưu vật tư hàng hóa.');
+      onSaved?.(input.code);
       if (andNew) onSaveAndNew();
       else onClose();
     } catch (error) {
@@ -220,6 +228,7 @@ function ItemForm({ mode, source, onClose, onSaveAndNew }: ItemFormModalProps & 
             <ItemDefaultsTab
               form={form}
               lastPurchasePrice={mode === 'edit' ? (source?.lastPurchasePrice ?? 0) : 0}
+              lastPurchase={mode === 'edit' ? (source?.lastPurchase ?? null) : null}
               mainUnit={mainUnit ?? ''}
               units={[mainUnit ?? '', ...unitConversions.map((c) => c.unit)].filter(Boolean)}
               otherPurchasePrices={otherPurchasePrices}
@@ -242,13 +251,13 @@ function ItemForm({ mode, source, onClose, onSaveAndNew }: ItemFormModalProps & 
       )}
 
       <div className="form-footer">
-        <Button type="primary" icon={<SaveOutlined />} loading={save.isPending} onClick={() => void submit(false)}>
+        <SaveButton type="primary" icon={<SaveOutlined />} loading={save.isPending} onClick={() => void submit(false)}>
           Cất
-        </Button>
+        </SaveButton>
         {mode !== 'edit' && (
-          <Button icon={<FileAddOutlined />} loading={save.isPending} onClick={() => void submit(true)}>
+          <SaveButton icon={<FileAddOutlined />} loading={save.isPending} onClick={() => void submit(true)}>
             Cất & Thêm
-          </Button>
+          </SaveButton>
         )}
         <Button icon={<CloseCircleOutlined />} onClick={onClose}>
           Hủy bỏ

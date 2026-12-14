@@ -1,3 +1,4 @@
+import type { PurchaseCost } from './inventory';
 import type { ID, ISODate } from './common';
 
 /** Giá trị ô "Tính chất". */
@@ -119,7 +120,7 @@ export interface Item {
 export type ItemInput = Omit<Item, 'id'>;
 
 /** Dòng danh sách: kèm số liệu do kho và mua hàng tính ra, không nhập tay. */
-export type ItemRow = Item & { stockQuantity: number; stockValue: number; lastPurchasePrice: number };
+export type ItemRow = Item & { stockQuantity: number; stockValue: number; lastPurchasePrice: number; lastPurchase: PurchaseCost | null };
 
 export function createEmptyItem(): ItemInput {
   return {
@@ -196,12 +197,59 @@ export interface DeliveryPlace {
 
 /** Vai trò đang thao tác: danh mục Khách hàng hoặc Nhà cung cấp. */
 export type PartnerRole = 'customer' | 'vendor';
+/** Một đối tượng trong `account_object` có thể giữ nhiều vai trò. */
+export type AccountRole = PartnerRole | 'employee';
+
+export const ACCOUNT_ROLES = {
+  customer: { flag: 'isCustomer', noun: 'khách hàng' },
+  vendor: { flag: 'isVendor', noun: 'nhà cung cấp' },
+  employee: { flag: 'isEmployee', noun: 'nhân viên' },
+} as const;
+
+/** Các vai trò khác mà đối tượng đang giữ, ngoài `role`. */
+export function otherRolesOf(object: AccountObject, role: AccountRole): AccountRole[] {
+  return (Object.keys(ACCOUNT_ROLES) as AccountRole[]).filter(
+    (other) => other !== role && object[ACCOUNT_ROLES[other].flag],
+  );
+}
+
+export type Gender = 'male' | 'female';
+export const GENDER_LABELS: Record<Gender, string> = { male: 'Nam', female: 'Nữ' };
+
+/** Loại hợp đồng: cố định 4 loại (người dùng chốt 03/12/2026). */
+export type ContractType = 'oneYear' | 'twoYears' | 'indefinite' | 'collaborator';
+export const CONTRACT_TYPE_LABELS: Record<ContractType, string> = {
+  oneYear: '1 năm',
+  twoYears: '2 năm',
+  indefinite: 'Vô thời hạn',
+  collaborator: 'Cộng tác viên',
+};
 
 /**
- * Đối tượng (khách hàng, nhà cung cấp), theo form MISA. Trong CSDL là một bảng `account_object`,
+ * Cơ cấu tổ chức (đơn vị, phòng ban). Nhân viên giữ mã đơn vị.
+ * SQL v9 chưa có bảng, xem docs/HANDOVER.md.
+ */
+export interface Department {
+  id: ID;
+  code: string;
+  name: string;
+  /** "Thuộc đơn vị"; null = đơn vị gốc. */
+  parentId: ID | null;
+  level: string;
+  salaryExpenseAccount: string;
+  isActive: boolean;
+}
+
+export type DepartmentInput = Omit<Department, 'id'>;
+
+/**
+ * Đối tượng (khách hàng, nhà cung cấp, nhân viên), theo form MISA. Trong CSDL là một bảng `account_object`,
  * một đối tượng có thể vừa là khách hàng vừa là nhà cung cấp.
  * Một số trường chưa có cột trong SQL v9, xem docs/HANDOVER.md.
  */
+/** [GIẢ ĐỊNH] Danh sách tạm, chờ công ty chốt cách chia vùng. */
+export const REGIONS = ['Miền Bắc', 'Miền Trung', 'Miền Nam'];
+
 export interface AccountObject {
   id: ID;
   code: string;
@@ -209,6 +257,7 @@ export interface AccountObject {
   isOrganization: boolean;
   isCustomer: boolean;
   isVendor: boolean;
+  isEmployee: boolean;
   /** false = "Ngừng theo dõi" (áp dụng cho cả hai vai trò). */
   isActive: boolean;
   address: string;
@@ -227,6 +276,8 @@ export interface AccountObject {
   buyerId: ID | null;
   /** NV bán hàng (khi là khách hàng). */
   salesPersonId: ID | null;
+  /** Ngày đối tượng được thêm vào phần mềm; hệ thống tự ghi, không sửa trên form. Thống kê dùng để biết khách mới. */
+  createdDate: ISODate;
   /* Cá nhân */
   salutation: string;
   landline: string;
@@ -234,6 +285,8 @@ export interface AccountObject {
   idIssueDate: ISODate | null;
   idIssuePlace: string;
   /* Vị trí địa lý */
+  /** Vùng miền của khách hàng, dùng để thống kê; '' = chưa chọn. MISA không có ô này. */
+  region: string;
   country: string;
   province: string;
   ward: string;
@@ -254,17 +307,28 @@ export interface AccountObject {
   invoiceRecipientEmail: string;
   bankAccounts: BankAccount[];
   deliveryPlaces: DeliveryPlace[];
+  /* Hồ sơ nhân viên. Với nhân viên: `phone` là ĐT di động, `isOrganization` = false. */
+  gender: Gender;
+  birthDate: ISODate | null;
+  jobTitle: string;
+  departmentCode: string;
+  agreedSalary: number;
+  salaryCoefficient: number;
+  insuranceSalary: number;
+  contractType: ContractType | null;
+  dependentCount: number;
 }
 
-export type AccountObjectInput = Omit<AccountObject, 'id'>;
+export type AccountObjectInput = Omit<AccountObject, 'id' | 'createdDate'>;
 
-export function createEmptyAccountObject(role: PartnerRole): AccountObjectInput {
+export function createEmptyAccountObject(role: AccountRole): AccountObjectInput {
   return {
     code: '',
     name: '',
-    isOrganization: true,
+    isOrganization: role !== 'employee',
     isCustomer: role === 'customer',
     isVendor: role === 'vendor',
+    isEmployee: role === 'employee',
     isActive: true,
     address: '',
     taxCode: '',
@@ -284,6 +348,7 @@ export function createEmptyAccountObject(role: PartnerRole): AccountObjectInput 
     idCardNo: '',
     idIssueDate: null,
     idIssuePlace: '',
+    region: '',
     country: 'Việt Nam',
     province: '',
     ward: '',
@@ -302,6 +367,15 @@ export function createEmptyAccountObject(role: PartnerRole): AccountObjectInput 
     invoiceRecipientEmail: '',
     bankAccounts: [],
     deliveryPlaces: [],
+    gender: 'male',
+    birthDate: null,
+    jobTitle: '',
+    departmentCode: '',
+    agreedSalary: 0,
+    salaryCoefficient: 0,
+    insuranceSalary: 0,
+    contractType: null,
+    dependentCount: 0,
   };
 }
 
@@ -366,42 +440,43 @@ export function codesInGroup<T extends Grouped>(groups: T[], code: string): Set<
   return codes;
 }
 
-/** Nhân viên (bản rút gọn). Cột hiển thị theo ô chọn "NV mua hàng" của MISA. */
-export interface Employee {
-  id: ID;
-  code: string;
-  name: string;
-  department: string;
-  mobile: string;
-}
-
-/** Kho (bản rút gọn dùng cho bản mẫu FE). */
+/** Kho, trường theo ảnh MISA: Mã, Tên, TK kho, Địa chỉ. */
 export interface Warehouse {
   id: ID;
   code: string;
   name: string;
+  /** TK kho. */
+  inventoryAccount: string;
+  address: string;
+  isActive: boolean;
 }
+export type WarehouseInput = Omit<Warehouse, 'id'>;
 
+/** Điều khoản thanh toán (danh mục sửa được, ảnh MISA 08/12/2026). */
 export interface PaymentTerm {
+  id: ID;
   code: string;
   name: string;
-  /** Số ngày được nợ tự điền khi chọn điều khoản; null = để người dùng nhập. */
-  creditDays: number | null;
+  /** Số ngày được nợ, tự điền khi chọn điều khoản. */
+  creditDays: number;
+  /** Thời hạn hưởng chiết khấu (ngày). */
+  discountDays: number;
+  discountRate: number;
+  isActive: boolean;
 }
+export type PaymentTermInput = Omit<PaymentTerm, 'id'>;
 
-/**
- * Điều khoản thanh toán: danh sách tĩnh do FE giữ (không có bảng).
- * Mã và tên theo ảnh MISA; mục "TM" sau DK008 theo người dùng cho biết (03/12/2026).
- * [GIẢ ĐỊNH] Số ngày được nợ suy từ tên điều khoản ("gối đầu" để trống).
- */
+const term = (code: string, name: string, creditDays: number): PaymentTerm => ({ id: `pt-${code}`, code, name, creditDays, discountDays: 0, discountRate: 0, isActive: true });
+
+/** Danh sách ban đầu theo ảnh danh mục. */
 export const PAYMENT_TERMS: PaymentTerm[] = [
-  { code: 'DK001', name: 'Thanh toán ngay', creditDays: 0 },
-  { code: 'DK002', name: 'Thanh toán gối đầu', creditDays: null },
-  { code: 'DK003', name: 'Thanh toán sau 7 ngày', creditDays: 7 },
-  { code: 'DK004', name: 'Thanh toán sau 15 ngày', creditDays: 15 },
-  { code: 'DK005', name: 'Thanh toán 30 ngày', creditDays: 30 },
-  { code: 'DK006', name: 'Thanh toán sau 45 ngày', creditDays: 45 },
-  { code: 'DK007', name: 'Thanh toán sau 60 ngày', creditDays: 60 },
-  { code: 'DK008', name: 'Thanh toán sau 90 ngày', creditDays: 90 },
-  { code: 'TM', name: 'TM', creditDays: null },
+  term('DK001', 'Thanh toán ngay', 0),
+  term('DK002', 'Thanh toán gối đầu', 7),
+  term('DK003', 'Thanh toán sau 7 ngày', 7),
+  term('DK004', 'Thanh toán sau 15 ngày', 15),
+  term('DK005', 'Thanh toán 30 ngày', 30),
+  term('DK006', 'Thanh toán sau 45 ngày', 45),
+  term('DK007', 'Thanh toán sau 60 ngày', 60),
+  term('DK008', 'Thanh toán sau 90 ngày', 90),
+  term('TM', 'TM', 0),
 ];

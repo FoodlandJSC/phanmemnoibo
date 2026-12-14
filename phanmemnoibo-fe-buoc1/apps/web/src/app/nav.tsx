@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import {
   BankOutlined,
+  CarOutlined,
   DashboardOutlined,
   DollarOutlined,
   InboxOutlined,
@@ -8,6 +9,8 @@ import {
   ToolOutlined,
   WalletOutlined,
 } from '@ant-design/icons';
+import type { CashMethod } from '@foodland/shared';
+import type { CashDialogKey } from '@/features/cash/cash-vouchers';
 import { toSlug } from '@/shared/lib/slug';
 
 /**
@@ -19,7 +22,14 @@ import { toSlug } from '@/shared/lib/slug';
 export interface NavLeaf {
   path: string;
   label: string;
+  /** Có thì mục này chỉ mở hộp thoại trên trang đang đứng (không đổi trang, không đổi lưới phía sau); `path` chỉ làm khóa. */
+  dialog?: ActionDialogKey;
+  /** Phương thức mặc định của hộp mở từ mục này (menu trái Ngân hàng mở hộp ở chế độ tiền gửi). */
+  method?: CashMethod;
 }
+
+/** Hộp thoại mở từ menu trái: các hộp thu, chi tiền, Kiểm kê quỹ, Ghi tăng CCDC. */
+export type ActionDialogKey = CashDialogKey | 'cash-count' | 'tool-increase' | 'tool-opening' | 'tool-allocation';
 
 export interface NavModule {
   key: string;
@@ -36,6 +46,11 @@ const leaf = (base: string, slug: string, label: string): NavLeaf => ({
   path: `${base}/${slug}`,
   label,
 });
+const dialogLeaf = (base: string, slug: string, label: string, dialog: ActionDialogKey, method?: CashMethod): NavLeaf => ({
+  ...leaf(base, slug, label),
+  dialog,
+  ...(method ? { method } : {}),
+});
 
 export const navModules: NavModule[] = [
   {
@@ -44,10 +59,10 @@ export const navModules: NavModule[] = [
     icon: <DashboardOutlined />,
     basePath: '/ban-lam-viec',
     tabs: [
-      leaf('/ban-lam-viec', 'tong-quan-tai-chinh', 'Tổng quan tài chính'),
-      leaf('/ban-lam-viec', 'doanh-thu', 'Doanh thu'),
-      leaf('/ban-lam-viec', 'lai-lo', 'Lãi lỗ'),
-      leaf('/ban-lam-viec', 'ton-kho', 'Tồn kho'),
+      // MISA có thêm tab Doanh thu, Lãi lỗ, Công nợ, Tồn kho: đã gộp vào Tổng quan vì trùng.
+      leaf('/ban-lam-viec', 'tong-quan', 'Tổng quan'),
+      leaf('/ban-lam-viec', 'thong-ke-ban-hang', 'Thống kê bán hàng'),
+      leaf('/ban-lam-viec', 'nhan-vien-ban-hang', 'Nhân viên bán hàng'),
       leaf('/ban-lam-viec', 'thong-bao', 'Thông báo'),
     ],
     actions: [],
@@ -59,9 +74,21 @@ export const navModules: NavModule[] = [
     basePath: '/quy',
     tabs: [
       leaf('/quy', 'thu-chi-tien', 'Thu/chi tiền'),
-      leaf('/quy', 'bao-cao-phan-tich', 'Báo cáo phân tích'),
+      leaf('/quy', 'kiem-ke', 'Kiểm kê'),
+      leaf('/quy', 'bao-cao', 'Báo cáo'),
     ],
-    actions: [],
+    // Menu trái theo ảnh MISA 07/12/2026. Trả lương chưa đưa vào (MISA đang không dùng Tiền lương).
+    // Tab "Dự báo dòng tiền", "Quy trình" của MISA cũng chưa đưa vào.
+    actions: [
+      dialogLeaf('/quy', 'thu-tien', 'Thu tiền', 'receipt'),
+      dialogLeaf('/quy', 'thu-tien-khach-hang', 'Thu tiền khách hàng', 'collect'),
+      dialogLeaf('/quy', 'thu-tien-khach-hang-hang-loat', 'Thu tiền khách hàng hàng loạt', 'collect-batch'),
+      dialogLeaf('/quy', 'chi-tien', 'Chi tiền', 'payment'),
+      dialogLeaf('/quy', 'tra-tien-nha-cung-cap', 'Trả tiền nhà cung cấp', 'pay'),
+      dialogLeaf('/quy', 'nop-thue', 'Nộp thuế', 'tax'),
+      dialogLeaf('/quy', 'nop-bao-hiem', 'Nộp bảo hiểm', 'insurance'),
+      dialogLeaf('/quy', 'kiem-ke-quy', 'Kiểm kê', 'cash-count'),
+    ],
   },
   {
     key: 'ngan-hang',
@@ -70,9 +97,20 @@ export const navModules: NavModule[] = [
     basePath: '/ngan-hang',
     tabs: [
       leaf('/ngan-hang', 'thu-chi-tien', 'Thu/chi tiền'),
-      leaf('/ngan-hang', 'bao-cao-phan-tich', 'Báo cáo phân tích'),
+      leaf('/ngan-hang', 'bao-cao', 'Báo cáo'),
     ],
-    actions: [],
+    // Menu trái theo ảnh MISA 07/12/2026: cùng các hộp của Quỹ nhưng mở ở chế độ tiền gửi, thêm Chuyển tiền nội bộ.
+    // Trả lương, Ngân hàng điện tử chưa dùng nên chưa đưa vào.
+    actions: [
+      dialogLeaf('/ngan-hang', 'thu-tien', 'Thu tiền', 'receipt', 'bank'),
+      dialogLeaf('/ngan-hang', 'thu-tien-khach-hang', 'Thu tiền khách hàng', 'collect', 'bank'),
+      dialogLeaf('/ngan-hang', 'thu-tien-khach-hang-hang-loat', 'Thu tiền khách hàng hàng loạt', 'collect-batch', 'bank'),
+      dialogLeaf('/ngan-hang', 'chi-tien', 'Chi tiền', 'payment', 'bank'),
+      dialogLeaf('/ngan-hang', 'tra-tien-nha-cung-cap', 'Trả tiền nhà cung cấp', 'pay', 'bank'),
+      dialogLeaf('/ngan-hang', 'nop-thue', 'Nộp thuế', 'tax', 'bank'),
+      dialogLeaf('/ngan-hang', 'nop-bao-hiem', 'Nộp bảo hiểm', 'insurance', 'bank'),
+      dialogLeaf('/ngan-hang', 'chuyen-tien-noi-bo', 'Chuyển tiền nội bộ', 'transfer', 'bank'),
+    ],
   },
   {
     key: 'mua-hang',
@@ -91,7 +129,7 @@ export const navModules: NavModule[] = [
       leaf('/mua-hang', 'doi-tru-chung-tu-nhieu-doi-tuong', 'Đối trừ chứng từ nhiều đối tượng'),
       leaf('/mua-hang', 'bo-doi-tru', 'Bỏ đối trừ'),
       leaf('/mua-hang', 'bu-tru-cong-no', 'Bù trừ công nợ'),
-      leaf('/mua-hang', 'tra-tien-nha-cung-cap', 'Trả tiền nhà cung cấp'),
+      dialogLeaf('/mua-hang', 'tra-tien-nha-cung-cap', 'Trả tiền nhà cung cấp', 'pay'),
     ],
   },
   {
@@ -110,6 +148,8 @@ export const navModules: NavModule[] = [
     ],
     actions: [
       leaf('/ban-hang', 'doanh-thu-nhan-truoc', 'Doanh thu nhận trước'),
+      dialogLeaf('/ban-hang', 'thu-tien-khach-hang', 'Thu tiền khách hàng', 'collect'),
+      dialogLeaf('/ban-hang', 'thu-tien-khach-hang-hang-loat', 'Thu tiền khách hàng hàng loạt', 'collect-batch'),
       leaf('/ban-hang', 'doi-tru-chung-tu', 'Đối trừ chứng từ'),
       leaf('/ban-hang', 'doi-tru-chung-tu-nhieu-doi-tuong', 'Đối trừ chứng từ nhiều đối tượng'),
       leaf('/ban-hang', 'bo-doi-tru', 'Bỏ đối trừ'),
@@ -123,12 +163,27 @@ export const navModules: NavModule[] = [
     icon: <InboxOutlined />,
     basePath: '/kho',
     tabs: [
+      // Thêm ngoài tài liệu chức năng theo yêu cầu 03/12/2026: xem tồn kho tập trung.
+      leaf('/kho', 'ton-kho', 'Tồn kho'),
       leaf('/kho', 'nhap-xuat-kho', 'Nhập/xuất kho'),
+      // Thêm ngoài MISA theo yêu cầu 04/12/2026: dòng bán đang chờ hàng, chờ phân bổ phiếu nhập.
+      leaf('/kho', 'cho-hang-ve', 'Chờ hàng về'),
       leaf('/kho', 'chuyen-kho', 'Chuyển kho'),
       leaf('/kho', 'kiem-ke', 'Kiểm kê'),
+      // Chuyển từ Danh mục → Vật tư hàng hóa theo yêu cầu 08/12/2026.
+      leaf('/kho', 'danh-sach-kho', 'Danh sách kho'),
       leaf('/kho', 'bao-cao', 'Báo cáo'),
     ],
     actions: [leaf('/kho', 'tinh-gia-xuat-kho', 'Tính giá xuất kho')],
+  },
+  {
+    // Thêm ngoài MISA theo yêu cầu 09/12/2026: theo dõi giao hàng đi và hàng mua về, ai cũng xem.
+    key: 'giao-nhan',
+    label: 'Giao nhận',
+    icon: <CarOutlined />,
+    basePath: '/giao-nhan',
+    tabs: [leaf('/giao-nhan', 'don-di', 'Đơn đi'), leaf('/giao-nhan', 'hang-ve', 'Hàng về')],
+    actions: [],
   },
   {
     key: 'cong-cu-dung-cu',
@@ -138,9 +193,12 @@ export const navModules: NavModule[] = [
     tabs: [
       leaf('/cong-cu-dung-cu', 'so-theo-doi', 'Sổ theo dõi CCDC'),
       leaf('/cong-cu-dung-cu', 'ghi-tang', 'Ghi tăng'),
-      leaf('/cong-cu-dung-cu', 'bao-cao-phan-tich', 'Báo cáo phân tích'),
+      leaf('/cong-cu-dung-cu', 'phan-bo-chi-phi', 'Phân bổ chi phí'),
+      // Chuyển từ Danh mục vào module theo yêu cầu 08/12/2026.
+      leaf('/cong-cu-dung-cu', 'loai-cong-cu-dung-cu', 'Loại công cụ dụng cụ'),
+      leaf('/cong-cu-dung-cu', 'bao-cao', 'Báo cáo'),
     ],
-    actions: [leaf('/cong-cu-dung-cu', 'khai-bao-dau-ky', 'Khai báo CCDC đầu kỳ')],
+    actions: [dialogLeaf('/cong-cu-dung-cu', 'ghi-tang-moi', 'Ghi tăng', 'tool-increase'), dialogLeaf('/cong-cu-dung-cu', 'phan-bo-chi-phi-moi', 'Phân bổ chi phí', 'tool-allocation'), dialogLeaf('/cong-cu-dung-cu', 'khai-bao-dau-ky', 'Khai báo CCDC đầu kỳ', 'tool-opening')],
   },
 ];
 
@@ -166,11 +224,10 @@ export const catalogGroups: CatalogGroup[] = [
     items: ['Khách hàng', 'Nhà cung cấp', 'Nhân viên', 'Nhóm khách hàng, nhà cung cấp'],
   },
   { label: 'Lương nhân viên', items: ['Ký hiệu chấm công', 'Biểu tính thuế thu nhập'] },
-  { label: 'Loại công cụ dụng cụ', items: [] },
   { label: 'Loại tài sản cố định', items: [] },
   {
     label: 'Vật tư hàng hóa',
-    items: ['Vật tư hàng hóa', 'Kho', 'Nhóm vật tư, hàng hóa, dịch vụ', 'Đơn vị tính'],
+    items: ['Vật tư hàng hóa', 'Nhóm vật tư, hàng hóa, dịch vụ', 'Đơn vị tính'],
   },
   { label: 'Khoản mục chi phí', items: [] },
   { label: 'Ngân hàng', items: ['Ngân hàng', 'Tài khoản ngân hàng'] },
@@ -193,11 +250,20 @@ export const catalogPath = (label: string) => `/danh-muc/${toSlug(label)}`;
 
 export const systemMenu: NavLeaf[] = [
   { path: '/he-thong/quan-ly-nguoi-dung', label: 'Quản lý người dùng' },
+  { path: '/he-thong/vai-tro-va-quyen', label: 'Vai trò và quyền' },
   { path: '/he-thong/nhat-ky-truy-cap', label: 'Nhật ký truy cập' },
 ];
 
+/** Mục cuối menu Nghiệp vụ như MISA, không thuộc module nào. */
+export const openingBalancesPage: NavLeaf = { path: '/so-du-ban-dau', label: 'Nhập số dư ban đầu' };
+
+/** Tài khoản của người đang đăng nhập, mở từ tên ở góc phải thanh trên hoặc menu Tệp. */
+export const accountPage: NavLeaf = { path: '/tai-khoan', label: 'Tài khoản của tôi' };
+
 /** Các trang toàn cục không thuộc module nào. */
 export const globalPages: NavLeaf[] = [
+  openingBalancesPage,
+  accountPage,
   { path: '/bao-cao', label: 'Báo cáo' },
   { path: '/tim-chung-tu', label: 'Tìm chứng từ' },
 ];

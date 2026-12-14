@@ -1,13 +1,15 @@
 import type { ColDef } from 'ag-grid-community';
-import { computeTotals, type PurchaseOrderLine } from '@foodland/shared';
+import { computeTotals, type ItemRow, type PurchaseOrderLine } from '@foodland/shared';
+import { itemLookup } from '@/features/catalog/items';
 import { fmtDate, fmtNumber } from '@/shared/lib/format';
 import { RemoveLineCell } from '../components/RemoveLineCell';
 
 interface BuildLineColumnsOptions {
   /** true: lưới trong form (sửa trực tiếp); false: lưới chi tiết chỉ xem ở trang danh sách. */
   editable: boolean;
-  /** Danh sách mã hàng cho ô chọn Mã hàng khi sửa. */
-  itemCodes?: string[];
+  /** Vật tư chọn được ở ô "Mã hàng". */
+  items?: ItemRow[];
+  onAddItem?: (lineId: string) => void;
   /** Danh sách mã kho cho ô chọn Kho khi sửa. */
   warehouseCodes?: string[];
   /** Có truyền thì thêm cột nút xóa dòng. */
@@ -47,7 +49,8 @@ export function buildLineTotalRow(lines: PurchaseOrderLine[]): PurchaseOrderLine
  */
 export function buildLineColumns({
   editable,
-  itemCodes = [],
+  items = [],
+  onAddItem,
   warehouseCodes = [],
   onRemove,
 }: BuildLineColumnsOptions): ColDef<PurchaseOrderLine>[] {
@@ -69,8 +72,7 @@ export function buildLineColumns({
       width: 150,
       pinned,
       editable: canEdit,
-      cellEditor: 'agSelectCellEditor',
-      cellEditorParams: { values: ['', ...itemCodes] },
+      ...itemLookup(items, onAddItem),
     },
     {
       field: 'itemName',

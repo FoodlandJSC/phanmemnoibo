@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { EllipsisOutlined } from '@ant-design/icons';
-import type { ItemInput, PurchasePrice } from '@foodland/shared';
+import type { ItemInput, ItemRow, PurchasePrice } from '@foodland/shared';
 import { useWarehouses } from '@/features/catalog/warehouses';
 import {
   AutoComplete,
@@ -15,6 +15,7 @@ import {
   Space,
   type FormInstance,
 } from '@/shared/ui';
+import { fmtNumber } from '@/shared/lib/format';
 import { ACCOUNT_OPTIONS, VAT_OPTIONS } from '../config/options';
 import { PurchasePriceModal } from './PurchasePriceModal';
 import { SalePriceModal } from './SalePriceModal';
@@ -23,6 +24,7 @@ interface ItemDefaultsTabProps {
   form: FormInstance<ItemInput>;
   /** Đơn giá mua gần nhất, do chứng từ mua tính ra. */
   lastPurchasePrice: number;
+  lastPurchase: ItemRow['lastPurchase'];
   mainUnit: string;
   /** ĐVT chính và đơn vị chuyển đổi. */
   units: string[];
@@ -34,6 +36,7 @@ interface ItemDefaultsTabProps {
 export function ItemDefaultsTab({
   form,
   lastPurchasePrice,
+  lastPurchase,
   mainUnit,
   units,
   otherPurchasePrices,
@@ -81,7 +84,13 @@ export function ItemDefaultsTab({
               {more(() => setPurchaseDialog('fixed'), 'Danh sách đơn giá mua cố định')}
             </Space.Compact>
           </Form.Item>
-          <Form.Item label="Đơn giá mua gần nhất">
+          <Form.Item
+            label="Đơn giá mua gần nhất"
+            extra={
+              lastPurchase &&
+              `Thuế ${fmtNumber(lastPurchase.costTax)} · Phí vận chuyển ${fmtNumber(lastPurchase.costShipping)} · Giá nhập ${fmtNumber(lastPurchase.cost)}`
+            }
+          >
             <Space.Compact block>
               <Input disabled value={lastPurchasePrice.toLocaleString('vi-VN')} style={{ textAlign: 'right' }} />
               {more(() => setPurchaseDialog('last'), 'Danh sách đơn giá mua gần nhất')}

@@ -1,0 +1,6 @@
+allowBuilds:
+  argon2: true
+  '@swc/core': true
+  esbuild: true
+overrides:
+  fastify: 5.12.9

@@ -502,7 +502,7 @@ Tab "Phân bổ chi phí" và mục cùng tên ở menu trái (chỉ mở hộp)
 
 Theo ảnh MISA.
 - **Ngân hàng:** Logo, Tên viết tắt, Tên đầy đủ, Diễn giải, Ngừng theo dõi; form: Tên viết tắt (*), Tên đầy đủ (*), Tên tiếng Anh, Địa chỉ hội sở chính, Diễn giải, Chọn logo (ảnh tối đa 200 KB). Mẫu 24 ngân hàng (tên công khai), **không chép logo**: chưa chọn ảnh thì hiện tên viết tắt.
-- **Tài khoản ngân hàng:** Số tài khoản, Tên ngân hàng, Chi nhánh, Chủ tài khoản, Ngầm định khi, Ngừng theo dõi; form thêm Tỉnh/TP, Địa chỉ CN, Diễn giải; chọn ngân hàng từ danh mục (thêm nhanh được). Mẫu là số giả, không lấy số tài khoản thật trên ảnh. Tài khoản "Ngừng theo dõi" không còn trong ô chọn ở phiếu tiền gửi. "Tra cứu số dư", "Tra cứu lịch sử giao dịch" cần ngân hàng điện tử nên chưa làm. "Ngầm định khi" `[XÁC NHẬN]` 08/12/2026: Chi tiền gửi, Thu tiền gửi, Thu/chi tiền gửi; `[GIẢ ĐỊNH]` phiếu tiền gửi mới tự chọn tài khoản ngầm định đúng loại (nhiều tài khoản cùng đặt thì lấy cái đầu).
+- **Tài khoản ngân hàng:** Số tài khoản, Tên ngân hàng, Chi nhánh, Chủ tài khoản, Ngầm định khi, Ngừng theo dõi; form thêm Tỉnh/TP, Địa chỉ CN, Diễn giải; chọn ngân hàng từ danh mục (thêm nhanh được). Mẫu là số giả, không lấy số tài khoản thật trên ảnh. Tài khoản "Ngừng theo dõi" không còn trong ô chọn ở phiếu tiền gửi. "Tra cứu số dư tài khoản", "Tra cứu lịch sử giao dịch" `[GIẢ ĐỊNH]` đã làm bản mô phỏng 14/12/2026 (chưa nối ngân hàng điện tử thật): số theo sổ sách lấy từ Ngân hàng, thêm vài giao dịch chỉ ngân hàng có (lãi ngày 25, phí cuối tháng, chưa ghi sổ) để thấy số dư ngân hàng báo khác sổ sách; mã ở `mocks/bankConnectDb.ts`. "Ngầm định khi" `[XÁC NHẬN]` 08/12/2026: Chi tiền gửi, Thu tiền gửi, Thu/chi tiền gửi; `[GIẢ ĐỊNH]` phiếu tiền gửi mới tự chọn tài khoản ngầm định đúng loại (nhiều tài khoản cùng đặt thì lấy cái đầu).
 - **Khoản mục chi phí:** cây nhiều cấp: Mã, Tên, Diễn giải, Ngừng theo dõi; form: Mã (*), Tên (*), Thuộc, Diễn giải. Đã nối vào ô "Khoản mục CP" của thiết lập phân bổ và phân bổ chi phí CCDC (chứng từ khác chưa có cột này).
 - `[GIẢ ĐỊNH]` Không xóa ngân hàng đang có tài khoản, tài khoản đã có chứng từ, khoản mục đang dùng hoặc có khoản mục con; không đổi mã khoản mục đang dùng.
 - **BE, cần người dùng duyệt (chưa sửa SQL):** SQL v8/v9 coi `expense_item` là danh sách tĩnh trên FE; nay người dùng tự thêm được nên **cần bảng khoản mục chi phí** (đổi quyết định cũ). **Cần bảng ngân hàng** (chưa có). `fund_account` thiếu: liên kết ngân hàng, tỉnh/TP, địa chỉ chi nhánh, chủ tài khoản, ngầm định khi, diễn giải.
@@ -514,7 +514,7 @@ Theo ảnh MISA. Dữ liệu ban đầu là các dòng đọc được trên ả
 - **Mục thu/chi:** cây; Loại (Mục thu, Mục chi), Mã, Tên, Thuộc (cùng loại), Diễn giải, phát sinh định kỳ hàng tháng. Nối vào cột "Mục thu/chi" của dòng phiếu thu, chi.
 - **Mã thống kê:** cây; Mã, Tên, Thuộc, Diễn giải. Nối vào cột "Mã thống kê" của dòng phiếu thu, chi.
 - **Biểu thuế tiêu thụ đặc biệt, Biểu thuế tài nguyên:** cây; Mã, Tên, ĐVT, Thuế suất, (tài nguyên: Giá tính thuế của tỉnh, của BTC). `[GIẢ ĐỊNH]` MISA chỉ có Sửa; thêm Thêm, Xóa để người dùng tự nhập vì mới có một phần (11/136 và 13/933 dòng). Thuế suất chép từ ảnh, **cần đối chiếu luật hiện hành**. Chưa nối vào chứng từ.
-- **Loại tiền:** Mã, Tên, Tỷ giá mua, bán (theo ngày hiệu lực gần nhất); form 3 tab (Thông tin chung với TK tiền mặt, tiền gửi và cách đọc số tiền bằng chữ Việt, Anh; Mệnh giá; Tỷ giá). Đọc số bằng chữ đã làm (`amountInWords`). "Tự động lấy tỷ giá theo ngân hàng" chưa làm (cần kết nối ngoài); "Thiết lập tỷ giá" mở tab Tỷ giá `[GIẢ ĐỊNH]`; "Sắp xếp" chưa làm. Chứng từ vẫn chỉ nhận VND. Tỷ giá mẫu là số cũ trên ảnh.
+- **Loại tiền:** Mã, Tên, Tỷ giá mua, bán (theo ngày hiệu lực gần nhất); form 3 tab (Thông tin chung với TK tiền mặt, tiền gửi và cách đọc số tiền bằng chữ Việt, Anh; Mệnh giá; Tỷ giá). Đọc số bằng chữ đã làm (`amountInWords`). "Tự động lấy tỷ giá theo ngân hàng" (tab Tỷ giá, chọn ngân hàng rồi Lấy tỷ giá, thêm dòng tỷ giá hôm nay) và "Sắp xếp" (theo mã, tên, tỷ giá mua, bán; chỉ đổi thứ tự trên màn hình) đã làm 14/12/2026; tỷ giá tự lấy là số mô phỏng `[GIẢ ĐỊNH]` (`mocks/exchangeRateFeedDb.ts`); "Thiết lập tỷ giá" mở tab Tỷ giá `[GIẢ ĐỊNH]`. Chứng từ vẫn chỉ nhận VND. Tỷ giá mẫu là số cũ trên ảnh.
 - **Hình thức thanh toán:** Tên, Mô tả. **Mẫu số hóa đơn:** Mẫu số, Tên mẫu số. Hai mục này chưa nối vào chứng từ (chưa có Xuất hóa đơn).
 - **BE, cần người dùng duyệt (chưa sửa SQL):** SQL v8/v9 coi `payment_term`, `cash_flow_item`, `currency`, `invoice_template`, `stat_code` là **danh sách tĩnh trên FE**; nay người dùng tự thêm, sửa được nên **cần bảng** cho từng mục (đổi quyết định v8), cùng biểu thuế TTĐB, biểu thuế tài nguyên, hình thức thanh toán; loại tiền cần thêm bảng tỷ giá, mệnh giá.
 
@@ -526,7 +526,7 @@ Theo ảnh MISA. Dữ liệu ban đầu là các dòng đọc được trên ả
 
 Mở từ menu **Nghiệp vụ → Nhập số dư ban đầu** (`/so-du-ban-dau`), theo ảnh MISA.
 
-- **Tab đã làm:** Số dư tài khoản (cây tài khoản, TK tổng hợp cộng từ TK con), Số dư TK ngân hàng, Công nợ khách hàng, Công nợ nhà cung cấp, Công nợ nhân viên. Nút theo ảnh: Nhập số dư, Xóa, Nạp, Thu gọn chạy thật; Nhập khẩu từ Excel, Cập nhật từ DL năm trước, Kiểm tra công nợ HĐ/tồn kho chưa làm.
+- **Tab đã làm:** Số dư tài khoản (cây tài khoản, TK tổng hợp cộng từ TK con), Số dư TK ngân hàng, Công nợ khách hàng, Công nợ nhà cung cấp, Công nợ nhân viên. Nút theo ảnh: Nhập số dư, Xóa, Nạp, Thu gọn chạy thật; Nhập khẩu từ Excel, Cập nhật từ DL năm trước, Kiểm tra công nợ HĐ/tồn kho đã làm 14/12/2026 `[GIẢ ĐỊNH]` (không có ảnh kết quả): nhập khẩu đọc file **CSV** theo mẫu của từng tab (Excel: Lưu thành CSV; chưa đọc .xlsx vì không có thư viện), ghi đè dòng cùng tài khoản và mã, báo lại dòng bỏ qua; "DL năm trước" là số mô phỏng sinh từ số dư đang có (chưa có dữ liệu năm trước thật), xem chênh lệch rồi ghi đè; "Kiểm tra" liệt kê đối tượng chưa nhập chi tiết hóa đơn hoặc tổng hóa đơn khác số dư, và giá trị tồn kho đầu kỳ khác số dư TK 15x. Mã ở `features/accounting/opening-balances/components/BalanceTransfer.tsx`, `config/transfer.ts`.
 - **Nhập số dư ở tab tài khoản:** TK theo dõi theo đối tượng mở hộp công nợ, TK theo dõi theo tài khoản ngân hàng mở hộp ngân hàng, TK còn lại mở hộp Dư Nợ/Dư Có `[GIẢ ĐỊNH]` (chưa có ảnh). TK tổng hợp và TK không có số dư không nhập được.
 - **Số tài khoản ở hộp công nợ** lấy từ Hệ thống tài khoản (TK chi tiết, tích "Đối tượng" đúng loại). Công ty dùng TK 1283 cho nhân viên thì thêm TK đó trong danh mục.
 - **Tồn kho vật tư hàng hóa không làm tab riêng** (theo yêu cầu 08/12/2026): nhập ở **Kho → Tồn kho → Nhập tồn đầu kỳ**. Mỗi dòng thành một lô (Số phiếu nhập "OPN"), hiện ở tồn, Theo lô, Thẻ kho và bảng chọn lô. Lô đã xuất thì không xóa, đổi hàng, đổi kho hay giảm dưới số đã xuất.
@@ -617,6 +617,13 @@ Mở từ menu **Nghiệp vụ → Nhập số dư ban đầu** (`/so-du-ban-dau
 
 Chi tiết từng bước và bảng phân quyền chỉnh sửa: `docs/CHANGES_FSD_DB.md` mục 3.
 
+## Cập nhật 14/12/2026 (Rà soát CSDL trước khi viết Backend)
+
+- Người dùng yêu cầu xem lại SQL, ERD, bỏ phần FE không cần, làm gọn CSDL; sau đó đồng ý "làm theo đề xuất". Kết quả: `docs/DB_REVIEW_TRUOC_BACKEND.md` (lý do, bảng đếm, lựa chọn tôi đã chốt thay người dùng), `docs/database/accounting_schema_v10.sql` (46 bảng, nạp được vào PostgreSQL 16), `docs/database/ERD_v10.md`, `docs/BE_TODO.md` (cột còn thiếu, trích từ file này).
+- v9 giữ nguyên. **Từ nay mục 6 "Dữ liệu: bản đồ nhanh" bên dưới (40 bảng) là bản cũ; bản đề xuất mới là v10.** Chưa sửa FSD, `CHANGES_FSD_DB.md`, ERD artifact v9.
+- Các quyết định hệ quả cho Backend: không có chi nhánh; một bảng danh mục chung `catalog_entry`; hóa đơn một bảng `invoice`; sổ kho là view; kiểm kê quỹ, hàng hóa, CCDC dùng `stocktake`; nhập khẩu và ghi sổ giữ như v9.
+- Giải thích đã trao đổi: báo cáo Tổng hợp tồn kho tính lại đầu kỳ mỗi lần xem (đầu kỳ = tổng nhập − xuất trước "Từ ngày", tồn đầu kỳ nhập tay luôn tính vào đầu kỳ); nếu chậm sau 1 đến 2 năm thì thêm chỉ mục, rồi MATERIALIZED VIEW, cuối cùng mới là bảng chốt tồn tháng.
+
 ## 6. Dữ liệu: bản đồ nhanh (đầy đủ ở `docs/database/accounting_schema.sql` v9)
 
 PostgreSQL 14+, 40 bảng (CHANGES thêm 1 bảng lên 41). Mọi chứng từ là **header + lines**; "Ghi sổ" ghi `general_ledger` và `inventory_ledger`, "Bỏ ghi" xóa các dòng sổ đó (`is_posted`). Số chứng từ (`doc_type`, `doc_no`) nằm trên từng phiếu, backend sinh số mới.
@@ -671,7 +678,7 @@ Khi bàn giao, bản mã đã đọc gồm: khung chung (thanh menu, ô tìm tí
 - Khóa sổ có làm không (nếu có: cột `branch.locked_until`).
 - Chuyển tiền nội bộ: 1 phiếu hay 2 phiếu nối nhau. Tiền ship: khách trả thêm hay cửa hàng chịu.
 - "Đợt thu nợ", "Doanh thu nhận trước": có làm không (nav hiện vẫn có). "Tính giá xuất kho": ẩn hẳn hay giữ trang giữ chỗ.
-- Đối trừ, bù trừ theo từng chứng từ: để sau. Nợ khó đòi: chưa làm.
+- Đối trừ chứng từ, bù trừ công nợ: đã làm 14/12/2026 (xem mục "Đối trừ chứng từ, bù trừ công nợ"). Nợ khó đòi: chưa làm.
 - Còn phải đối chiếu PDF "Phân tích yêu cầu phần mềm": hợp đồng mua, giảm giá, lệnh sản xuất, lắp ráp tháo dỡ, trường dữ liệu CCDC.
 - Việc mở ở ROADMAP mục 5: phạm vi mở rộng (báo cáo TSCĐ, Khế ước vay, Ngân sách), "Công nợ" ở Bàn làm việc, cách khởi tạo danh mục và số dư đầu kỳ.
 - Một số dòng trong tài liệu cũ còn chữ "Tâm An"; khi cập nhật thì đổi thành FoodlandJSC nhưng chỉ khi người dùng cho phép sửa FSD, SQL, ERD.
@@ -692,7 +699,7 @@ Khi bàn giao, bản mã đã đọc gồm: khung chung (thanh menu, ô tìm tí
 ## Triển khai bản dùng thử lên Cloudflare Pages (09/12/2026)
 
 - Địa chỉ: https://foodland-noibo.pages.dev (project Pages `foodland-noibo`, nhánh chính `main`, đang ở tài khoản Cloudflare cá nhân của người dùng).
-- Cách làm: đưa thẳng thư mục build từ máy (không tự deploy theo GitHub). Cập nhật bản mới, chạy trong `phanmemnoibo-fe-buoc1/`:
+- Cách làm: đưa thẳng thư mục build từ máy (không tự deploy theo GitHub). Cập nhật bản mới, chạy trong `frontend/`:
 
 ```bash
 pnpm build
@@ -779,7 +786,7 @@ Không làm trang mới, gộp vào Kho → Tồn kho.
 ### Tồn kho: lịch sử mua bán, đổi tên tab, cột giá mới (09/12/2026)
 
 - Tab chi tiết đổi tên: "Giá nhập" → **Đơn mua**, "Đã bán cho ai" → **Đơn bán**.
-- Dòng tổng của hai tab này: cộng Số lượng và **Thành tiền** (cột mới, đã gồm thuế); các cột đơn giá (giá gốc, thuế, giá nhập / đơn giá bán) hiện **bình quân gia quyền theo số lượng** (di chuột vào ô để xem ghi chú), vì cộng đơn giá không có nghĩa. `DetailGrid` có thêm tham số `averages`.
+- Dòng tổng của hai tab này: cộng Số lượng và **Thành tiền** (cột mới, đã gồm thuế); các cột đơn giá (giá gốc, thuế, phí vận chuyển, giá nhập / đơn giá bán) **để trống** vì cộng đơn giá không có nghĩa `[XÁC NHẬN]` 14/12/2026 (trước đó hiện bình quân gia quyền, đã bỏ cùng tham số `averages` của `DetailGrid`).
 - **Lịch sử mua bán**: bấm đúp một dòng ở Tồn kho (hoặc nút "Lịch sử mua bán" trên thanh công cụ) mở hộp thoại lớn, lọc theo kỳ (mặc định Năm nay) và theo cột, có 3 tab Đơn mua, Đơn bán, Nhập xuất kho, đều có dòng tổng. Các tab nhỏ ở dưới trang vẫn giữ để xem nhanh.
 - `[XÁC NHẬN]` 09/12/2026: chế độ **Giá** KHÔNG thêm các cột Lãi gộp, Giá nhập đổi, Ngày nhập gần nhất, Nhà cung cấp gần nhất (đã làm thử rồi bỏ, không cần thiết). Các trường `prevCost`, `lastPurchaseDate`, `lastSupplierName` cũng đã bỏ khỏi `StockRow`.
 
@@ -861,16 +868,25 @@ Làm theo yêu cầu mới của marketing, thị trường, các sếp (xem m�
 ## Phí vận chuyển khi mua hàng (FE dựng 10/12/2026, chờ duyệt)
 `[XÁC NHẬN]` 10/12/2026:
 - Chỉ nhập ở **Chứng từ mua hàng** (không có ở Đơn mua hàng): ô "Phí vận chuyển" và chọn **Trả nhà cung cấp** hoặc **Trả bên vận chuyển**.
-- Trả nhà cung cấp thì cộng vào tổng tiền thanh toán và công nợ phải trả. Trả bên vận chuyển thì không cộng.
-- Cả hai trường hợp phí đều **cộng vào giá vốn**, chia cho các dòng theo tỷ lệ tiền hàng sau chiết khấu (cột "Phí VC được chia", cộng vào "Giá trị nhập kho", đơn giá vốn của lô).
+- Trả nhà cung cấp thì cộng vào công nợ phải trả. Trả bên vận chuyển thì không cộng vào công nợ nhà cung cấp (Có 3388). Cả hai đều nằm trong "Tổng tiền thanh toán" của chứng từ (xem 14/12/2026 bên dưới).
+- ~~Cả hai trường hợp phí đều cộng vào giá vốn, chia cho các dòng~~ **Đã bỏ 14/12/2026**: xem quyết định mới bên dưới.
 
 `[XÁC NHẬN]` 11/12/2026: phí là của **cả đơn**, phải nhập khi lập chứng từ mua và xem lại phải thấy rõ. Đã đưa ô nhập thành dải riêng "Phí vận chuyển cả đơn" ngay trên lưới hàng; xem lại hiện số in đậm và bên được trả; cột trên dòng đổi tên "Phí VC được chia" (phần mềm tự chia, không nhập theo món). `[GIẢ ĐỊNH]` "phải nhập" = bắt buộc: chứng từ mới để trống, cất khi chưa nhập thì báo lỗi, không có phí thì gõ 0.
 
-`[GIẢ ĐỊNH]`: mặc định chọn "Trả nhà cung cấp"; số phí nhập là tổng tiền thực trả, không tính thuế riêng; mọi dòng đều 0 đồng (hàng tặng) thì chia theo số lượng; trả lại hàng mua chỉ tính tiền hàng, không hoàn phí.
+`[XÁC NHẬN]` 14/12/2026 (thay quyết định 10/12 và bản "tách hẳn" cùng ngày): **chứng từ mua chỉ hiện tổng phí vận chuyển của cả đơn, không hiện phần chia theo mặt hàng; nhưng phần mềm vẫn chia ngầm phí vào giá vốn từng mặt hàng ở kho** (để trang Tồn kho tab Giá, giá bán và lãi lỗ dùng giá vốn đúng).
 
-**Chưa làm:** phí trả bên vận chuyển chưa tự sinh phiếu chi hay công nợ bên vận chuyển (lập phiếu chi tay nếu cần). Tab "Chi phí" kiểu MISA (chọn chứng từ chi phí để phân bổ) vẫn để trống.
+- Lưới hàng tiền chỉ còn: Số lượng, Đơn giá (gốc), % CK, Chiết khấu, % thuế, Tiền thuế, Giá nhập (một đơn vị) và Giá trị nhập kho; bỏ Thành tiền, Đơn giá sau thuế, Phí VC được chia. Giá nhập trên chứng từ = giá trị nhập kho / số lượng, giá trị nhập kho = tiền hàng − chiết khấu + thuế (chưa gồm phí).
+- "Tổng tiền thanh toán" = Σ giá trị nhập kho + phí vận chuyển (cả khi trả bên vận chuyển; form có thêm dòng "Trong đó trả bên vận chuyển"). Danh sách chứng từ mua thêm cột "Giá trị nhập kho" để các cột cộng ra đúng tổng.
+- Chia ngầm: `allocateShipping` chia phí theo tỷ trọng (tiền hàng − chiết khấu) của từng dòng, phần dư vào dòng cuối (tất cả bằng 0 thì chia theo số lượng). Kết quả lưu ở `shippingAmount` của dòng nhưng không hiện trên chứng từ. `landedValue(line) = stockValue + shippingAmount` là giá trị nhập lô: giá vốn lô, tồn kho, phiếu nhập kho dùng số này. Vì vậy ở Tồn kho tab Giá: Giá nhập = Giá gốc + Tiền thuế + Phí vận chuyển (ví dụ GAO-ST25: 145.000 + 7.250 + 3.122 = 155.372) và khác "Giá nhập" trên chứng từ mua (không gồm phí).
+- Hạch toán `[XÁC NHẬN]`: phí **Nợ TK 1562** (Chi phí thu mua hàng hóa), Có 331 nếu trả nhà cung cấp, Có TK tiền nếu trả ngay, Có 3388 nếu trả bên vận chuyển. Sau đó từng dòng hàng ghi **Nợ TK kho (156x…) / Có 1562** đúng phần phí được chia, nên 1562 tự về 0 và TK kho đã gồm phí. Công nợ nhà cung cấp chỉ gồm phí khi phí trả nhà cung cấp.
+- Báo cáo mua hàng theo mặt hàng (cột "Phí hàng về kho") lấy phần phí chia của từng dòng. Đối chiếu kho và sổ cái vẫn bỏ TK 1562 (số dư về 0, không có số lượng).
+- Đã kiểm tra bằng chứng từ thử (phí 100.000, trả NCC): hàng 6.702.846 + phí chia 36.333 + 37.518 + 26.149 = Σ giá trị lô 6.802.846; giá vốn lô 41.893 / 38.671 / 38.671 so với giá nhập trên chứng từ 41.278 / 38.102 / 38.102.
 
-**Khi làm BE (cần người dùng duyệt, chưa sửa SQL):** `purchase_voucher` thêm `shipping_fee`, `shipping_payee`; phần chia theo dòng ghi vào cột có sẵn `purchase_voucher_line.purchase_cost_amount`. Nếu sau này làm tab "Chi phí" (`purchase_cost_link`) thì phải tránh cộng phí hai lần.
+`[GIẢ ĐỊNH]`: mặc định chọn "Trả nhà cung cấp"; số phí nhập là tổng tiền thực trả, không tính thuế riêng; trả lại hàng mua chỉ tính tiền hàng, không hoàn phí.
+
+**Chưa làm:** phí trả bên vận chuyển chưa tự sinh phiếu chi hay công nợ bên vận chuyển (lập phiếu chi tay nếu cần). Tab "Chi phí" kiểu MISA đã làm 14/12/2026, xem mục "Tab Chi phí của chứng từ mua hàng" ngay dưới.
+
+**Khi làm BE (cần người dùng duyệt, chưa sửa SQL):** `purchase_voucher` thêm `shipping_fee`, `shipping_payee`; từ 14/12/2026 chứng từ không hiện phần chia, nhưng BE vẫn phải tính phần phí chia theo dòng (`purchase_voucher_line.purchase_cost_amount`) để ra giá vốn lô; phí hạch toán Nợ 1562 rồi chuyển vào TK kho (Có 1562). Nếu sau này làm tab "Chi phí" (`purchase_cost_link`) thì phải tránh cộng phí hai lần.
 
 ## Tham chiếu đơn mua trên Chứng từ mua hàng (11/12/2026, chờ duyệt)
 
@@ -1025,10 +1041,10 @@ Nguồn: ảnh MISA (tab Tổng quan tài chính, danh sách biểu đồ trong 
 
 ### Báo cáo còn lại (11/12/2026)
 
-Đối chiếu với file "Phân tích yêu cầu phần mềm": còn 27 báo cáo trong menu Báo cáo chưa làm (sau khi làm 8 báo cáo phân tích, 11 báo cáo Thủ quỹ, Thủ kho, Ngân sách, nhóm Sổ cái, Nhật ký và nhóm Chi phí, lãi lỗ ở các mục dưới).
+Đối chiếu với file "Phân tích yêu cầu phần mềm": còn 8 báo cáo trong menu Báo cáo chưa làm (sau khi làm 8 báo cáo phân tích, 11 báo cáo Thủ quỹ, Thủ kho, Ngân sách, nhóm Sổ cái, Nhật ký, nhóm Chi phí, lãi lỗ, nhóm Sổ công nợ và nhóm Báo cáo đối chiếu ở các mục dưới).
 
-- `[XÁC NHẬN]` Làm tiếp khi người dùng gửi ảnh MISA từng nhóm (danh sách, hộp tham số, kết quả), không tự dựng trước: Phân tích (còn 1, chờ ảnh kết quả), Sổ công nợ (5), Báo cáo đối chiếu (14).
-- `[XÁC NHẬN]` Để sau: Khế ước vay (4), Tài sản cố định (3) vì phần mềm chưa có màn nhập liệu. Ngân sách trước cũng để sau, nay người dùng đã gửi ảnh nên đã dựng. "Báo cáo yêu thích" MISA đang không dùng.
+- `[XÁC NHẬN]` Làm tiếp khi người dùng gửi ảnh MISA từng nhóm (danh sách, hộp tham số, kết quả), không tự dựng trước: Phân tích (đã đủ 9 báo cáo từ 14/12/2026). Nhóm Sổ công nợ và Báo cáo đối chiếu đã dựng 14/12/2026.
+- `[XÁC NHẬN]` 14/12/2026 **không làm**: Khế ước vay (4), Tài sản cố định (3) vì công ty không dùng các phần này trên MISA. Ngân sách trước cũng để sau, nay người dùng đã gửi ảnh nên đã dựng. "Báo cáo yêu thích" MISA đang không dùng.
 - Người dùng sẽ trao đổi lại với kế toán về cách tính các loại chi phí; chưa đổi cách tính cho tới khi có kết quả (xem các mục `[GIẢ ĐỊNH]` ở phần Báo cáo tài chính).
 
 ### Báo cáo → Báo cáo phân tích (11/12/2026, chờ duyệt)
@@ -1063,7 +1079,7 @@ Mã ở `mocks/analysisReportsDb.ts`. Sáu báo cáo đầu lấy số từ sổ
 
 **Chưa làm, chờ ảnh**
 
-- "Phân tích chi tiết doanh thu sản phẩm/nhóm sản phẩm": mới có hộp tham số, chưa có ảnh kết quả. MISA báo một mặt hàng thuộc nhiều nhóm nên không phân tích được theo nhiều nhóm; phải phân tích theo vật tư hàng hóa hoặc chọn một nhóm.
+- "Phân tích chi tiết doanh thu sản phẩm/nhóm sản phẩm" (đã làm 14/12/2026 theo ảnh kết quả, xem mục cuối): MISA báo một mặt hàng thuộc nhiều nhóm nên không phân tích được theo nhiều nhóm; phải phân tích theo vật tư hàng hóa hoặc chọn một nhóm.
 - Các lựa chọn đang khóa: "Cùng kỳ giữa các năm", "Hai kỳ bất kỳ", "Đánh giá Tăng/Giảm giữa các kỳ", "Hiển thị theo dạng mở rộng". "Thống kê theo" mới có một kiểu đã thấy trong ảnh.
 
 **Sửa kèm (ảnh hưởng báo cáo cũ):** số 0 không còn hiện "-0"; bản in mẫu không còn mất viền phải của bảng.
@@ -1148,3 +1164,110 @@ Mã ở `mocks/costReportsDb.ts`, lấy cùng bút toán với sổ cái. Bút t
 - Ô "Thống kê theo" của báo cáo công trình, hợp đồng chỉ có hai lựa chọn Công trình, Hợp đồng.
 
 **Đã kiểm tra trên dữ liệu giả:** 52 phép đối chiếu không lệch (Lãi/Lỗ khớp B02; báo cáo tổng hợp, chi tiết lãi lỗ và các báo cáo chi phí khớp nhau, kể cả khi gõ Đơn vị, Khoản mục, Công trình, Đơn hàng, Hợp đồng vào chứng từ); 114 báo cáo chạy không lỗi.
+
+### Báo cáo → Tổng hợp → Sổ công nợ (14/12/2026, chờ duyệt)
+
+`[TỪ ẢNH]` 5 báo cáo, đúng tên và thứ tự trong menu MISA:
+
+- Chi tiết công nợ nhân viên theo công trình, hợp đồng: "Thống kê theo" Công trình hoặc Hợp đồng; tài khoản (141), lưới nhân viên, lưới công trình hoặc hợp đồng (có nút chọn Hợp đồng / Dự án). Chưa tích công trình, hợp đồng thì nhắc "Bạn chưa chọn <Công trình>" hoặc "<Hợp đồng/dự án>" như MISA.
+- Tổng hợp công nợ nhân viên: "Thống kê theo" <Không chọn>, Công trình, Hợp đồng. Không chọn thì mỗi dòng một nhân viên (Tên đơn vị, Mã, Tên, TK công nợ, đầu kỳ, phát sinh, cuối kỳ); chọn Công trình, Hợp đồng thì mỗi dòng một công trình (hợp đồng) và tài khoản.
+- Sổ chi tiết tài khoản theo đối tượng: gom theo "Tên đối tượng" rồi "TK công nợ", mỗi nhóm có dòng "Số dư đầu kỳ" và tổng phát sinh; ô Tài khoản, Loại đối tượng, Nhóm KH/NCC, lưới đối tượng, cộng gộp bút toán.
+- S31-DN: Sổ chi tiết thanh toán với người mua (người bán): mẫu in, mỗi tài khoản và đối tượng một trang, có số dư lũy tiến.
+- Sổ theo dõi thanh toán bằng ngoại tệ: mỗi bút toán hai cột Số tiền và Quy đổi ở cả Phát sinh Nợ, Có, Dư Nợ, Dư Có; ô Loại tiền chỉ có ngoại tệ (mặc định USD).
+
+Mã ở `mocks/debtBookReportsDb.ts`, lấy cùng bút toán với sổ cái (đối tượng là `partnerId` của bút toán, số dư đầu kỳ lấy từ Nhập số dư ban đầu).
+
+**Giới hạn của dữ liệu hiện có**
+
+- Phần mềm chưa nhập chứng từ mua, bán bằng ngoại tệ nên Sổ theo dõi thanh toán bằng ngoại tệ gần như trống (chỉ phiếu thu, chi có ô loại tiền và tỷ giá).
+- Công trình, hợp đồng là chữ gõ tay trên dòng chứng từ nên cột "Ngày ký", "Loại hợp đồng", "Bậc" của lưới chọn để trống hoặc bằng 1.
+- Chưa có chứng từ tạm ứng riêng cho nhân viên: dòng thuộc nhân viên nào là do phiếu thu, chi chọn đối tượng là nhân viên ở TK 141, 334.
+
+**`[GIẢ ĐỊNH]` cần người dùng xem lại**
+
+- Ảnh MISA của hai báo cáo công nợ nhân viên đều trống: "Chi tiết" gom mỗi công trình (hợp đồng) một nhóm, trong đó mỗi nhân viên một nhóm con; cột "Tên hợp đồng" của bản Tổng hợp theo hợp đồng chưa thấy ảnh.
+- Số dư đầu kỳ theo hợp đồng lấy từ tab "Chi tiết theo nhân viên, đơn vị, đơn hàng, hợp đồng" của số dư ban đầu; theo công trình chỉ có phát sinh trước kỳ vì số dư ban đầu chưa có ô công trình.
+- "Dự án" trong lưới hợp đồng/dự án dùng chung danh sách với Công trình.
+- Danh sách "Loại đối tượng": Khách hàng, Nhà cung cấp, Nhân viên. Ô "Thống kê theo" của Tổng hợp công nợ nhân viên chỉ thấy <Không chọn> trong ảnh nên thêm Công trình, Hợp đồng theo tên báo cáo.
+- Sổ ngoại tệ: số bút toán là tiền quy đổi, Số tiền = Quy đổi chia tỷ giá của phiếu.
+- S31-DN chỉ in đối tượng có số dư đầu kỳ hoặc phát sinh trong kỳ. `[CHƯA RÕ]` Ảnh MISA báo 1.843 trang nên có thể MISA in cả đối tượng không có số liệu. Dòng "Sổ này có ... trang" để dấu chấm vì chưa đếm trang.
+
+**Đã kiểm tra trên dữ liệu giả:** phát sinh và số dư cuối kỳ cộng theo đối tượng khớp sổ cái ở TK 131 và 331; công nợ nhân viên theo công trình, hợp đồng, theo nhân viên khớp nhau trên phiếu tạm ứng, hoàn ứng thử; sổ ngoại tệ ra đúng số tiền nguyên tệ, quy đổi và dư; cả 5 báo cáo chạy không lỗi.
+
+### Báo cáo → Báo cáo đối chiếu (14/12/2026, chờ duyệt)
+
+`[TỪ ẢNH]` Tab mới "Báo cáo đối chiếu" (module `reconcile`) gồm 14 báo cáo, đúng tên và thứ tự trong menu MISA. Mã ở `mocks/reconcileReportsDb.ts`.
+
+**Tính được từ dữ liệu hiện có**
+
+- Đối chiếu chứng từ công nợ phải trả (phải thu) và chứng từ thanh toán: mỗi nhà cung cấp (khách hàng) một trang; dòng hóa đơn mua (bán) chưa thanh toán một lần trong kỳ, kèm các phiếu chi (thu) đã trừ vào hóa đơn đó, dòng "Cộng" sau mỗi hóa đơn và "Tổng cộng".
+- Đối chiếu kho và sổ cái: theo ngày hoặc tháng; dòng đậm đầu tiên là số dư trước kỳ; "Xem chi tiết" mở danh sách chứng từ lệch (dòng đầu kỳ dùng hai lời giải thích cố định của MISA).
+- Đối chiếu sổ theo dõi CCDC, chi phí trả trước và sổ cái (TK 242 hoặc 153): so chứng từ phân bổ CCDC với bút toán PBCC cùng số chứng từ.
+- Kiểm tra nguyên nhân lệch sổ cái (hình thức chứng từ ghi sổ): mục 1 trống, mục 2 liệt kê mọi chứng từ trong kỳ vì phần mềm chưa lập chứng từ ghi sổ.
+
+**Chỉ có khung như MISA, không có dòng nào** vì phần mềm chưa có chức năng nguồn: Đối chiếu chi phí mua trên chứng từ mua hàng và chứng từ chi phí (đã có tab Chi phí nhưng chưa dựng báo cáo này), Đối chiếu thông tin hóa đơn trên bảng kê mua vào, Báo cáo đối chiếu bảng kê thuế và sổ cái (chưa có bảng kê thuế), Đối chiếu lệnh lắp ráp, tháo dỡ, Đối chiếu nhập xuất giữa kế toán và thủ kho (không có bước thủ kho ghi sổ riêng), Đối chiếu sổ tài sản và sổ cái (chưa có TSCĐ), Đối chiếu giá thành và giá trị nhập kho (chưa có kỳ tính giá thành, lưới "Kỳ tính giá thành" trống nên chưa chạy được), Liệt kê chứng từ đã ghi sổ nhưng không lên sổ (luôn trống).
+
+**`[GIẢ ĐỊNH]` cần người dùng xem lại**
+
+- Số đã thanh toán của một hóa đơn gồm cả chiết khấu thanh toán trên phiếu thu, chi; chưa tính trả lại hàng đối trừ công nợ; số dư công nợ đầu kỳ không đưa vào báo cáo; hóa đơn đã tích "thanh toán ngay" không hiện.
+- Báo cáo kho và sổ cái: giá trị sổ kho theo giá chưa thuế như sổ cái; chuyển kho không tính; dòng tồn đầu kỳ hoặc dòng sổ kho không có chứng từ tính vào số dư đầu kỳ như sổ cái. Ô "Lấy chứng từ chuyển kho hạch toán cùng TK Nợ/Có..." hiện tích sẵn và khóa như ảnh.
+- Cột "Kỳ đối chiếu" chỉ thấy "Ngày" trong ảnh; thêm "Tháng" theo suy đoán.
+- `[CHƯA RÕ]` Hóa đơn mua do bên vận chuyển thu phí riêng có phải hiện ở "Đối chiếu chi phí mua..." như chênh lệch không; cột nhóm thứ hai của "Đối chiếu thông tin hóa đơn trên bảng kê mua vào" bị cắt trong ảnh (đang dùng "Thông tin trên chứng từ" với cùng các cột); bố cục kết quả báo cáo giá thành chưa có ảnh.
+
+**Đã kiểm tra trên dữ liệu giả:** cả 14 báo cáo chạy không lỗi và mở được từ giao diện; Xuất kho trên sổ kho khớp Phát sinh Có sổ cái từng ngày; hóa đơn mua trả hai lần (kèm chiết khấu) ra đúng số đã thanh toán và chênh lệch; cảnh báo "Bạn chưa chọn <Kỳ tính giá thành>" hiện đúng. Chênh lệch lớn ở cột Nhập kho là do các phiếu mua mẫu không có lô nhập kho, không phải lỗi báo cáo.
+
+### Bán hàng, Mua hàng → Đối trừ chứng từ, Bỏ đối trừ, Bù trừ công nợ (14/12/2026, chờ duyệt)
+
+`[TỪ ẢNH]` 4 hộp thoại cho mỗi phía (Bán hàng = phải thu 131, Mua hàng = phải trả 331), mở trên màn Công nợ như MISA, đóng thì về Công nợ. Mã: `features/accounting/debt-offsets`, `mocks/offsetDb.ts`, `mocks/debtOffsetStore.ts`.
+
+- Đối trừ chứng từ: chọn đối tượng, "Lấy dữ liệu" ra chứng từ thanh toán chưa đối trừ (phiếu thu, chi chưa trừ vào hóa đơn, thu trước đầu kỳ, hàng trả lại không gắn hóa đơn) và chứng từ công nợ còn nợ; tích và nhập "Số tiền đối trừ". Tích dòng thì điền sẵn số còn lại, không quá phần còn thiếu để hai phía bằng nhau; bấm "Đối trừ" khi hai phía bằng nhau.
+- Đối trừ chứng từ nhiều đối tượng: bước 1 chọn đối tượng (có cả thanh toán chưa đối trừ và công nợ), bước 2 kết quả và "Xem chi tiết", "Hoàn thành" mới lưu.
+- Bỏ đối trừ: chọn đối tượng, tích các cặp đã đối trừ rồi bỏ; nợ hóa đơn và số chưa đối trừ trả lại như cũ.
+- Bù trừ công nợ: một đối tượng vừa phải thu vừa phải trả; tích hóa đơn hai phía, số bù trừ hai phía bằng nhau; lập chứng từ BTxxxxx.
+
+`[XÁC NHẬN]` 14/12/2026: đối trừ ghi bản đối trừ riêng và tính vào công nợ, không có bút toán; bù trừ công nợ sinh chứng từ và bút toán Nợ 331 / Có 131 (loại chứng từ mới `BTCN` "Bù trừ công nợ").
+
+Ảnh hưởng: nợ từng hóa đơn (trang Công nợ, tuổi nợ, báo cáo công nợ theo hóa đơn) trừ theo đối trừ và bù trừ; số còn phải thu (trả) của đối tượng không đổi sau đối trừ. Bù trừ vào sổ cái, sổ công nợ đối tượng; ở các sổ chi tiết công nợ cũ (phải thu, phải trả) hiện như khoản "đã thu (trả)". "Đối chiếu chứng từ công nợ và chứng từ thanh toán" coi đối trừ, bù trừ là thanh toán.
+
+**`[GIẢ ĐỊNH]` cần người dùng xem lại**
+
+- Tiền chỉ có VND nên ô "Loại tiền" cố định; chưa có "Số CT xử lý chênh lệch tỷ giá" (cột để trống).
+- Cột "Số tiền" của chứng từ thanh toán = số chưa đối trừ + số đã đối trừ; "Loại chứng từ" đặt tên theo loại chứng từ gốc (ví dụ "Công nợ đầu kỳ khách hàng" lấy từ ảnh).
+- Đối trừ nhiều đối tượng tự ghép chứng từ cũ nhất trước, đến khi hết phía nhỏ hơn.
+- Bù trừ chỉ lấy hóa đơn còn nợ (chưa bù trừ thu trước, giảm trừ khác); chứng từ bù trừ chưa có form xem lại, bấm số chứng từ ở báo cáo chỉ báo nơi xem.
+- Menu "Đợt thu nợ" `[XÁC NHẬN]` 14/12/2026: không có danh sách, chỉ điền hộp "Thêm Đợt thu nợ" (tên, từ ngày, đến ngày, tổng công nợ, mục tiêu thu được theo % hoặc số tiền, diễn giải) rồi Cất. Mở trên màn Công nợ phải thu như các mục đối trừ; lưu ở `mocks/collectionDriveDb.ts` (chỉ lưu thông tin, chưa gắn phiếu thu `[GIẢ ĐỊNH]`; tổng công nợ điền sẵn bằng tổng phải thu hiện tại, sửa được).
+
+## Cập nhật 14/12/2026 (đợt cuối của FE bước 1)
+
+### Tab Chi phí của chứng từ mua hàng, báo cáo Tình hình phân bổ chi phí mua hàng
+`[TỪ ẢNH]` Tab "3. Chi phí" của chứng từ mua hàng nhập kho có lưới chứng từ chi phí và 3 nút Chọn..., Loại bỏ, Phân bổ CP...; hộp "Chọn chứng từ chi phí" lọc Nhà cung cấp, Khoảng thời gian, Từ ngày, Đến ngày, bấm Lấy dữ liệu rồi tích chọn (cột Ngày hạch toán, Ngày chứng từ, Số chứng từ, Số hóa đơn, Ngày hóa đơn, Diễn giải, Nhà cung cấp, Tổng chi phí, Số phân bổ lần này, Lũy kế số đã phân bổ). Chân form có thêm "Chi phí mua hàng".
+
+- `[GIẢ ĐỊNH]` **Chứng từ chi phí** = chứng từ mua hàng *không qua kho* có dòng hạch toán **TK 1562** (sửa tay "TK chi phí" ở lưới được khi loại 2). Tổng chi phí = tiền hàng sau chiết khấu của các dòng 1562 (chưa thuế). Có 3 chứng từ mẫu CPMH0001-0003 (dịch vụ "DV-GIAO-HANG"); CPMH0001 đã phân bổ một nửa vào một chứng từ nhập kho mẫu.
+- Chọn chứng từ chi phí thì "Số phân bổ lần này" mặc định là phần chưa phân bổ, sửa tay được; không vượt phần còn lại; một chứng từ chi phí có thể phân bổ cho nhiều chứng từ mua. Chứng từ chi phí đã phân bổ thì không sửa, xóa được (gỡ ở tab Chi phí của chứng từ mua trước).
+- "Phân bổ CP...": chọn chia chi phí cho các mặt hàng **theo giá trị** (tiền hàng sau chiết khấu) hoặc **theo số lượng**. Chia theo `allocateShipping(lines, fee, costTotal, basis)`; kết quả ở `costAmount` của dòng, **không hiện trên chứng từ**, chỉ vào giá vốn lô (`landedValue = giá trị nhập kho + phí vận chuyển chia + chi phí mua hàng chia`). Ở Tồn kho tab Giá, chi phí này cộng vào cột "Phí vận chuyển".
+- Hạch toán: chứng từ chi phí tự Nợ 1562 / Có 331; chứng từ nhập kho thêm từng dòng Nợ TK kho / Có 1562 đúng phần chi phí được chia, nên 1562 về 0 (cùng cách với phí vận chuyển). "Tổng tiền thanh toán" của chứng từ nhập kho không gồm chi phí này vì đã trả ở chứng từ chi phí.
+- Báo cáo đối chiếu → **Tình hình phân bổ chi phí mua hàng**: mỗi chứng từ chi phí trong kỳ một khối, các chứng từ mua nhận phân bổ, Chênh lệch = tổng chi phí − đã phân bổ, dòng Tổng cộng. Mã: `CostTab.tsx`, `PickCostModal.tsx`, `reconcileReportsDb.ts`, `purchaseVouchersDb.ts`.
+- Chưa làm: báo cáo "Đối chiếu chi phí mua trên chứng từ mua hàng và chứng từ chi phí"; phân bổ tay từng dòng hàng.
+- **Khi làm BE (cần người dùng duyệt):** bảng liên kết chứng từ chi phí ↔ chứng từ mua (`purchase_cost_link` đã có trong SQL v9, kiểm tra cột số tiền), cột `purchase_cost_amount` của dòng chứng từ giữ phần chi phí chia cho dòng; thêm cách chia (giá trị/số lượng) nếu chưa có.
+
+### Phân tích chi tiết doanh thu sản phẩm/nhóm sản phẩm theo thời gian
+`[TỪ ẢNH]` Báo cáo phân tích thứ 9: cột STT, Mã hàng, Tên hàng, ĐVT, Tổng cộng (Số lượng, Số tiền) rồi từng tháng/quý/năm (Số lượng, Số tiền); mỗi nhóm vật tư hàng hóa một dòng tổng (số La Mã, mã nhóm, tên nhóm) và các mặt hàng bên dưới. Hộp tham số: kỳ theo tháng/quý/năm, Đơn vị tính chính, Nhóm VTHH hoặc chọn mặt hàng. `[GIẢ ĐỊNH]` Số tiền là doanh thu chưa thuế sau chiết khấu, đã trừ hàng trả lại; mặt hàng thuộc nhiều nhóm xếp vào nhóm đang chọn, không chọn thì vào nhóm đầu tiên. Mã: `revenueByItem` trong `analysisReportsDb.ts`.
+
+### Quyết định phạm vi
+- `[XÁC NHẬN]` Không làm báo cáo Khế ước vay và Tài sản cố định (công ty không dùng trên MISA). Chi phí dở dang và Chi phí trả trước cũng **không dùng** (người dùng xác nhận 14/12/2026) nên không làm, kể cả số dư đầu kỳ.
+- Các nút "Nhập khẩu từ Excel", "Cập nhật từ DL năm trước", "Kiểm tra công nợ HĐ, tồn kho VTHH", tra cứu ngân hàng, lấy tỷ giá, sắp xếp loại tiền: đã làm bản mô phỏng, ghi ở các mục danh mục tương ứng ở trên.
+
+## Cập nhật 14/12/2026 (Công cụ dụng cụ: Ghi giảm, Kiểm kê, Ghi tăng hàng loạt)
+`[TỪ ẢNH]` 12 ảnh MISA: Ghi giảm CCDC, Kiểm kê CCDC (hộp chọn ngày + 3 tab Kiểm kê / Thành viên tham gia / Kết quả xử lý), Ghi tăng CCDC hàng loạt (+ hộp "Chọn từ chứng từ xuất kho/ mua hàng", "Chọn từ chứng từ ghi giảm TSCĐ"). Menu trái của module có đủ: Ghi tăng, Ghi tăng CCDC hàng loạt, Phân bổ chi phí, Ghi giảm, Kiểm kê, Khai báo CCDC đầu kỳ; thêm hai trang danh sách "Ghi giảm" và "Kiểm kê" ở thanh tab của module.
+
+- **Tab CCDC trong "Nhập số dư ban đầu"**: `[XÁC NHẬN]` không làm tab riêng ở đó; CCDC đầu kỳ chỉ nhập ở menu "Khai báo CCDC đầu kỳ" của module CCDC (tránh lặp hai nơi).
+- **Ghi giảm** (`GGCC00052`...): Lý do (Nhượng bán, thanh lý / Phát hiện thiếu khi kiểm kê / Khác), Tham chiếu, Ngày chứng từ, lưới CCDC + đơn vị sử dụng + số lượng đang dùng + số lượng ghi giảm + giá trị còn lại. Một dòng = một CCDC ở một đơn vị. `[GIẢ ĐỊNH]` giá trị còn lại của phần giảm = giá trị còn lại của cả CCDC chia đều theo số lượng còn dùng, tính lúc cất (dòng sau tính trên phần còn lại sau dòng trước).
+  - Số lượng còn dùng = số ghi tăng − số đã ghi giảm (`toolQuantityLeft`); Sổ theo dõi CCDC và báo cáo CCDC có số lượng giảm, số lượng còn lại thật; báo cáo "chi tiết giảm CCDC" có số liệu.
+  - Giá trị ghi giảm chưa vào chứng từ phân bổ nào thì trừ khỏi "giá trị còn lại" ngay (`toolUnabsorbedDecrease`). Khi lập Phân bổ chi phí của tháng, phần này tự điền vào cột "Giá trị còn lại của CCDC giảm" và được tính vào chi phí/hạch toán của chứng từ đó. Mức phân bổ hàng kỳ của CCDC giảm theo tỷ lệ số lượng còn dùng.
+  - Chứng từ ghi giảm đã được đưa vào chứng từ phân bổ thì không sửa, xóa được; CCDC đã có ghi giảm thì không xóa, và không sửa số lượng nhỏ hơn số đã giảm.
+- **Kiểm kê** (`KKCC00001`...): chọn "Kiểm kê đến ngày" rồi lấy số trên sổ của từng CCDC ở từng đơn vị đến ngày đó; sửa Kiểm kê, Số lượng hỏng (tốt = kiểm kê − hỏng, chênh lệch = kiểm kê − trên sổ), Kiến nghị xử lý, Số lượng xử lý, Ghi chú; Thành viên tham gia; Kết luận, "Đã xử lý kiến nghị". Kiểm kê **không** tự đổi số lượng trên sổ. Nút "Ghi giảm" trên thanh công cụ (sau khi cất) lập chứng từ ghi giảm từ các dòng kiến nghị "Ghi giảm" (Lý do = Phát hiện thiếu khi kiểm kê, Tham chiếu = số phiếu); xóa phiếu kiểm kê đã sinh ghi giảm bị chặn. `[GIẢ ĐỊNH]` ảnh chỉ có giá trị "Không xử lý"; hai giá trị còn lại (Ghi giảm, Sửa chữa) tự đặt.
+  - Chưa làm: nút "Ghi tăng" từ dòng kiểm kê thừa (ghi tăng thủ công ở menu Ghi tăng).
+- **Ghi tăng hàng loạt**: nhập nhiều CCDC cùng lúc (mỗi dòng một chứng từ ghi tăng), lưới Mã, Tên, Loại, Nhóm, Lý do, ĐVT, Số lượng, Đơn giá, Thành tiền, Số kỳ PB, Số tiền PB hàng kỳ, TK chờ PB, Ngày ghi tăng, Số CT (các cột sau ĐVT bị cắt trong ảnh nên lấy từ form Ghi tăng một CCDC `[GIẢ ĐỊNH]`); bấm một dòng để khai Đơn vị sử dụng và Thiết lập phân bổ ở khung dưới. Nút "Sinh mã CCDC", "Sinh số CT ghi tăng" chỉ điền dòng còn trống (chưa gán phím Ctrl+M, Ctrl+S). "Lấy CCDC từ chứng từ xuất kho/ mua hàng" có ô "Cộng gộp các mặt hàng giống nhau" (cùng mã hàng + ĐVT: cộng số lượng, thành tiền, đơn giá bình quân). "Lấy từ chứng từ ghi giảm TSCĐ" luôn trống (không dùng TSCĐ). Cất cả lô hoặc không cất gì; lỗi báo rõ dòng thứ mấy.
+- `[XÁC NHẬN]` 14/12/2026: **không làm** Điều chuyển, Điều chỉnh CCDC (menu MISA có nhưng công ty không dùng). Người dùng đánh giá FE bước 1 đã ổn.
+- Mã: `features/ccdc/tools/` (`ToolDecreaseFormModal`, `ToolStocktakeFlow`, `BulkIncreaseModal`, `ToolDecreasesPage`, `ToolStocktakesPage`), `mocks/toolDecreasesDb.ts`, `mocks/toolStocktakesDb.ts`, `packages/shared/src/tools.ts`.
+- **Khi làm BE (cần người dùng duyệt, SQL v9 chưa có bảng CCDC):** chứng từ ghi giảm (+ dòng), phiếu kiểm kê (+ dòng, thành viên); `decreasedValue` ở chứng từ phân bổ đã có sẵn trong mô hình.

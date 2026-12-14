@@ -1,5 +1,8 @@
 > Xuất từ tài liệu Claude Docs "Tổng hợp sửa, bỏ, thêm: FSD và CSDL so với ROADMAP (FoodlandJSC)", bản 15, ngày 02/12/2026. Nguồn gốc là bản trên Claude; sửa ở đó rồi xuất lại thay vì sửa tay file này. Người dùng đã chốt **tạm** danh sách này để quay lại dựng FE; SQL, ERD và FSD **chưa được sửa**.
 
+> **Ghi chú 14/12/2026:** các thay đổi CSDL ở mục 5 đã được đưa vào `docs/database/accounting_schema_v10.sql`. Hai chỗ trong file này đã lỗi thời: (1) mục 7 "Chứng từ Kiểm kê hàng hóa không có bảng" (đã thay bằng biên bản kiểm kê, 03/12/2026) và (2) "Điều chuyển kho: phiếu xuất loại 3, chi nhánh nhận, phiếu nhập loại 4" (nay chuyển kho một bước giữa hai kho, không chi nhánh). Xem `docs/DB_REVIEW_TRUOC_BACKEND.md`.
+
+
 # Tổng hợp sửa, bỏ, thêm: FSD và CSDL so với ROADMAP (FoodlandJSC)
 
 2026-12-02 ·

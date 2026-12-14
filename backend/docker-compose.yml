@@ -10,5 +10,10 @@ services:
       - '5432:5432'
     volumes:
       - foodland-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U foodland -d foodland']
+      interval: 2s
+      timeout: 3s
+      retries: 30
 volumes:
   foodland-pg:

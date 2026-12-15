@@ -15,10 +15,10 @@ import type { Unit } from '@foodland/shared';
 import { DataGrid, inactiveColumn, useListGrid } from '@/shared/grid';
 import { useConfirmToggleActive } from '@/shared/hooks/useConfirmToggleActive';
 import { useHotkey } from '@/shared/hooks/useHotkey';
-import { downloadCsv } from '@/shared/lib/download';
 import { Toolbar, useAppApi, type ToolbarAction } from '@/shared/ui';
 import { UnitFormModal, type UnitFormMode } from '../components/UnitFormModal';
 import { useDeleteUnit, useSaveUnit, useUnits } from '../hooks/useUnits';
+import { exportGrid } from '@/shared/grid/exportGrid';
 
 type UnitRow = Unit & { totalLabel?: string };
 
@@ -78,7 +78,7 @@ export function UnitsPage() {
 
   const handleExport = () => {
     const api = apiRef.current;
-    if (api) downloadCsv('don-vi-tinh', api.getDataAsCsv({ skipPinnedBottom: true }) ?? '');
+    if (api) exportGrid(api, 'don-vi-tinh', 'Danh sách đơn vị tính');
   };
 
   const notReady = () => message.info('Chức năng này chưa làm ở bước đầu.');
@@ -90,7 +90,7 @@ export function UnitsPage() {
     { key: 'edit', label: 'Sửa', icon: <EditOutlined />, disabled: none, onClick: () => setForm({ mode: 'edit', source: selected }) },
     { key: 'delete', label: 'Xóa', icon: <DeleteOutlined />, danger: true, disabled: none, onClick: handleDelete },
     { key: 'reload', label: 'Nạp', icon: <ReloadOutlined />, title: 'Tải lại danh sách', onClick: () => void list.refetch() },
-    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất file CSV (mở được bằng Excel)', onClick: handleExport },
+    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất bảng đang hiện ra file Excel', onClick: handleExport },
     { key: 'clear-filter', label: 'Bỏ lọc cột', icon: <FilterOutlined />, onClick: () => apiRef.current?.setFilterModel(null) },
     { key: 'feedback', label: 'Góp ý', icon: <MessageOutlined />, onClick: notReady },
     { key: 'help', label: 'Giúp', icon: <QuestionCircleOutlined />, onClick: notReady },

@@ -1,9 +1,10 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import type { ColDef } from 'ag-grid-community';
 import { DataGrid, useListGrid } from '@/shared/grid';
+import { exportGrid } from '@/shared/grid/exportGrid';
 import { Select, Toolbar } from '@/shared/ui';
 import { sumOf } from '../config/columns';
-import type { BalanceScope } from '../config/transfer';
+import { scopeNoun, type BalanceScope } from '../config/transfer';
 import { useBalanceActions } from './useBalanceActions';
 
 const DEFAULT_COL_DEF: ColDef = {};
@@ -24,7 +25,7 @@ interface DetailTabProps<T extends Row> {
 
 /** Tab số dư chi tiết (ngân hàng, công nợ): lưới các dòng đã có số dư. */
 export function DetailTab<T extends Row>({ scope, rows, loading, columns, describe, onRemove, onReload, withCheck, renderEntry }: DetailTabProps<T>) {
-  const { selectedId, setSelectedId, gridProps } = useListGrid<T>();
+  const { apiRef, selectedId, setSelectedId, gridProps } = useListGrid<T>();
   const [entering, setEntering] = useState(false);
   const selected = rows.find((r) => r.id === selectedId);
   const totalRow = useMemo(() => [{ id: '__total__', totalLabel: `Số dòng = ${rows.length}`, ...sumOf(rows) } as T], [rows]);
@@ -38,6 +39,7 @@ export function DetailTab<T extends Row>({ scope, rows, loading, columns, descri
     },
     deleteTarget: selected && describe(selected),
     onReload,
+    onExport: () => apiRef.current && exportGrid(apiRef.current, `so-du-dau-ky-${scope}`, `Số dư đầu kỳ - ${scopeNoun(scope)}`),
     withCheck,
   });
 

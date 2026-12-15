@@ -13,7 +13,9 @@ export interface AuditActor {
   computer: string;
 }
 
-export const auditActorOf = (actor: Actor): AuditActor => ({ userId: actor.user.id, userName: actor.user.fullName, ip: actor.ip, computer: actor.computer });
+/** Cột "Máy tính" của nhật ký: "Chrome · macOS". */
+export const auditComputerOf = ({ computer, os }: { computer: string; os: string }) => [computer, os].filter(Boolean).join(' · ');
+export const auditActorOf = (actor: Actor): AuditActor => ({ userId: actor.user.id, userName: actor.user.fullName, ip: actor.ip, computer: auditComputerOf(actor) });
 
 export interface AuditInput {
   object: string;

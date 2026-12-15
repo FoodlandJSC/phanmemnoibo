@@ -14,7 +14,11 @@ const loginSchema = z.object({
   remember: z.boolean().default(false),
 });
 
-const cookieOptions = () => ({ httpOnly: true, sameSite: 'lax' as const, secure: loadEnv().NODE_ENV === 'production', path: '/' });
+const cookieOptions = () => {
+  const env = loadEnv();
+  const secure = env.COOKIE_SECURE ? env.COOKIE_SECURE === 'true' : env.NODE_ENV === 'production';
+  return { httpOnly: true, sameSite: 'lax' as const, secure, path: '/' };
+};
 
 @Controller('auth')
 export class AuthController {

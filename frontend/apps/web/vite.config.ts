@@ -12,7 +12,7 @@ export default defineConfig({
   server: {
     port: 5173,
     host: true,
-    // Chạy thật: VITE_USE_BACKEND=true, backend ở cổng 3000. Cùng nguồn nên cookie phiên không cần CORS.
+    // Backend ở cổng 3000. Cùng nguồn nên cookie phiên không cần CORS.
     proxy: { '/api': { target: process.env.BACKEND_URL ?? 'http://localhost:3000', changeOrigin: false } },
   },
 });

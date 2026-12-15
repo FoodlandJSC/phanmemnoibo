@@ -7,3 +7,6 @@ coverage
 .env
 .env.*
 !.env.example
+
+# Sinh ra bởi deploy/cloudflare-pages.sh (có địa chỉ tunnel)
+apps/web/functions/

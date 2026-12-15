@@ -1,15 +1,12 @@
-import type { BankBalanceInfo, BankTransaction, CompanyBankAccount, CompanyBankAccountInput } from '@foodland/shared';
-import { bankAccountsDb } from '@/mocks/bankAccountsDb';
-import { bankConnectDb } from '@/mocks/bankConnectDb';
+import type { CompanyBankAccount, CompanyBankAccountInput } from '@foodland/shared';
+import { http } from '@/shared/api/http';
 
-/** Hiện trỏ vào dữ liệu giả; khi có backend thì thay bằng http client cùng chữ ký. */
+const path = (id: string) => `/bank-accounts/${id}`;
+
 export const bankAccountsApi = {
-  list: (): Promise<CompanyBankAccount[]> => bankAccountsDb.list(),
-  create: (input: CompanyBankAccountInput): Promise<CompanyBankAccount> => bankAccountsDb.create(input),
-  update: (id: string, input: CompanyBankAccountInput): Promise<CompanyBankAccount> => bankAccountsDb.update(id, input),
-  setActive: (id: string, isActive: boolean): Promise<void> => bankAccountsDb.setActive(id, isActive),
-  remove: (id: string): Promise<void> => bankAccountsDb.remove(id),
-  /** Tra cứu qua ngân hàng điện tử (mô phỏng). */
-  lookupBalance: (id: string): Promise<BankBalanceInfo> => bankConnectDb.balance(id),
-  lookupHistory: (id: string, from: string, to: string): Promise<BankTransaction[]> => bankConnectDb.history(id, from, to),
+  list: () => http.get<CompanyBankAccount[]>('/bank-accounts'),
+  create: (input: CompanyBankAccountInput) => http.post<CompanyBankAccount>('/bank-accounts', input),
+  update: (id: string, input: CompanyBankAccountInput) => http.put<CompanyBankAccount>(path(id), input),
+  setActive: (id: string, isActive: boolean) => http.put(`${path(id)}/active`, { isActive }),
+  remove: (id: string) => http.delete(path(id)),
 };

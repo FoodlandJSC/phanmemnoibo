@@ -269,6 +269,8 @@ export interface AvailableLot {
   remaining: number;
   unitCost: number;
   costBeforeTax: number | null;
+  /** Đơn giá chưa thuế, chưa phí theo đơn vị chính: đơn giá mặc định khi trả lại hàng mua. */
+  price: number;
   costTax: number | null;
   costShipping: number | null;
   value: number;

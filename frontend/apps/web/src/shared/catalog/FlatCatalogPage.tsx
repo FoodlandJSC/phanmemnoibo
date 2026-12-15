@@ -4,9 +4,9 @@ import type { ColDef } from 'ag-grid-community';
 import { DataGrid, inactiveColumn, useListGrid } from '@/shared/grid';
 import { useConfirmToggleActive } from '@/shared/hooks/useConfirmToggleActive';
 import { useHotkey } from '@/shared/hooks/useHotkey';
-import { downloadCsv } from '@/shared/lib/download';
 import { Toolbar, useAppApi, type ToolbarAction } from '@/shared/ui';
 import type { CatalogFormMode } from './CatalogFormModal';
+import { exportGrid } from '@/shared/grid/exportGrid';
 
 const GRID_DEFAULT_COL_DEF: ColDef = {};
 
@@ -96,7 +96,7 @@ export function FlatCatalogPage<T extends { id: string; isActive?: boolean }>({
     { key: 'delete', label: 'Xóa', icon: <DeleteOutlined />, danger: true, disabled: none, onClick: handleDelete },
     ...(extraActions?.(selected, open) ?? []),
     { key: 'reload', label: 'Nạp', icon: <ReloadOutlined />, title: 'Tải lại danh sách', onClick: onReload },
-    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất file CSV (mở được bằng Excel)', onClick: () => apiRef.current && downloadCsv(exportName, apiRef.current.getDataAsCsv({ skipPinnedBottom: true }) ?? '') },
+    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất bảng đang hiện ra file Excel', onClick: () => apiRef.current && exportGrid(apiRef.current, exportName, title) },
     { key: 'clear-filter', label: 'Bỏ lọc cột', icon: <FilterOutlined />, onClick: () => apiRef.current?.setFilterModel(null) },
     { key: 'feedback', label: 'Góp ý', icon: <MessageOutlined />, onClick: notReady },
     { key: 'help', label: 'Giúp', icon: <QuestionCircleOutlined />, onClick: notReady },

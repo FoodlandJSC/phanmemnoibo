@@ -17,11 +17,11 @@ import { CashVoucherFormModal, SettleModal, type CashFormMode } from '@/features
 import { DocViewer, type ViewedDoc } from '@/features/vouchers/doc-viewer';
 import { DataGrid, useListGrid } from '@/shared/grid';
 import dayjs from '@/shared/lib/dayjs';
-import { downloadCsv } from '@/shared/lib/download';
 import { fmtNumber, ISO_DATE } from '@/shared/lib/format';
 import { Button, DatePicker, Select, Tabs, Toolbar, useAppApi, type ToolbarAction } from '@/shared/ui';
 import { docColumns, docTotalRow, partnerColumns, type DebtDocRow, type DebtGridRow } from '../config/columns';
 import { useDebts } from '../hooks/useDebts';
+import { exportGrid } from '@/shared/grid/exportGrid';
 
 const GRID_DEFAULT_COL_DEF: ColDef = {};
 const DETAIL_COL_DEF: ColDef = { filter: false, floatingFilter: false, sortable: false };
@@ -103,8 +103,8 @@ export function DebtPage({ kind }: { kind: DebtKind }) {
       key: 'export',
       label: 'Xuất excel',
       icon: <FileExcelOutlined />,
-      title: 'Xuất file CSV (mở được bằng Excel)',
-      onClick: () => apiRef.current && downloadCsv(receivable ? 'cong-no-phai-thu' : 'cong-no-phai-tra', apiRef.current.getDataAsCsv({ skipPinnedBottom: true }) ?? ''),
+      title: 'Xuất bảng đang hiện ra file Excel',
+      onClick: () => apiRef.current && exportGrid(apiRef.current, receivable ? 'cong-no-phai-thu' : 'cong-no-phai-tra', receivable ? 'Công nợ phải thu' : 'Công nợ phải trả'),
     },
     { key: 'clear-filter', label: 'Bỏ lọc cột', icon: <FilterOutlined />, onClick: () => apiRef.current?.setFilterModel(null) },
   ];

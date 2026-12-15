@@ -135,6 +135,8 @@ export class UsersService {
         })
         .where('userId', '=', id)
         .execute();
+      // Đặt lại mật khẩu thì mọi phiên đang mở của người đó mất hiệu lực (trừ phiên đang thao tác).
+      if (passwordHash) await trx.updateTable('userSession').set({ revokedAt: new Date() }).where('userId', '=', id).where('sessionId', '<>', actor.sessionId).where('revokedAt', 'is', null).execute();
       await this.audit.record(auditActorOf(actor), { object: 'Người dùng', action: 'edit', reference: `Mã người dùng: ${after.userCode}`, detail: lines.filter(Boolean).join('\n') }, trx);
     });
   }

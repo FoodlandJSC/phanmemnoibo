@@ -1,12 +1,20 @@
-import type { QuotationInput, QuotationListParams } from '@foodland/shared';
-import { quotationsDb } from '@/mocks/audited';
+import type { Quotation, QuotationInput, QuotationListParams } from '@foodland/shared';
+import { http, query } from '@/shared/api/http';
 
-/** Hiện trỏ vào dữ liệu giả; khi có backend thì thay bằng http client cùng chữ ký. */
-export const quotationsApi = {
-  list: (params: QuotationListParams) => quotationsDb.list(params),
-  get: (id: string) => quotationsDb.get(id),
-  create: (input: QuotationInput) => quotationsDb.create(input),
-  update: (id: string, input: QuotationInput) => quotationsDb.update(id, input),
-  remove: (id: string) => quotationsDb.remove(id),
-  nextNo: () => quotationsDb.nextNo(),
-};
+interface QuotationsApi {
+  list: (params: QuotationListParams) => Promise<Quotation[]>;
+  get: (id: string) => Promise<Quotation>;
+  create: (input: QuotationInput) => Promise<Quotation>;
+  update: (id: string, input: QuotationInput) => Promise<Quotation>;
+  remove: (id: string) => Promise<void>;
+  nextNo: () => Promise<string>;
+}
+
+export const quotationsApi: QuotationsApi = {
+      list: ({ from, to }) => http.get<Quotation[]>(`/quotations${query({ from, to })}`),
+      get: (id) => http.get<Quotation>(`/quotations/${id}`),
+      create: (input) => http.post<Quotation>('/quotations', input),
+      update: (id, input) => http.put<Quotation>(`/quotations/${id}`, input),
+      remove: (id) => http.delete(`/quotations/${id}`),
+      nextNo: async () => (await http.get<{ quoteNo: string }>('/quotations/next-no')).quoteNo,
+    };

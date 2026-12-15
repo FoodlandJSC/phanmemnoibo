@@ -9,10 +9,10 @@ import { TransferFormModal } from '@/features/inventory/transfers';
 import { PurchaseOrderFormModal } from '@/features/purchasing/purchase-orders';
 import { SalesOrderFormModal, type SalesOrderFormMode } from '@/features/sales/sales-orders';
 import { DocViewer, type ViewedDoc } from '@/features/vouchers/doc-viewer';
-import { downloadCsv } from '@/shared/lib/download';
+import { downloadExcel } from '@/shared/lib/excel';
 import { Alert, Empty, Spin, Toolbar, useAppApi, type ToolbarAction } from '@/shared/ui';
 import { subtitleOf, type ReportDef } from '../config/reports';
-import { filterGroups, reportCsv, type ReportFilters } from '../config/table';
+import { filterGroups, reportSheet, type ReportFilters } from '../config/table';
 import { useReport } from '../hooks/useReports';
 import { ReportTable } from './ReportTable';
 import { ConfirmationSheetView, NoticeSheetView, PaperSheetView } from './Sheets';
@@ -85,11 +85,17 @@ export function ReportView({ def, params, companyName, onParams, onClose }: Repo
       ? [
           {
             key: 'export',
-            label: 'Xuất khẩu',
+            label: 'Xuất excel',
             icon: <FileExcelOutlined />,
-            title: 'Xuất file CSV (mở được bằng Excel)',
+            title: 'Xuất báo cáo đang hiện ra file Excel',
             disabled: isEmpty,
-            onClick: () => downloadCsv(def.title, reportCsv(data, groups)),
+            onClick: () =>
+              void downloadExcel({
+                fileName: def.title,
+                title: data.title ?? def.heading ?? def.title,
+                subtitle: data.subtitle ?? subtitleOf(def, params),
+                ...reportSheet(data, groups, Object.values(filters).some((v) => v.trim())),
+              }),
           },
           { key: 'clear-filter', label: 'Bỏ lọc cột', icon: <FilterOutlined />, onClick: () => setFilters({}) },
         ]

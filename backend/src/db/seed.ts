@@ -39,6 +39,8 @@ async function seed() {
     const email = env.SEED_ADMIN_EMAIL.toLowerCase();
     const exists = await db.selectFrom('appUser').select('userId').where('email', '=', email).executeTakeFirst();
     if (exists) return console.log(`Đã có tài khoản ${email}, bỏ qua.`);
+    // Mật khẩu mặc định nằm công khai trong mã nguồn.
+    if (env.NODE_ENV === 'production' && env.SEED_ADMIN_PASSWORD === 'Foodland@123') throw new Error('Đặt SEED_ADMIN_PASSWORD khác mật khẩu mẫu trước khi tạo quản trị viên ở production.');
     await db
       .insertInto('appUser')
       .values({ userCode: 'ADMIN', email, passwordHash: await argon2.hash(env.SEED_ADMIN_PASSWORD), fullName: 'Quản trị viên', roleCode: 'ADMIN', status: 1 })

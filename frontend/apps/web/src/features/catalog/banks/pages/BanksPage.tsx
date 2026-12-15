@@ -5,11 +5,11 @@ import type { Bank } from '@foodland/shared';
 import { DataGrid, inactiveColumn, useListGrid } from '@/shared/grid';
 import { useConfirmToggleActive } from '@/shared/hooks/useConfirmToggleActive';
 import { useHotkey } from '@/shared/hooks/useHotkey';
-import { downloadCsv } from '@/shared/lib/download';
 import { Toolbar, useAppApi, type ToolbarAction } from '@/shared/ui';
 import { BankFormModal, type BankFormMode } from '../components/BankFormModal';
 import { BankLogo } from '../components/BankLogo';
 import { useBanks, useDeleteBank, useSetBankActive } from '../hooks/useBanks';
+import { exportGrid } from '@/shared/grid/exportGrid';
 
 type Row = Bank & { totalLabel?: string };
 
@@ -72,7 +72,7 @@ export function BanksPage() {
     { key: 'edit', label: 'Sửa', icon: <EditOutlined />, disabled: none, onClick: () => setForm({ mode: 'edit', source: selected }) },
     { key: 'delete', label: 'Xóa', icon: <DeleteOutlined />, danger: true, disabled: none, onClick: handleDelete },
     { key: 'reload', label: 'Nạp', icon: <ReloadOutlined />, title: 'Tải lại danh sách', onClick: () => void list.refetch() },
-    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất file CSV (mở được bằng Excel)', onClick: () => apiRef.current && downloadCsv('ngan-hang', apiRef.current.getDataAsCsv({ skipPinnedBottom: true, columnKeys: ['shortName', 'fullName', 'description', 'inactive'] }) ?? '') },
+    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất bảng đang hiện ra file Excel', onClick: () => apiRef.current && exportGrid(apiRef.current, 'ngan-hang', 'Danh sách ngân hàng') },
     { key: 'clear-filter', label: 'Bỏ lọc cột', icon: <FilterOutlined />, onClick: () => apiRef.current?.setFilterModel(null) },
     { key: 'feedback', label: 'Góp ý', icon: <MessageOutlined />, onClick: notReady },
     { key: 'help', label: 'Giúp', icon: <QuestionCircleOutlined />, onClick: notReady },

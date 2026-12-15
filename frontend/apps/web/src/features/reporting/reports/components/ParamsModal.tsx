@@ -262,8 +262,8 @@ const PICKS: Record<PickKind, { title: string; field: 'itemIds' | 'partnerIds' |
   },
 };
 
-/** Lưới tích chọn; không tích dòng nào là lấy tất cả. */
-function PickGrid({ kind, rows, selected, height, onChange }: { kind: PickKind; rows: Row[] | undefined; selected: string[]; height: number; onChange: (ids: string[]) => void }) {
+/** Lưới tích chọn; không tích dòng nào là lấy tất cả, trừ lưới bắt buộc chọn. */
+function PickGrid({ kind, rows, selected, height, required, onChange }: { kind: PickKind; required: boolean; rows: Row[] | undefined; selected: string[]; height: number; onChange: (ids: string[]) => void }) {
   const { title, columns, single } = PICKS[kind];
   return (
     <>
@@ -281,7 +281,7 @@ function PickGrid({ kind, rows, selected, height, onChange }: { kind: PickKind; 
           onSelectionChanged={(e: SelectionChangedEvent<Row>) => onChange(e.api.getSelectedRows().map((r) => r.id))}
         />
       </div>
-      <p className="report-params-hint">{single ? (selected.length ? '' : single) : selected.length ? `Đã chọn ${selected.length} ${title}.` : `Không chọn ${title} nào thì lấy tất cả.`}</p>
+      <p className="report-params-hint">{single ? (selected.length ? '' : single) : selected.length ? `Đã chọn ${selected.length} ${title}.` : required ? `Chọn ít nhất một ${title}.` : `Không chọn ${title} nào thì lấy tất cả.`}</p>
     </>
   );
 }
@@ -838,6 +838,7 @@ export function ParamsModal({ def: report, initial, options, onSubmit, onClose }
               kind={kind}
               rows={rows[i]}
               selected={params[field]}
+              required={!!def.required?.[kind]}
               height={def.grids.length > 2 ? 170 : def.grids.length > 1 ? 200 : 300}
               onChange={(ids) => patch({ [field]: ids })}
             />

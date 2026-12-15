@@ -14,13 +14,13 @@ import type { Tool, ToolAllocation } from '@foodland/shared';
 import { useToolTypes } from '@/features/ccdc/tool-types';
 import { DataGrid, DetailGrid, useListGrid } from '@/shared/grid';
 import { useHotkey } from '@/shared/hooks/useHotkey';
-import { downloadCsv } from '@/shared/lib/download';
 import { fmtDate, fmtNumber, ISO_DATE } from '@/shared/lib/format';
 import { getPeriodRange } from '@/shared/lib/period';
 import { PeriodFilterBar, Toolbar, useAppApi, type PeriodValue, type ToolbarAction } from '@/shared/ui';
 import { ToolFormModal } from '../components/ToolFormModal';
 import { allocationColumns } from '../config/gridColumns';
 import { useDeleteTool, useTools } from '../hooks/useTools';
+import { exportGrid } from '@/shared/grid/exportGrid';
 
 type Row = Tool & { typeName: string; totalLabel?: string };
 
@@ -113,7 +113,7 @@ export function ToolIncreasesPage() {
     { key: 'add', label: 'Thêm', icon: <PlusOutlined />, title: 'Thêm (F9)', onClick: openCreate },
     { key: 'edit', label: 'Sửa', icon: <EditOutlined />, disabled: none, onClick: () => selected && setForm({ id: selected.id }) },
     { key: 'delete', label: 'Xóa', icon: <DeleteOutlined />, danger: true, disabled: none, onClick: handleDelete },
-    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất file CSV (mở được bằng Excel)', onClick: () => apiRef.current && downloadCsv('ghi-tang-ccdc', apiRef.current.getDataAsCsv({ skipPinnedBottom: true }) ?? '') },
+    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất bảng đang hiện ra file Excel', onClick: () => apiRef.current && exportGrid(apiRef.current, 'ghi-tang-ccdc', 'Danh sách ghi tăng công cụ dụng cụ') },
     { key: 'print', label: 'In', icon: <PrinterOutlined />, onClick: notReady },
     { key: 'clear-filter', label: 'Bỏ lọc cột', icon: <FilterOutlined />, onClick: () => apiRef.current?.setFilterModel(null) },
     { key: 'feedback', label: 'Góp ý', icon: <MessageOutlined />, onClick: notReady },

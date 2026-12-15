@@ -14,10 +14,10 @@ import type { ColDef } from 'ag-grid-community';
 import { AUTO_POSTING_DOC_LABEL, type AutoPosting } from '@foodland/shared';
 import { DataGrid, useListGrid } from '@/shared/grid';
 import { useHotkey } from '@/shared/hooks/useHotkey';
-import { downloadCsv } from '@/shared/lib/download';
 import { Toolbar, useAppApi, type ToolbarAction } from '@/shared/ui';
 import { AutoPostingFormModal, type AutoPostingFormMode } from '../components/AutoPostingFormModal';
 import { useAutoPostings, useDeleteAutoPosting } from '../hooks/useAutoPostings';
+import { exportGrid } from '@/shared/grid/exportGrid';
 
 type Row = AutoPosting & { totalLabel?: string };
 
@@ -73,7 +73,7 @@ export function AutoPostingsPage() {
     { key: 'edit', label: 'Sửa', icon: <EditOutlined />, disabled: none, onClick: () => setForm({ mode: 'edit', source: selected }) },
     { key: 'delete', label: 'Xóa', icon: <DeleteOutlined />, danger: true, disabled: none, onClick: handleDelete },
     { key: 'reload', label: 'Nạp', icon: <ReloadOutlined />, title: 'Tải lại danh sách', onClick: () => void list.refetch() },
-    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất file CSV (mở được bằng Excel)', onClick: () => apiRef.current && downloadCsv('dinh-khoan-tu-dong', apiRef.current.getDataAsCsv({ skipPinnedBottom: true }) ?? '') },
+    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất bảng đang hiện ra file Excel', onClick: () => apiRef.current && exportGrid(apiRef.current, 'dinh-khoan-tu-dong', 'Định khoản tự động') },
     { key: 'clear-filter', label: 'Bỏ lọc cột', icon: <FilterOutlined />, onClick: () => apiRef.current?.setFilterModel(null) },
     { key: 'feedback', label: 'Góp ý', icon: <MessageOutlined />, onClick: notReady },
     { key: 'help', label: 'Giúp', icon: <QuestionCircleOutlined />, onClick: notReady },

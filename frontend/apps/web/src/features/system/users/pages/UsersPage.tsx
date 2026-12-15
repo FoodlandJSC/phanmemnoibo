@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
-import { EditOutlined, FilterOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
+import { EditOutlined, FileExcelOutlined, FilterOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import { profileName, USER_STATUS_LABELS, type AppUser } from '@foodland/shared';
 import type { ColDef } from 'ag-grid-community';
 import { useEmployees } from '@/features/catalog/employees';
 import { useRoles } from '@/features/system/roles';
 import type { CatalogFormMode } from '@/shared/catalog';
 import { DataGrid, useListGrid } from '@/shared/grid';
+import { exportGrid } from '@/shared/grid/exportGrid';
 import { useHotkey } from '@/shared/hooks/useHotkey';
 import { Toolbar, type ToolbarAction } from '@/shared/ui';
 import { UserFormModal } from '../components/UserFormModal';
@@ -46,6 +47,7 @@ export function UsersPage() {
   const actions: ToolbarAction[] = [
     { key: 'add', label: 'Thêm', icon: <PlusOutlined />, title: 'Thêm (F9)', onClick: openCreate },
     { key: 'edit', label: 'Sửa', icon: <EditOutlined />, disabled: !selected, onClick: () => setForm({ mode: 'edit', source: selected }) },
+    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất bảng đang hiện ra file Excel', onClick: () => apiRef.current && exportGrid(apiRef.current, 'nguoi-dung', 'Danh sách người dùng') },
     { key: 'reload', label: 'Nạp', icon: <ReloadOutlined />, title: 'Tải lại danh sách', onClick: () => void list.refetch() },
     { key: 'clear-filter', label: 'Bỏ lọc cột', icon: <FilterOutlined />, onClick: () => apiRef.current?.setFilterModel(null) },
   ];

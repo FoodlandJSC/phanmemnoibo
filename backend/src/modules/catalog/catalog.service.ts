@@ -100,6 +100,12 @@ export class CatalogService {
   }
 
   private async isUsed(db: Db | Trx, spec: KindSpec, code: string): Promise<boolean> {
+    if (spec.members) {
+      const { table, column } = spec.members;
+      const hit = await sql`SELECT 1 FROM ${sql.table(table)} WHERE ${code} = ANY(${sql.ref(column)}) LIMIT 1`.execute(db);
+      if (hit.rows.length > 0) return true;
+    }
+    if (spec.usageSql && (await spec.usageSql(code).execute(db)).rows.length > 0) return true;
     for (const { table, column } of await this.usageColumns(spec)) {
       const hit = await sql`SELECT 1 FROM ${sql.table(table)} WHERE ${sql.ref(column)} = ${code} LIMIT 1`.execute(db);
       if (hit.rows.length > 0) return true;
@@ -110,6 +116,26 @@ export class CatalogService {
   private async renameUsage(trx: Trx, spec: KindSpec, from: string, to: string) {
     for (const { table, column } of await this.usageColumns(spec)) {
       await sql`UPDATE ${sql.table(table)} SET ${sql.ref(column)} = ${to} WHERE ${sql.ref(column)} = ${from}`.execute(trx);
+    }
+  }
+
+  /** Đặt lại thành viên của nhóm; `oldCode` khác `code` khi nhóm được đổi mã. `memberIds` bỏ trống = giữ thành viên, chỉ theo đổi mã. */
+  private async setMembers(trx: Trx, spec: KindSpec, oldCode: string | null, code: string, memberIds: string[] | undefined) {
+    if (!spec.members) return;
+    const { table, idColumn, column } = spec.members;
+    const t = sql.table(table);
+    const col = sql.ref(column);
+    const id = sql.ref(idColumn);
+    if (memberIds === undefined) {
+      if (oldCode && oldCode !== code) await sql`UPDATE ${t} SET ${col} = array_replace(${col}, ${oldCode}, ${code}) WHERE ${oldCode} = ANY(${col})`.execute(trx);
+      return;
+    }
+    const codes = oldCode && oldCode !== code ? [oldCode, code] : [code];
+    for (const c of codes) await sql`UPDATE ${t} SET ${col} = array_remove(${col}, ${c}) WHERE ${c} = ANY(${col})`.execute(trx);
+    if (memberIds.length > 0) {
+      const found = await sql<{ n: string }>`SELECT count(*)::text AS n FROM ${t} WHERE ${id} = ANY(${memberIds}::bigint[])`.execute(trx);
+      if (Number(found.rows[0]!.n) !== new Set(memberIds).size) throw badRequest('Có thành viên không còn tồn tại.');
+      await sql`UPDATE ${t} SET ${col} = array_append(${col}, ${code}) WHERE ${id} = ANY(${memberIds}::bigint[])`.execute(trx);
     }
   }
 
@@ -160,6 +186,7 @@ export class CatalogService {
         .values({ kind: spec.dbKindOf(input), code, name: parts.name, description: parts.description, parentCode: spec.tree ? parts.parentCode : null, isActive: input.isActive ?? true, attrs: JSON.stringify(parts.attrs) })
         .returningAll()
         .execute();
+      await this.setMembers(trx, spec, null, code, (input as { memberIds?: string[] }).memberIds);
       await this.audit.record(auditActorOf(actor), { object: spec.label, action: 'add', reference: this.reference(spec, created!) }, trx);
       return spec.dtoOf(created!);
     });
@@ -196,6 +223,7 @@ export class CatalogService {
         if (spec.rename === 'cascade') await this.renameUsage(trx, spec, before.code, newCode);
         if (values.parentCode) after = await trx.updateTable('catalogEntry').set({ parentCode: values.parentCode }).where('kind', '=', newKind).where('code', '=', newCode).returningAll().executeTakeFirstOrThrow();
       }
+      await this.setMembers(trx, spec, before.code, after.code, (input as { memberIds?: string[] }).memberIds);
       const detail = this.diff(spec, before, after);
       if (detail) await this.audit.record(auditActorOf(actor), { object: spec.label, action: 'edit', reference: this.reference(spec, after), detail }, trx);
       return spec.dtoOf(after);

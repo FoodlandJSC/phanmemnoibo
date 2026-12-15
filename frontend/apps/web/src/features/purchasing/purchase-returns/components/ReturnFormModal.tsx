@@ -305,6 +305,9 @@ function ReturnForm({
     setLines((current) =>
       current.flatMap((line) => {
         if (line.id !== lineId) return line;
+        // Đơn giá trả mặc định là giá mua của chính lô được chọn (vẫn sửa được); dòng dùng đơn vị quy đổi thì giữ giá đang có.
+        const mainUnit = items.data?.find((i) => i.id === line.itemId)?.unit === line.unit;
+        const rate = Number(form.getFieldValue('exchangeRate')) || 1;
         const split = picks.map(({ lot, quantity }, index) =>
           computeReturnLine({
             ...line,
@@ -316,6 +319,7 @@ function ReturnForm({
             lotNo: lot.lotNo,
             expiryDate: lot.expiryDate,
             quantity,
+            unitPrice: mainUnit ? Math.round((lot.price / rate) * 100) / 100 : line.unitPrice,
           }),
         );
         if (shortfall > 0) split.push(computeReturnLine({ ...line, ...clearedLot, id: uid(), quantity: shortfall }));
@@ -802,6 +806,7 @@ function ReturnForm({
           needed={lotLine.quantity}
           taken={takenByOthers}
           exceptVoucherId={record?.id}
+          exceptKind="purchaseReturn"
           onPick={(picks, shortfall) => applyLots(lotLine.id, picks, shortfall)}
           onClose={() => setPickingLot(null)}
         />

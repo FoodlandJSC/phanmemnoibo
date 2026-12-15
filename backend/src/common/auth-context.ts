@@ -15,6 +15,9 @@ export interface Actor {
   role: Role;
   ip: string;
   computer: string;
+  os: string;
+  /** Phiên đang dùng (bảng user_session). */
+  sessionId: string;
 }
 
 export const IS_PUBLIC = 'foodland:public';

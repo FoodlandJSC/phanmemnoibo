@@ -15,10 +15,10 @@ import { CLOSING_SIDE_LABEL, CLOSING_TYPE_LABEL, type ClosingAccount } from '@fo
 import { DataGrid, inactiveColumn, useListGrid } from '@/shared/grid';
 import { useConfirmToggleActive } from '@/shared/hooks/useConfirmToggleActive';
 import { useHotkey } from '@/shared/hooks/useHotkey';
-import { downloadCsv } from '@/shared/lib/download';
 import { Toolbar, useAppApi, type ToolbarAction } from '@/shared/ui';
 import { ClosingAccountFormModal, type ClosingFormMode } from '../components/ClosingAccountFormModal';
 import { useClosingAccounts, useDeleteClosingAccount, useSetClosingAccountActive } from '../hooks/useClosingAccounts';
+import { exportGrid } from '@/shared/grid/exportGrid';
 
 type Row = ClosingAccount & { totalLabel?: string };
 
@@ -84,7 +84,7 @@ export function ClosingAccountsPage() {
     { key: 'edit', label: 'Sửa', icon: <EditOutlined />, disabled: none, onClick: () => setForm({ mode: 'edit', source: selected }) },
     { key: 'delete', label: 'Xóa', icon: <DeleteOutlined />, danger: true, disabled: none, onClick: handleDelete },
     { key: 'reload', label: 'Nạp', icon: <ReloadOutlined />, title: 'Tải lại danh sách', onClick: () => void list.refetch() },
-    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất file CSV (mở được bằng Excel)', onClick: () => apiRef.current && downloadCsv('tai-khoan-ket-chuyen', apiRef.current.getDataAsCsv({ skipPinnedBottom: true }) ?? '') },
+    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất bảng đang hiện ra file Excel', onClick: () => apiRef.current && exportGrid(apiRef.current, 'tai-khoan-ket-chuyen', 'Tài khoản kết chuyển') },
     { key: 'clear-filter', label: 'Bỏ lọc cột', icon: <FilterOutlined />, onClick: () => apiRef.current?.setFilterModel(null) },
     { key: 'feedback', label: 'Góp ý', icon: <MessageOutlined />, onClick: notReady },
     { key: 'help', label: 'Giúp', icon: <QuestionCircleOutlined />, onClick: notReady },

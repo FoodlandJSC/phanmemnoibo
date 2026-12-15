@@ -1,21 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CloseCircleOutlined, PlusOutlined, SaveOutlined } from '@ant-design/icons';
+import { CloseCircleOutlined, FileExcelOutlined, PlusOutlined, SaveOutlined } from '@ant-design/icons';
 import type { ColDef } from 'ag-grid-community';
-import { openingMainQuantity, uid, type ItemRow, type OpeningStockLine } from '@foodland/shared';
+import { openingMainQuantity, openingVat, uid, type ItemRow, type OpeningStockLine } from '@foodland/shared';
 import { useItemCategories } from '@/features/catalog/item-categories';
 import { itemLookup, useItems } from '@/features/catalog/items';
 import { EmployeeSelect, useEmployees } from '@/features/catalog/employees';
 import { useAllWarehouses } from '@/features/catalog/warehouses';
+import { usePeriod } from '@/features/system/period';
 import { EditableListGrid, expiryDateColumn } from '@/shared/grid';
 import dayjs from '@/shared/lib/dayjs';
+import { downloadExcel, excelDate, excelNumber } from '@/shared/lib/excel';
 import { fmtDate, fmtNumber, ISO_DATE } from '@/shared/lib/format';
 import { Button, Modal, Select, useAppApi, SaveButton } from '@/shared/ui';
 import { useOpeningStock, useSaveOpeningStock } from '../hooks/useStock';
+import { OpeningStockImport } from './OpeningStockImport';
 
 type Row = OpeningStockLine & { totalLabel?: string };
-
-/** [GIẢ ĐỊNH] Ngày nhập kho mặc định của tồn đầu kỳ: 31/12 năm trước. */
-const defaultDate = () => dayjs().subtract(1, 'year').endOf('year').format(ISO_DATE);
 
 const number = (field: keyof OpeningStockLine, headerName: string, width = 120): ColDef<Row> => ({
   field,
@@ -43,9 +43,16 @@ export function OpeningStockModal({ warehouseCode, onClose }: { warehouseCode: s
   const [kho, setKho] = useState<string | null>(warehouseCode);
   const [performerId, setPerformerId] = useState<string | null>(null);
   const employees = useEmployees();
+  const [importing, setImporting] = useState(false);
+  // Ngày nhập kho mặc định của tồn đầu kỳ = ngày số dư đầu kỳ (Hệ thống → Khóa sổ).
+  const period = usePeriod();
+  const defaultDate = period.data?.openingDate ?? dayjs().subtract(1, 'year').endOf('year').format(ISO_DATE);
+  // Có sửa chưa cất: nhập từ Excel sẽ nạp lại lưới, mất phần đang sửa.
+  const [dirty, setDirty] = useState(false);
 
   useEffect(() => {
     setLines((entries.data ?? []).map((l) => ({ ...l })));
+    setDirty(false);
   }, [entries.data]);
 
   const goods = useMemo(() => (items.data ?? []).filter((i) => i.type === 'goods' || i.type === 'product'), [items.data]);
@@ -91,8 +98,20 @@ export function OpeningStockModal({ warehouseCode, onClose }: { warehouseCode: s
         cellEditorParams: { values: (warehouses.data ?? []).filter((w) => w.isActive).map((w) => w.code) },
       },
       number('quantity', 'Số lượng', 100),
-      number('unitPrice', 'Đơn giá', 100),
-      number('value', 'Giá trị tồn', 120),
+      number('unitPrice', 'Đơn giá (chưa thuế)', 150),
+      number('value', 'Giá trị chưa thuế', 140),
+      number('vatRate', '% GTGT', 90),
+      number('vatAmount', 'Tiền thuế GTGT', 130),
+      {
+        colId: 'total',
+        headerName: 'Giá trị gồm thuế',
+        headerTooltip: 'Giá vốn của lô, dùng để tính lãi lỗ và định giá bán.',
+        width: 140,
+        editable: false,
+        type: 'rightAligned',
+        valueGetter: (p) => (p.data?.value ?? 0) + (p.data?.vatAmount ?? 0),
+        valueFormatter: (p) => fmtNumber(p.value as number),
+      },
       { field: 'lotNo', headerName: 'Số lô', width: 120 },
       expiryDateColumn<Row>(true),
       {
@@ -126,7 +145,7 @@ export function OpeningStockModal({ warehouseCode, onClose }: { warehouseCode: s
     ];
   }, [goods, categories.data, warehouses.data, employees.data, performerId, message]);
 
-  /** Sửa mã hàng, ĐVT, số lượng, đơn giá, giá trị thì tính lại các ô liên quan. */
+  /** Sửa mã hàng, ĐVT, số lượng, đơn giá, giá trị, thuế suất thì tính lại các ô liên quan. */
   const apply = (row: Row, field: string): Row => {
     const item = goods.find((i) => (field === 'itemCode' ? i.code === row.itemCode : i.id === row.itemId));
     if (field === 'itemCode') {
@@ -138,19 +157,26 @@ export function OpeningStockModal({ warehouseCode, onClose }: { warehouseCode: s
         rate: 1,
         operator: '*',
         warehouseCode: row.warehouseCode || (item?.warehouseCode ?? ''),
+        vatRate: item?.vatRate ?? 0,
+        vatAmount: openingVat(row.value, item?.vatRate ?? 0),
       };
     }
     if (field === 'unit') {
       const conversion = item?.unitConversions.find((u) => u.unit === row.unit);
       return { ...row, rate: conversion?.rate ?? 1, operator: conversion?.operator ?? '*' };
     }
-    if (field === 'quantity' || field === 'unitPrice') return { ...row, value: Math.round((row.quantity || 0) * (row.unitPrice || 0)) };
-    if (field === 'value') return { ...row, unitPrice: row.quantity ? row.value / row.quantity : 0 };
+    if (field === 'quantity' || field === 'unitPrice') {
+      const value = Math.round((row.quantity || 0) * (row.unitPrice || 0));
+      return { ...row, value, vatAmount: openingVat(value, row.vatRate) };
+    }
+    if (field === 'value') return { ...row, unitPrice: row.quantity ? row.value / row.quantity : 0, vatAmount: openingVat(row.value, row.vatRate) };
+    if (field === 'vatRate') return { ...row, vatAmount: openingVat(row.value, row.vatRate) };
     return row;
   };
 
   const handleChange = (next: Row[], edited?: { id: string; field: string }) => {
     const changed = edited ? next.map((r) => (r.id === edited.id ? apply(r, edited.field) : r)) : next;
+    setDirty(true);
     setLines((current) => {
       const hidden = kho ? current.filter((l) => l.warehouseCode !== kho && !changed.some((r) => r.id === l.id)) : [];
       return [...hidden, ...changed];
@@ -159,7 +185,7 @@ export function OpeningStockModal({ warehouseCode, onClose }: { warehouseCode: s
 
   const createRow = (): Row => ({
     id: `lot-opening-${uid()}`,
-    receiptDate: defaultDate(),
+    receiptDate: defaultDate,
     receiptNo: 'OPN',
     itemId: null,
     itemCode: '',
@@ -169,6 +195,8 @@ export function OpeningStockModal({ warehouseCode, onClose }: { warehouseCode: s
     quantity: 0,
     unitPrice: 0,
     value: 0,
+    vatRate: 0,
+    vatAmount: 0,
     lotNo: '',
     expiryDate: null,
     rate: 1,
@@ -183,10 +211,42 @@ export function OpeningStockModal({ warehouseCode, onClose }: { warehouseCode: s
         totalLabel: `Số dòng = ${shown.length}`,
         quantity: shown.reduce((s, l) => s + (l.quantity || 0), 0),
         value: shown.reduce((s, l) => s + (l.value || 0), 0),
+        vatAmount: shown.reduce((s, l) => s + (l.vatAmount || 0), 0),
       } as Row,
     ],
     [shown],
   );
+
+  /** Xuất các dòng đang hiện (kể cả dòng đang sửa chưa cất), cùng cột với lưới. */
+  const handleExport = () => {
+    const groupOf = (itemId: string | null) =>
+      (goods.find((i) => i.id === itemId)?.categoryCodes ?? []).map((code) => categories.data?.find((c) => c.code === code)?.name ?? code).join('; ');
+    void downloadExcel({
+      fileName: 'ton-kho-dau-ky',
+      title: 'Tồn kho vật tư, hàng hóa đầu kỳ',
+      subtitle: kho ? `Kho: ${kho}` : undefined,
+      columns: [
+        { header: 'Ngày nhập kho', width: 105 }, { header: 'Số phiếu nhập', width: 110 }, { header: 'Mã hàng', width: 130 }, { header: 'Tên hàng', width: 220 },
+        { header: 'Nhóm VTHH', width: 140 }, { header: 'ĐVT', width: 70 }, { header: 'Mã kho', width: 90 }, { header: 'Số lượng', width: 90, align: 'right' },
+        { header: 'Đơn giá (chưa thuế)', width: 130, align: 'right' }, { header: 'Giá trị chưa thuế', width: 130, align: 'right' }, { header: '% GTGT', width: 80, align: 'right' },
+        { header: 'Tiền thuế GTGT', width: 120, align: 'right' }, { header: 'Giá trị gồm thuế', width: 130, align: 'right' }, { header: 'Số lô', width: 110 }, { header: 'Hạn sử dụng', width: 105 },
+        { header: 'Đơn vị chính (ĐVC)', width: 130 }, { header: 'Tỷ lệ chuyển đổi', width: 110, align: 'right' }, { header: 'Phép tính', width: 80 }, { header: 'Số lượng theo ĐVC', width: 130, align: 'right' },
+      ],
+      rows: [
+        ...shown.map((l) => ({
+          cells: [
+            l.receiptDate ? excelDate(l.receiptDate) : null, l.receiptNo, l.itemCode, l.itemName, groupOf(l.itemId), l.unit, l.warehouseCode, excelNumber(l.quantity),
+            excelNumber(l.unitPrice), excelNumber(l.value), excelNumber(l.vatRate), excelNumber(l.vatAmount), excelNumber(l.value + l.vatAmount), l.lotNo, l.expiryDate ? excelDate(l.expiryDate) : null,
+            goods.find((i) => i.id === l.itemId)?.unit ?? '', excelNumber(l.rate), l.operator, excelNumber(openingMainQuantity(l)),
+          ],
+        })),
+        {
+          kind: 'total' as const,
+          cells: [`Số dòng = ${shown.length}`, '', '', '', '', '', '', excelNumber(shown.reduce((s, l) => s + (l.quantity || 0), 0)), '', excelNumber(shown.reduce((s, l) => s + (l.value || 0), 0)), '', excelNumber(shown.reduce((s, l) => s + (l.vatAmount || 0), 0)), excelNumber(shown.reduce((s, l) => s + (l.value || 0) + (l.vatAmount || 0), 0)), '', '', '', '', '', ''],
+        },
+      ],
+    });
+  };
 
   const handleSave = async () => {
     if (!performerId) {
@@ -212,6 +272,17 @@ export function OpeningStockModal({ warehouseCode, onClose }: { warehouseCode: s
       footer={[
         <Button key="add" icon={<PlusOutlined />} disabled={!entries.data} onClick={() => handleChange([...shown, createRow()])}>
           Thêm dòng
+        </Button>,
+        <Button key="export" icon={<FileExcelOutlined />} disabled={!entries.data} onClick={handleExport}>
+          Xuất excel
+        </Button>,
+        <Button
+          key="import"
+          icon={<FileExcelOutlined />}
+          disabled={!entries.data}
+          onClick={() => (dirty ? message.info('Cất phần đang sửa trước khi nhập từ Excel.') : setImporting(true))}
+        >
+          Nhập từ Excel
         </Button>,
         <SaveButton key="save" icon={<SaveOutlined />} loading={save.isPending} disabled={!entries.data} onClick={() => void handleSave()}>
           Cất
@@ -239,6 +310,7 @@ export function OpeningStockModal({ warehouseCode, onClose }: { warehouseCode: s
           <EmployeeSelect id="opening-performer" value={performerId} onChange={setPerformerId} />
         </div>
       </div>
+      {importing && <OpeningStockImport defaultDate={dayjs(defaultDate)} performer={performerId} onClose={() => setImporting(false)} />}
       <EditableListGrid<Row> rows={shown} columns={columns} totalRow={totalRow} createRow={createRow} onChange={handleChange} height={440} />
     </Modal>
   );

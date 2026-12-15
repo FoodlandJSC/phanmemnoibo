@@ -1,14 +1,27 @@
-import type { BreakdownBy, ISODate, SalesAnalyticsParams } from '@foodland/shared';
-import { salesAnalyticsDb } from '@/mocks/salesAnalyticsDb';
+import type {
+  BreakdownBy,
+  BreakdownRow,
+  CustomerStat,
+  ISODate,
+  ItemStat,
+  OrderLine,
+  PurchaseLine,
+  SalesAnalyticsParams,
+  SalesDrill,
+  SalesOverview,
+  StaffStat,
+} from '@foodland/shared';
+import { http } from '@/shared/api/http';
 
-/** Khi có backend chỉ thay thân hàm, giữ chữ ký. */
+const stats = <T>(method: string, body: object) => http.post<T>(`/sales-stats/${method}`, body);
+
 export const salesStatsApi = {
-  overview: (params: SalesAnalyticsParams) => salesAnalyticsDb.overview(params),
-  items: (params: SalesAnalyticsParams) => salesAnalyticsDb.items(params),
-  customers: (params: SalesAnalyticsParams) => salesAnalyticsDb.customers(params),
-  breakdown: (params: SalesAnalyticsParams, by: BreakdownBy) => salesAnalyticsDb.breakdown(params, by),
-  staff: (params: SalesAnalyticsParams) => salesAnalyticsDb.staff(params),
-  detail: (params: SalesAnalyticsParams, includeAssigned: boolean) => salesAnalyticsDb.detail(params, includeAssigned),
-  orderLines: (voucherId: string) => salesAnalyticsDb.orderLines(voucherId),
-  customerHistory: (customerId: string, from: ISODate, to: ISODate) => salesAnalyticsDb.customerHistory(customerId, from, to),
+  overview: (params: SalesAnalyticsParams) => stats<SalesOverview>('overview', { params }),
+  items: (params: SalesAnalyticsParams) => stats<ItemStat[]>('items', { params }),
+  customers: (params: SalesAnalyticsParams) => stats<CustomerStat[]>('customers', { params }),
+  breakdown: (params: SalesAnalyticsParams, by: BreakdownBy) => stats<BreakdownRow[]>('breakdown', { params, by }),
+  staff: (params: SalesAnalyticsParams) => stats<StaffStat[]>('staff', { params }),
+  detail: (params: SalesAnalyticsParams, includeAssigned: boolean) => stats<SalesDrill>('detail', { params, includeAssigned }),
+  orderLines: (voucherId: string) => stats<OrderLine[]>(`order-lines/${voucherId}`, {}),
+  customerHistory: (customerId: string, from: ISODate, to: ISODate) => stats<PurchaseLine[]>(`customer-history/${customerId}`, { from, to }),
 };

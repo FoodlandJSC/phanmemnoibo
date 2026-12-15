@@ -1,10 +1,4 @@
-/**
- * Gọi backend thật. Bật bằng biến môi trường VITE_USE_BACKEND=true (xem README); mặc định vẫn dùng dữ liệu giả
- * để bản đưa lên Cloudflare Pages chạy được khi chưa có máy chủ.
- * Phiên đăng nhập là cookie httpOnly do backend đặt, FE không giữ token.
- */
-export const USE_BACKEND = import.meta.env.VITE_USE_BACKEND === 'true';
-
+/** Gọi backend. Phiên đăng nhập là cookie httpOnly do backend đặt, FE không giữ token. */
 const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? '/api';
 
 export class ApiError extends Error {

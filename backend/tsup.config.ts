@@ -2,7 +2,8 @@ import { defineConfig } from 'tsup';
 
 /** tsup tự dùng SWC khi tsconfig bật emitDecoratorMetadata (NestJS cần metadata này; esbuild thuần không có). */
 export default defineConfig({
-  entry: ['src/main.ts'],
+  // migrate và seed cũng được build để máy chủ chạy không cần tsx.
+  entry: ['src/main.ts', 'src/db/migrate.ts', 'src/db/seed.ts'],
   format: ['esm'],
   target: 'node20',
   platform: 'node',

@@ -1,10 +1,11 @@
-import type { LotAllocation } from '@foodland/shared';
-import { salesVouchersDb } from '@/mocks/salesVouchersDb';
+import type { AllocatedLine, LotAllocation, WaitingData } from '@foodland/shared';
+import { http } from '@/shared/api/http';
 
-/** Khi có backend chỉ thay thân hàm, giữ chữ ký. */
+/** Chờ hàng về: dòng đã xuất khi chưa có hàng và phiếu nhập còn tồn để gán. */
 export const waitingApi = {
-  list: () => salesVouchersDb.waiting(),
-  allocate: (allocations: LotAllocation[]) => salesVouchersDb.allocate(allocations),
-  allocatedFrom: (receiptNo: string) => salesVouchersDb.allocatedFrom(receiptNo),
-  unallocate: (receiptNo: string) => salesVouchersDb.unallocate(receiptNo),
+  list: (): Promise<WaitingData> => http.get<WaitingData>('/waiting'),
+  allocate: (allocations: LotAllocation[]): Promise<void> => http.post('/waiting/allocate', { allocations }),
+  allocatedFrom: (receiptNo: string): Promise<AllocatedLine[]> =>
+    http.get<AllocatedLine[]>(`/waiting/allocated-from/${encodeURIComponent(receiptNo)}`),
+  unallocate: (receiptNo: string): Promise<void> => http.post(`/waiting/unallocate/${encodeURIComponent(receiptNo)}`),
 };

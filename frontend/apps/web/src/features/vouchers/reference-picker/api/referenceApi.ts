@@ -1,6 +1,6 @@
-import { referenceDb } from '@/mocks/referenceDb';
+import type { ReferenceDoc } from '@foodland/shared';
+import { http } from '@/shared/api/http';
 
-/** Khi có backend chỉ thay thân hàm. */
 export const referenceApi = {
-  list: () => referenceDb.list(),
+  list: () => http.get<ReferenceDoc[]>('/references'),
 };

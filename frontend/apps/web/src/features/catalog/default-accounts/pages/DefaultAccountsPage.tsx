@@ -14,10 +14,10 @@ import type { ColDef } from 'ag-grid-community';
 import type { DefaultAccount, DefaultAccountDetail } from '@foodland/shared';
 import { DataGrid, DetailGrid, useListGrid } from '@/shared/grid';
 import { useHotkey } from '@/shared/hooks/useHotkey';
-import { downloadCsv } from '@/shared/lib/download';
 import { Toolbar, useAppApi, type ToolbarAction } from '@/shared/ui';
 import { DefaultAccountFormModal, type DefaultAccountFormMode } from '../components/DefaultAccountFormModal';
 import { useDefaultAccounts, useDeleteDefaultAccount } from '../hooks/useDefaultAccounts';
+import { exportGrid } from '@/shared/grid/exportGrid';
 
 type Row = DefaultAccount & { totalLabel?: string };
 type DetailRow = DefaultAccountDetail & { filterText: string };
@@ -78,7 +78,7 @@ export function DefaultAccountsPage() {
     { key: 'edit', label: 'Sửa', icon: <EditOutlined />, disabled: none, onClick: () => setForm({ mode: 'edit', source: selected }) },
     { key: 'delete', label: 'Xóa', icon: <DeleteOutlined />, danger: true, disabled: none, onClick: handleDelete },
     { key: 'reload', label: 'Nạp', icon: <ReloadOutlined />, title: 'Tải lại danh sách', onClick: () => void list.refetch() },
-    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất file CSV (mở được bằng Excel)', onClick: () => apiRef.current && downloadCsv('tai-khoan-ngam-dinh', apiRef.current.getDataAsCsv({ skipPinnedBottom: true }) ?? '') },
+    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất bảng đang hiện ra file Excel', onClick: () => apiRef.current && exportGrid(apiRef.current, 'tai-khoan-ngam-dinh', 'Tài khoản ngầm định') },
     { key: 'clear-filter', label: 'Bỏ lọc cột', icon: <FilterOutlined />, onClick: () => apiRef.current?.setFilterModel(null) },
     { key: 'feedback', label: 'Góp ý', icon: <MessageOutlined />, onClick: notReady },
     { key: 'help', label: 'Giúp', icon: <QuestionCircleOutlined />, onClick: notReady },

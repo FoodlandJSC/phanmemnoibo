@@ -1,17 +1,30 @@
-import type { AccountObjectKind, BankOpeningRow, OpeningAmounts, PartnerOpeningRow } from '@foodland/shared';
-import { openingDb } from '@/mocks/openingDb';
+import type { AccountObjectKind, BankOpeningRow, OpeningAmounts, OpeningCheck, OpeningOverview, PartnerOpeningRow } from '@foodland/shared';
+import { http, query } from '@/shared/api/http';
 
-/** Hiện trỏ vào dữ liệu giả; khi có backend thì thay bằng http client cùng chữ ký. */
-export const openingApi = {
-  overview: () => openingDb.overview(),
-  check: () => openingDb.check(),
-  bankEntries: (defaultAccountNo: string) => openingDb.bankEntries(defaultAccountNo),
-  partnerEntries: (kind: AccountObjectKind, accountNo: string) => openingDb.partnerEntries(kind, accountNo),
-  saveAccount: (accountNo: string, amounts: OpeningAmounts) => openingDb.saveAccount(accountNo, amounts),
-  saveBanks: (rows: BankOpeningRow[]) => openingDb.saveBanks(rows),
-  savePartners: (kind: AccountObjectKind, accountNo: string, rows: PartnerOpeningRow[]) => openingDb.savePartners(kind, accountNo, rows),
-  savePartnerDetail: (row: PartnerOpeningRow) => openingDb.savePartnerDetail(row),
-  removeAccount: (id: string) => openingDb.removeAccount(id),
-  removeBank: (id: string) => openingDb.removeBank(id),
-  removePartner: (id: string) => openingDb.removePartner(id),
-};
+interface OpeningApi {
+  overview: () => Promise<OpeningOverview>;
+  check: () => Promise<OpeningCheck>;
+  bankEntries: (defaultAccountNo: string) => Promise<BankOpeningRow[]>;
+  partnerEntries: (kind: AccountObjectKind, accountNo: string) => Promise<PartnerOpeningRow[]>;
+  saveAccount: (accountNo: string, amounts: OpeningAmounts) => Promise<void>;
+  saveBanks: (rows: BankOpeningRow[]) => Promise<void>;
+  savePartners: (kind: AccountObjectKind, accountNo: string, rows: PartnerOpeningRow[]) => Promise<void>;
+  savePartnerDetail: (row: PartnerOpeningRow) => Promise<PartnerOpeningRow>;
+  removeAccount: (id: string) => Promise<void>;
+  removeBank: (id: string) => Promise<void>;
+  removePartner: (id: string) => Promise<void>;
+}
+
+export const openingApi: OpeningApi = {
+      overview: () => http.get<OpeningOverview>('/opening/overview'),
+      check: () => http.get<OpeningCheck>('/opening/check'),
+      bankEntries: (defaultAccountNo) => http.get<BankOpeningRow[]>(`/opening/bank-entries${query({ accountNo: defaultAccountNo })}`),
+      partnerEntries: (kind, accountNo) => http.get<PartnerOpeningRow[]>(`/opening/partner-entries${query({ kind, accountNo })}`),
+      saveAccount: (accountNo, amounts) => http.put(`/opening/accounts/${accountNo}`, amounts),
+      saveBanks: (rows) => http.put('/opening/banks', { rows }),
+      savePartners: (kind, accountNo, rows) => http.put(`/opening/partners/${kind}/${accountNo}`, { rows }),
+      savePartnerDetail: (row) => http.put<PartnerOpeningRow>(`/opening/partner-detail/${row.kind}/${row.accountNo}`, row),
+      removeAccount: (id) => http.delete(`/opening/${id}`),
+      removeBank: (id) => http.delete(`/opening/${id}`),
+      removePartner: (id) => http.delete(`/opening/${id}`),
+    };

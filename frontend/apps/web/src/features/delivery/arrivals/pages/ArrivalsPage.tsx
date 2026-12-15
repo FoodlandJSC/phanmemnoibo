@@ -3,12 +3,12 @@ import { FileExcelOutlined, FilterOutlined, ReloadOutlined } from '@ant-design/i
 import type { ColDef } from 'ag-grid-community';
 import { ARRIVAL_STATUS_LABELS, type Arrival } from '@foodland/shared';
 import { DataGrid, useListGrid } from '@/shared/grid';
-import { downloadCsv } from '@/shared/lib/download';
 import { ISO_DATE } from '@/shared/lib/format';
 import { getPeriodRange } from '@/shared/lib/period';
 import { FilterCards, PeriodFilterBar, Toolbar, type FilterCard, type PeriodValue, type ToolbarAction } from '@/shared/ui';
 import { arrivalColumns, type ArrivalRow } from '../config/columns';
 import { useArrivals } from '../hooks/useArrivals';
+import { exportGrid } from '@/shared/grid/exportGrid';
 
 type Filter = 'waiting' | 'partial' | 'overdue' | 'done';
 
@@ -57,8 +57,8 @@ export function ArrivalsPage() {
       key: 'export',
       label: 'Xuất excel',
       icon: <FileExcelOutlined />,
-      title: 'Xuất file CSV (mở được bằng Excel)',
-      onClick: () => apiRef.current && downloadCsv('hang-ve', apiRef.current.getDataAsCsv({ skipPinnedBottom: true }) ?? ''),
+      title: 'Xuất bảng đang hiện ra file Excel',
+      onClick: () => apiRef.current && exportGrid(apiRef.current, 'hang-ve', 'Danh sách hàng về'),
     },
     { key: 'clear-filter', label: 'Bỏ lọc cột', icon: <FilterOutlined />, onClick: () => apiRef.current?.setFilterModel(null) },
   ];

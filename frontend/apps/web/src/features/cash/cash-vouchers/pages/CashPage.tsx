@@ -16,7 +16,6 @@ import { useBankAccounts } from '@/features/catalog/bank-accounts';
 import { DocViewer, type ViewedDoc } from '@/features/vouchers/doc-viewer';
 import { DataGrid, useListGrid } from '@/shared/grid';
 import { useHotkey } from '@/shared/hooks/useHotkey';
-import { downloadCsv } from '@/shared/lib/download';
 import { fmtDate, fmtNumber, ISO_DATE } from '@/shared/lib/format';
 import { getPeriodRange } from '@/shared/lib/period';
 import { PeriodFilterBar, Select, Toolbar, useAppApi, type PeriodValue, type ToolbarAction } from '@/shared/ui';
@@ -26,6 +25,7 @@ import { BankTransferFormModal, type BankTransferFormMode } from '../components/
 import { CashVoucherFormModal, type CashFormMode } from '../components/CashVoucherFormModal';
 import { useDeleteBankTransfer } from '../hooks/useBankTransfers';
 import { useCashBalance, useCashList, useDeleteCash } from '../hooks/useCash';
+import { exportGrid } from '@/shared/grid/exportGrid';
 
 type Row = CashListRow & { totalLabel?: string; summary?: string };
 type DetailLine = CashListRow['lines'][number] & { totalLabel?: string };
@@ -204,8 +204,8 @@ export function CashPage({ method = 'cash' }: { method?: CashMethod }) {
       key: 'export',
       label: 'Xuất excel',
       icon: <FileExcelOutlined />,
-      title: 'Xuất file CSV (mở được bằng Excel)',
-      onClick: () => apiRef.current && downloadCsv('thu-chi-tien', apiRef.current.getDataAsCsv({ skipPinnedBottom: true }) ?? ''),
+      title: 'Xuất bảng đang hiện ra file Excel',
+      onClick: () => apiRef.current && exportGrid(apiRef.current, 'thu-chi-tien', 'Danh sách thu, chi tiền'),
     },
     { key: 'clear-filter', label: 'Bỏ lọc cột', icon: <FilterOutlined />, onClick: () => apiRef.current?.setFilterModel(null) },
   ];

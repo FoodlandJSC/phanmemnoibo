@@ -20,13 +20,13 @@ import {
 import { useEmployees } from '@/features/catalog/employees';
 import { DataGrid, useListGrid } from '@/shared/grid';
 import { useHotkey } from '@/shared/hooks/useHotkey';
-import { downloadCsv } from '@/shared/lib/download';
 import { fmtDate, fmtNumber, ISO_DATE } from '@/shared/lib/format';
 import { getPeriodRange } from '@/shared/lib/period';
 import { PeriodFilterBar, Select, Toolbar, useAppApi, type PeriodValue, type ToolbarAction } from '@/shared/ui';
 import { SalesVoucherFormModal, type SalesFormMode } from '../components/SalesVoucherFormModal';
 import { goodsColumns, salesTotalRow, type SalesLineRow } from '../config/lineColumns';
 import { useDeleteSalesVoucher, useSalesVouchers } from '../hooks/useSalesVouchers';
+import { exportGrid } from '@/shared/grid/exportGrid';
 
 type Totals = ReturnType<typeof computeSalesTotals>;
 type Row = SalesVoucher & { totals: Totals; totalLabel?: string; employeeCode: string; employeeName: string };
@@ -181,7 +181,7 @@ export function SalesVouchersPage() {
 
   const handleExport = () => {
     const api = apiRef.current;
-    if (api) downloadCsv('chung-tu-ban-hang', api.getDataAsCsv({ skipPinnedBottom: true }) ?? '');
+    if (api) exportGrid(api, 'chung-tu-ban-hang', 'Danh sách bán hàng');
   };
 
   const none = !selected;
@@ -191,7 +191,7 @@ export function SalesVouchersPage() {
     { key: 'edit', label: 'Sửa', icon: <EditOutlined />, disabled: none, onClick: () => open('edit', selectedId) },
     { key: 'delete', label: 'Xóa', icon: <DeleteOutlined />, danger: true, disabled: none, onClick: handleDelete },
     { key: 'copy', label: 'Nhân bản', icon: <CopyOutlined />, disabled: none, onClick: () => selected && open('create', null, selected) },
-    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất file CSV (mở được bằng Excel)', onClick: handleExport },
+    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất bảng đang hiện ra file Excel', onClick: handleExport },
     { key: 'clear-filter', label: 'Bỏ lọc cột', icon: <FilterOutlined />, onClick: () => apiRef.current?.setFilterModel(null) },
   ];
 

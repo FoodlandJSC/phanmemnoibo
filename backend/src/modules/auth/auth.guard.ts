@@ -3,16 +3,17 @@ import { Reflector } from '@nestjs/core';
 import { levelOf, type PermissionLevel } from '@foodland/shared';
 import { ADMIN_ROLE } from '@foodland/shared';
 import type { FastifyRequest } from 'fastify';
+import { clientInfoOf } from '@/common/client-info';
 import { IS_PUBLIC, PERMISSION, type Actor, type PermissionMeta } from '@/common/auth-context';
 import { forbidden, unauthorized } from '@/common/errors';
 import { AuthService, SESSION_COOKIE } from './auth.service';
 
 const RANK: Record<PermissionLevel, number> = { none: 0, view: 1, full: 2 };
 
-export const metaOf = (request: FastifyRequest) => ({
-  ip: request.ip,
-  computer: String(request.headers['x-computer-name'] ?? '').slice(0, 100),
-});
+export const metaOf = (request: FastifyRequest) => {
+  const { browser, os } = clientInfoOf(String(request.headers['user-agent'] ?? ''));
+  return { ip: request.ip, computer: String(request.headers['x-computer-name'] ?? browser).slice(0, 100), os };
+};
 
 /** Bảo vệ mọi đường dẫn trừ @Public: phải đăng nhập, rồi kiểm tra quyền theo @Permission. */
 @Injectable()

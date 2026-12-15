@@ -15,7 +15,12 @@ Thứ tự: `docs/HANDOVER.md` → `docs/ROADMAP.md` → `docs/CHANGES_FSD_DB.md
 - Danh sách chức năng đang dùng trên MISA nằm ở file PDF "Phân tích yêu cầu phần mềm" do người dùng lập (nếu có trong `docs/`). Đó là bảng module / chức năng con / thao tác, chưa có trường dữ liệu từng form.
 
 ## Giai đoạn hiện tại
-Dựng **Frontend mã thật** (React + TypeScript) với dữ liệu giả sau một lớp API giả. Khi FE được chốt mới viết Backend và áp dụng thay đổi cho SQL, ERD. Chưa có backend, chưa có database. Mock API phải giả lập đúng logic nghiệp vụ (phân bổ xuất theo lô, giá vốn, tồn âm, công nợ, giá bán theo báo giá khách) để sau chỉ thay lớp gọi. Chi tiết việc tiếp theo: `docs/HANDOVER.md` mục 8 và 9.
+Cập nhật 15/12/2026. Đã có **Backend** (`backend/`: NestJS + PostgreSQL, xem `backend/README.md`) và **Frontend** (`frontend/`) nối vào API thật. Đang ở bước người dùng chạy thử web.
+
+- FE **không dùng dữ liệu giả** `[XÁC NHẬN]`: mọi số liệu lấy từ API và CSDL. Cần dữ liệu thử thì chạy `pnpm db:seed:demo` trong `backend/`.
+- Thay đổi CSDL làm bằng migration mới trong `backend/db/migrations/`; cột, bảng thêm so với SQL v10 ghi vào `backend/README.md` và phải báo người dùng.
+- Quy tắc nghiệp vụ (phân bổ xuất theo lô, giá vốn, tồn âm, công nợ, giá bán theo báo giá khách) do Backend xử lý.
+- Việc còn mở: `backend/README.md` mục "Chưa làm / còn mở"; bối cảnh ở `docs/HANDOVER.md`.
 
 ## Quyết định công nghệ đã chốt `[XÁC NHẬN]`
 - Ant Design + AG Grid (bản Community, không dùng tính năng Enterprise), monorepo pnpm, kiến trúc FE feature-based.

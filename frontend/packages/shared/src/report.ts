@@ -441,3 +441,64 @@ export type ReportResult =
 export function rangeLabels(ranges: number[], first: 0 | 1): string[] {
   return [...ranges.map((limit, i) => `${i === 0 ? first : ranges[i - 1]! + 1}-${limit} ngày`), `Trên ${ranges[ranges.length - 1]} ngày`];
 }
+
+/** Một dòng chọn trong hộp tham số báo cáo (`level` = bậc trong cây). */
+export interface ReportPick {
+  id: ID;
+  code: string;
+  name: string;
+  level: number;
+}
+
+type CodeName = { id: ID; code: string; name: string };
+
+/** Danh sách cho hộp "Tham số" của các báo cáo. */
+export interface ReportOptions {
+  ledgerAccounts: ReportPick[];
+  expenseAccounts: ReportPick[];
+  expenseItems: ReportPick[];
+  projects: ReportPick[];
+  contracts: (CodeName & { signDate: string; contractType: string })[];
+  costObjects: CodeName[];
+  workOrders: { id: ID; orderNo: string; orderDate: ISODate; customerName: string }[];
+  assetAccounts: ReportPick[];
+  inventoryAccounts: ReportPick[];
+  toolAccounts: CodeName[];
+  taxAccounts: CodeName[];
+  costPeriods: { id: ID; fromDate: string; toDate: string; name: string }[];
+  debtAccounts: (ReportPick & { kind: string })[];
+  employeeAccounts: (ReportPick & { kind: string })[];
+  employeePicks: (CodeName & { unit: string })[];
+  debtObjects: (CodeName & { address: string; taxCode: string; kinds: string[] })[];
+  statCodes: CodeName[];
+  journalTypes: { id: string; code: string; name: string; debit: string; credit: string }[];
+  cashAccounts: ReportPick[];
+  bankLedgerAccounts: ReportPick[];
+  bankAccounts: { value: ID; label: string }[];
+  currencies: string[];
+  departments: ReportPick[];
+  toolTypes: { id: ID; name: string; level: number }[];
+  tools: CodeName[];
+  customers: (CodeName & { address: string })[];
+  suppliers: (CodeName & { address: string })[];
+  groups: { code: string; name: string }[];
+  items: CodeName[];
+  categories: { code: string; name: string }[];
+  categoryTree: ReportPick[];
+  warehouses: CodeName[];
+  employees: { id: ID; name: string }[];
+  vouchers: {
+    id: ID;
+    postingDate: ISODate;
+    voucherDate: ISODate;
+    voucherNo: string;
+    invoiceNo: string;
+    customerCode: string;
+    customerName: string;
+    description: string;
+    total: number;
+    employeeName: string;
+    groupName: string;
+  }[];
+  orders: { id: ID; orderDate: ISODate; orderNo: string; description: string; customerName: string }[];
+}

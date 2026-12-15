@@ -1,7 +1,7 @@
-import type { DashboardParams } from '@foodland/shared';
-import { dashboardDb } from '@/mocks/dashboardDb';
+import type { Dashboard, DashboardParams } from '@foodland/shared';
+import { http } from '@/shared/api/http';
 
-/** Khi có backend chỉ thay thân hàm. Backend phải bỏ các số người dùng không có quyền xem. */
+/** Backend bỏ các số người dùng không có quyền xem. */
 export const dashboardApi = {
-  get: (params: DashboardParams) => dashboardDb.get(params),
+  get: (params: DashboardParams) => http.post<Dashboard>('/dashboard', params),
 };

@@ -489,6 +489,7 @@ function IssueForm({
           needed={lotLine.quantity}
           taken={takenByOthers}
           exceptVoucherId={record?.id}
+          exceptKind="issue"
           onPick={(picks, shortfall) => applyLots(lotLine.id, picks, shortfall)}
           onClose={() => setPickingLot(null)}
         />

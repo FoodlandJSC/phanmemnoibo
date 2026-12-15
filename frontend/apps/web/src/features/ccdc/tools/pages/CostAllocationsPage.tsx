@@ -4,12 +4,12 @@ import type { ColDef } from 'ag-grid-community';
 import { costItemTotal, type CostAllocationItem, type CostAllocationVoucher } from '@foodland/shared';
 import { DataGrid, DetailGrid, useListGrid } from '@/shared/grid';
 import { useHotkey } from '@/shared/hooks/useHotkey';
-import { downloadCsv } from '@/shared/lib/download';
 import { fmtDate, fmtNumber, ISO_DATE } from '@/shared/lib/format';
 import { getPeriodRange } from '@/shared/lib/period';
 import { PeriodFilterBar, Toolbar, useAppApi, type PeriodValue, type ToolbarAction } from '@/shared/ui';
 import { CostAllocationFlow } from '../components/CostAllocationFlow';
 import { useCostAllocations, useDeleteCostAllocation } from '../hooks/useCostAllocations';
+import { exportGrid } from '@/shared/grid/exportGrid';
 
 type Row = CostAllocationVoucher & { total: number; totalLabel?: string };
 type DetailRow = CostAllocationItem & { total: number; totalLabel?: string };
@@ -92,7 +92,7 @@ export function CostAllocationsPage() {
     { key: 'view', label: 'Chi tiết', icon: <EyeOutlined />, disabled: none, onClick: () => selected && setFlow({ mode: 'view', id: selected.id }) },
     { key: 'edit', label: 'Sửa', icon: <EditOutlined />, disabled: none, onClick: () => selected && setFlow({ mode: 'edit', id: selected.id }) },
     { key: 'delete', label: 'Xóa', icon: <DeleteOutlined />, danger: true, disabled: none, onClick: handleDelete },
-    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất file CSV (mở được bằng Excel)', onClick: () => apiRef.current && downloadCsv('phan-bo-chi-phi', apiRef.current.getDataAsCsv({ skipPinnedBottom: true }) ?? '') },
+    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất bảng đang hiện ra file Excel', onClick: () => apiRef.current && exportGrid(apiRef.current, 'phan-bo-chi-phi', 'Danh sách phân bổ chi phí') },
     { key: 'clear-filter', label: 'Bỏ lọc cột', icon: <FilterOutlined />, onClick: () => apiRef.current?.setFilterModel(null) },
     { key: 'feedback', label: 'Góp ý', icon: <MessageOutlined />, onClick: notReady },
     { key: 'help', label: 'Giúp', icon: <QuestionCircleOutlined />, onClick: notReady },

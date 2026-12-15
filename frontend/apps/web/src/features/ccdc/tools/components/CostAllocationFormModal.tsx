@@ -35,7 +35,7 @@ import { useExpenseItems } from '@/features/catalog/expense-items';
 import { ReferencePickerModal } from '@/features/vouchers/reference-picker';
 import { DataGrid } from '@/shared/grid';
 import dayjs from '@/shared/lib/dayjs';
-import { downloadCsv } from '@/shared/lib/download';
+import { downloadExcel, excelNumber } from '@/shared/lib/excel';
 import { ISO_DATE } from '@/shared/lib/format';
 import { Button, DatePicker, Form, Input, Modal, Spin, Tabs, Toolbar, useAppApi, type ToolbarAction } from '@/shared/ui';
 import { costAllocationsApi } from '../api/costAllocationsApi';
@@ -213,11 +213,25 @@ function CostAllocationForm({
   };
 
   const exportTable = () => {
-    const header = 'Mã CCDC,Tên CCDC,Chi phí phân bổ,Đối tượng phân bổ,Tên đối tượng,Tỷ lệ (%),Số tiền,TK chi phí,Khoản mục CP';
-    const body = distributionRows.map((r) =>
-      [r.code, r.name, r.cost, r.objectCode, r.objectName, r.rate, r.amount, r.expenseAccount, r.expenseItem].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','),
-    );
-    downloadCsv(`bang-phan-bo-${month}-${year}`, [header, ...body].join('\n'));
+    const number = (value: unknown) => (typeof value === 'number' ? excelNumber(value) : String(value ?? ''));
+    void downloadExcel({
+      fileName: `bang-phan-bo-${month}-${year}`,
+      title: `Bảng phân bổ công cụ dụng cụ tháng ${month}/${year}`,
+      columns: [
+        { header: 'Mã CCDC', width: 120 },
+        { header: 'Tên CCDC', width: 220 },
+        { header: 'Chi phí phân bổ', width: 140, align: 'right' },
+        { header: 'Đối tượng phân bổ', width: 150 },
+        { header: 'Tên đối tượng', width: 220 },
+        { header: 'Tỷ lệ (%)', width: 90, align: 'right' },
+        { header: 'Số tiền', width: 130, align: 'right' },
+        { header: 'TK chi phí', width: 100 },
+        { header: 'Khoản mục CP', width: 140 },
+      ],
+      rows: distributionRows.map((r) => ({
+        cells: [r.code, r.name, number(r.cost), r.objectCode, r.objectName, number(r.rate), number(r.amount), r.expenseAccount, r.expenseItem].map((v) => v ?? ''),
+      })),
+    });
   };
 
   const notReady = () => message.info('Chức năng này chưa làm ở bước đầu.');
@@ -244,7 +258,7 @@ function CostAllocationForm({
     { key: 'reload', label: 'Nạp', icon: <ReloadOutlined />, disabled: !readOnly, onClick: onReset },
     { key: 'template', label: 'Mẫu', icon: <FileTextOutlined />, onClick: notReady },
     { key: 'print', label: 'In', icon: <PrinterOutlined />, onClick: notReady },
-    { key: 'export', label: 'Xuất khẩu bảng PB', icon: <ExportOutlined />, onClick: exportTable },
+    { key: 'export', label: 'Xuất excel', icon: <ExportOutlined />, onClick: exportTable },
     { key: 'attach', label: 'Đính kèm', icon: <PaperClipOutlined />, onClick: notReady },
     { key: 'help', label: 'Giúp', icon: <QuestionCircleOutlined />, onClick: notReady },
     { key: 'close', label: 'Đóng', icon: <CloseCircleOutlined />, onClick: onClose },

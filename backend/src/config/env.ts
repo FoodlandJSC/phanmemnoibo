@@ -9,6 +9,8 @@ const schema = z.object({
   SESSION_HOURS: z.coerce.number().positive().default(12),
   SESSION_REMEMBER_HOURS: z.coerce.number().positive().default(720),
   CORS_ORIGINS: z.string().default(''),
+  /** Cookie phiên chỉ gửi qua HTTPS. Bỏ trống: bật ở production. Chỉ đặt `false` khi chạy HTTP trong mạng nội bộ. */
+  COOKIE_SECURE: z.enum(['true', 'false', '']).default(''),
   SEED_ADMIN_EMAIL: z.string().default('admin@example.com'),
   SEED_ADMIN_PASSWORD: z.string().default('Foodland@123'),
 });
@@ -21,6 +23,8 @@ let cached: Env | undefined;
 export function loadEnv(): Env {
   if (cached) return cached;
   if (existsSync('.env')) process.loadEnvFile('.env');
+  // Ngày chứng từ, "hôm nay" trên báo cáo theo giờ Việt Nam dù máy chủ đặt múi giờ khác.
+  process.env.TZ ||= 'Asia/Ho_Chi_Minh';
   const parsed = schema.safeParse(process.env);
   if (!parsed.success) {
     const lines = parsed.error.issues.map((i) => `  - ${i.path.join('.')}: ${i.message}`).join('\n');

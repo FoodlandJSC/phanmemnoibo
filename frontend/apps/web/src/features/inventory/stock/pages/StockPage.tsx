@@ -20,7 +20,6 @@ import { useItemCategories } from '@/features/catalog/item-categories';
 import { useAllWarehouses } from '@/features/catalog/warehouses';
 import { TransferFormModal, type TransferDraft, type TransferFormMode } from '@/features/inventory/transfers';
 import { DataGrid, useListGrid } from '@/shared/grid';
-import { downloadCsv } from '@/shared/lib/download';
 import { fmtNumber, ISO_DATE } from '@/shared/lib/format';
 import { getPeriodRange, PERIOD_OPTIONS, type PeriodKey } from '@/shared/lib/period';
 import { toSlug } from '@/shared/lib/slug';
@@ -30,6 +29,7 @@ import { OpeningStockModal } from '../components/OpeningStockModal';
 import { StockDetailPanel } from '../components/StockDetailPanel';
 import { priceColumns, stockColumns, type StockGridRow } from '../config/columns';
 import { useStockDetail, useStockOverview } from '../hooks/useStock';
+import { exportGrid } from '@/shared/grid/exportGrid';
 
 const CARDS: { key: StockWarning; label: string }[] = [
   { key: 'out', label: 'Hết hàng' },
@@ -102,7 +102,7 @@ export function StockPage() {
   const notReady = () => message.info('Chức năng này chưa làm ở bước đầu.');
   const handleExport = () => {
     const api = apiRef.current;
-    if (api) downloadCsv(view === 'price' ? 'gia-hang-hoa' : 'ton-kho', api.getDataAsCsv({ skipPinnedBottom: true }) ?? '');
+    if (api) exportGrid(api, view === 'price' ? 'gia-hang-hoa' : 'ton-kho', view === 'price' ? 'Giá hàng hóa' : 'Tồn kho');
   };
 
   const actions: ToolbarAction[] = [
@@ -118,7 +118,7 @@ export function StockPage() {
       onClick: () => selected && setTransfer({ mode: 'create', id: null, draft: { lines: [{ itemCode: selected.code }], pickLot: true } }),
     },
     { key: 'history', label: 'Lịch sử mua bán', icon: <HistoryOutlined />, title: 'Hoặc bấm đúp vào dòng', disabled: !selected, onClick: () => setHistoryItemId(selectedId) },
-    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất file CSV (mở được bằng Excel)', onClick: handleExport },
+    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất bảng đang hiện ra file Excel', onClick: handleExport },
     { key: 'clear-filter', label: 'Bỏ lọc cột', icon: <FilterOutlined />, onClick: () => apiRef.current?.setFilterModel(null) },
   ];
 

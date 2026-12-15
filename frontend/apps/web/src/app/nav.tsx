@@ -233,7 +233,6 @@ export const catalogGroups: CatalogGroup[] = [
     items: ['Khách hàng', 'Nhà cung cấp', 'Nhân viên', 'Nhóm khách hàng, nhà cung cấp'],
   },
   { label: 'Lương nhân viên', items: ['Ký hiệu chấm công', 'Biểu tính thuế thu nhập'] },
-  { label: 'Loại tài sản cố định', items: [] },
   {
     label: 'Vật tư hàng hóa',
     items: ['Vật tư hàng hóa', 'Nhóm vật tư, hàng hóa, dịch vụ', 'Đơn vị tính'],
@@ -260,6 +259,7 @@ export const catalogPath = (label: string) => `/danh-muc/${toSlug(label)}`;
 export const systemMenu: NavLeaf[] = [
   { path: '/he-thong/quan-ly-nguoi-dung', label: 'Quản lý người dùng' },
   { path: '/he-thong/vai-tro-va-quyen', label: 'Vai trò và quyền' },
+  { path: '/he-thong/khoa-so', label: 'Khóa sổ' },
   { path: '/he-thong/nhat-ky-truy-cap', label: 'Nhật ký truy cập' },
 ];
 

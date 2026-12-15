@@ -10,13 +10,13 @@ import {
 import { useEmployees } from '@/features/catalog/employees';
 import { DataGrid, DetailGrid, useListGrid } from '@/shared/grid';
 import { useHotkey } from '@/shared/hooks/useHotkey';
-import { downloadCsv } from '@/shared/lib/download';
 import { fmtDate, fmtNumber, ISO_DATE } from '@/shared/lib/format';
 import { getPeriodRange } from '@/shared/lib/period';
 import { PeriodFilterBar, Tabs, Toolbar, useAppApi, type PeriodValue, type ToolbarAction } from '@/shared/ui';
 import { SalesOrderFormModal, type SalesOrderFormMode } from '../components/SalesOrderFormModal';
 import { salesOrderColumns, salesOrderTotalRow, type SalesOrderLineRow } from '../config/lineColumns';
 import { useDeleteSalesOrder, useSalesOrders } from '../hooks/useSalesOrders';
+import { exportGrid } from '@/shared/grid/exportGrid';
 
 type Row = SalesOrder & { totalLabel?: string; employeeName: string };
 
@@ -132,7 +132,7 @@ export function SalesOrdersPage() {
 
   const handleExport = () => {
     const api = apiRef.current;
-    if (api) downloadCsv('don-dat-hang', api.getDataAsCsv({ skipPinnedBottom: true }) ?? '');
+    if (api) exportGrid(api, 'don-dat-hang', 'Danh sách đơn đặt hàng');
   };
 
   const none = !selected;
@@ -143,7 +143,7 @@ export function SalesOrdersPage() {
     { key: 'delete', label: 'Xóa', icon: <DeleteOutlined />, danger: true, disabled: none, onClick: handleDelete },
     { key: 'copy', label: 'Nhân bản', icon: <CopyOutlined />, disabled: none, onClick: () => selected && open('create', null, selected) },
     { key: 'send', label: 'Gửi email, Zalo', icon: <MailOutlined />, disabled: none, onClick: () => message.info('Chức năng này chưa làm ở bước đầu.') },
-    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất file CSV (mở được bằng Excel)', onClick: handleExport },
+    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất bảng đang hiện ra file Excel', onClick: handleExport },
     { key: 'clear-filter', label: 'Bỏ lọc cột', icon: <FilterOutlined />, onClick: () => apiRef.current?.setFilterModel(null) },
   ];
 

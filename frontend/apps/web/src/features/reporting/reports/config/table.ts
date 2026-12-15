@@ -1,4 +1,5 @@
 import type { ReportColumn, ReportGroup, ReportParent, ReportRow, TableReport } from '@foodland/shared';
+import { excelDate, type ExcelCell, type ExcelColumn, type ExcelRow } from '@/shared/lib/excel';
 import { fmtDate, fmtFixed, fmtNumber } from '@/shared/lib/format';
 
 export type ReportFilters = Record<string, string>;
@@ -45,30 +46,56 @@ export function parentsOf(group: ReportGroup): ReportParent[] {
   return result;
 }
 
-const quote = (value: string | number) => `"${String(value).replace(/"/g, '""')}"`;
+const numberCell = (column: ReportColumn, value: string | number | null | undefined): ExcelCell => {
+  if (value === null || value === undefined || value === '') return null;
+  if (value === 0 && column.blankZero) return null;
+  const places = column.decimals === undefined ? (Number.isInteger(Number(value)) ? '' : '.##') : column.decimals ? `.${'0'.repeat(column.decimals)}` : '';
+  const format = `#,##0${places}`;
+  return { value: Number(value), format: column.parens ? `${format};(${format})` : format };
+};
 
-/** CSV giữ số thô để Excel tính tiếp được. */
-export function reportCsv(report: TableReport, groups: ReportGroup[]): string {
+const excelCell = (column: ReportColumn, value: string | number | null | undefined): ExcelCell => {
+  if (isNumeric(column)) return numberCell(column, value);
+  if (column.type === 'date' && typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value)) return excelDate(value);
+  return cellText(column, value);
+};
+
+/** Bảng xuất Excel giống bảng trên màn hình: nhóm cấp trên, nhóm, dòng "Cộng" và dòng tổng. */
+export function reportSheet(report: TableReport, groups: ReportGroup[], filtered: boolean): { columns: ExcelColumn[]; rows: ExcelRow[] } {
   const { columns } = report;
-  const raw = (column: ReportColumn, value: string | number | null | undefined) => (isNumeric(column) ? (value ?? '') : cellText(column, value));
-  const line = (values: (string | number)[]) => values.map(quote).join(',');
-  const sumLine = (label: string, rows: ReportRow[]) => {
-    const totals = totalsOf(columns, rows);
-    const at = columns.findIndex((c) => !c.sum);
-    return line(columns.map((c, i) => (c.sum ? totals[c.key]! : i === at ? label : '')));
+  const hasSums = columns.some((c) => c.sum);
+  const labelAt = columns.findIndex((c) => !c.sum);
+  // Số ghi đè (tồn cuối) là của cả nhóm nên đang lọc cột thì không dùng, như ReportTable.
+  const sumRow = (label: string, of: ReportRow[], given?: Record<string, number>): ExcelRow => {
+    const totals: Record<string, number> = { ...totalsOf(columns, of), ...(filtered ? {} : given) };
+    return { kind: 'total', cells: columns.map((c, i) => (c.key in totals ? numberCell(c, totals[c.key]) : i === labelAt ? label : null)) };
   };
-  const lines = [line(columns.map((c) => (c.group ? `${c.group} - ${c.title}` : c.title)))];
+
+  const rows: ExcelRow[] = [];
+  const all = groups.flatMap((g) => g.rows);
   let previous: ReportParent[] = [];
   for (const group of groups) {
     const parents = parentsOf(group);
     parents.forEach((parent, depth) => {
-      if (previous[depth]?.id !== parent.id) lines.push(line([parent.title]));
+      if (previous[depth]?.id === parent.id) return;
+      const of = groups.filter((g) => parentsOf(g).some((p) => p.id === parent.id)).flatMap((g) => g.rows);
+      const totals: Record<string, number> = { ...totalsOf(columns, of), ...(filtered ? {} : parent.totals) };
+      rows.push({ kind: 'group', cells: columns.map((c, i) => (c.key in totals ? numberCell(c, totals[c.key]) : i === 0 ? `${'    '.repeat(depth)}${parent.title}` : null)) });
     });
     previous = parents;
-    if (group.title) lines.push(line([group.title]));
-    for (const row of group.rows) lines.push(line(columns.map((c) => raw(c, row.cells[c.key]))));
-    if (group.title && columns.some((c) => c.sum)) lines.push(sumLine('Cộng', group.rows));
+    if (group.title) rows.push({ kind: 'group', cells: [`${group.title} (${group.rows.length})`] });
+    for (const row of group.rows) rows.push({ cells: columns.map((c) => excelCell(c, row.cells[c.key])) });
+    if (group.title && hasSums) rows.push(sumRow('Cộng', group.rows, group.totals));
   }
-  if (columns.some((c) => c.sum)) lines.push(sumLine('Tổng cộng', groups.flatMap((g) => g.rows)));
-  return lines.join('\r\n');
+  rows.push(sumRow(`Số dòng = ${all.length}`, all, report.totals));
+
+  return {
+    columns: columns.map((c) => ({
+      header: c.title,
+      group: c.group,
+      width: c.width,
+      align: isNumeric(c) ? 'right' : c.type === 'date' || c.center ? 'center' : undefined,
+    })),
+    rows,
+  };
 }

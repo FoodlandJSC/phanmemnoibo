@@ -1,14 +1,30 @@
-import type { PurchaseReturnInput, PurchaseVoucherListParams } from '@foodland/shared';
-import { purchaseReturnsDb } from '@/mocks/audited';
+import type { PurchaseReturn, PurchaseReturnInput, PurchaseVoucherListParams, ReturnSource } from '@foodland/shared';
+import { http, query } from '@/shared/api/http';
 
-/** Hiện trỏ vào dữ liệu giả; khi có backend thì thay bằng http client cùng chữ ký. */
-export const purchaseReturnsApi = {
-  list: (params: PurchaseVoucherListParams) => purchaseReturnsDb.list(params),
-  get: (id: string) => purchaseReturnsDb.get(id),
-  create: (input: PurchaseReturnInput) => purchaseReturnsDb.create(input),
-  update: (id: string, input: PurchaseReturnInput) => purchaseReturnsDb.update(id, input),
-  remove: (id: string) => purchaseReturnsDb.remove(id),
-  nextNumbers: () => purchaseReturnsDb.nextNumbers(),
+interface ReturnNumbers {
+  issueNo: string;
+  cashNo: string;
+  debitNo: string;
+  invoiceNo: string;
+}
+
+interface PurchaseReturnsApi {
+  list: (params: PurchaseVoucherListParams) => Promise<PurchaseReturn[]>;
+  get: (id: string) => Promise<PurchaseReturn>;
+  create: (input: PurchaseReturnInput) => Promise<PurchaseReturn>;
+  update: (id: string, input: PurchaseReturnInput) => Promise<PurchaseReturn>;
+  remove: (id: string) => Promise<void>;
+  nextNumbers: () => Promise<ReturnNumbers>;
   /** Dòng chứng từ mua còn trả lại được. */
-  sources: (isStockOut: boolean, exceptId?: string) => purchaseReturnsDb.sources(isStockOut, exceptId),
-};
+  sources: (isStockOut: boolean, exceptId?: string) => Promise<ReturnSource[]>;
+}
+
+export const purchaseReturnsApi: PurchaseReturnsApi = {
+      list: ({ from, to }) => http.get<PurchaseReturn[]>(`/purchase-returns${query({ from, to })}`),
+      get: (id) => http.get<PurchaseReturn>(`/purchase-returns/${id}`),
+      create: (input) => http.post<PurchaseReturn>('/purchase-returns', input),
+      update: (id, input) => http.put<PurchaseReturn>(`/purchase-returns/${id}`, input),
+      remove: (id) => http.delete(`/purchase-returns/${id}`),
+      nextNumbers: () => http.get<ReturnNumbers>('/purchase-returns/next-numbers'),
+      sources: (isStockOut, exceptId) => http.get<ReturnSource[]>(`/purchase-returns/sources${query({ stockOut: String(isStockOut), exceptId })}`),
+    };

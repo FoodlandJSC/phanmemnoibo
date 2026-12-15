@@ -5,12 +5,12 @@ import type { ID, WaitingLine } from '@foodland/shared';
 import { useEmployees } from '@/features/catalog/employees';
 import { SalesVoucherFormModal, type SalesFormMode } from '@/features/sales/sales-vouchers';
 import { DataGrid } from '@/shared/grid';
-import { downloadCsv } from '@/shared/lib/download';
 import { fmtDate, fmtNumber } from '@/shared/lib/format';
 import { Toolbar, type ToolbarAction } from '@/shared/ui';
 import { AllocateModal } from '../components/AllocateModal';
 import { groupKey } from '../config/allocation';
 import { useWaiting } from '../hooks/useWaiting';
+import { exportGrid } from '@/shared/grid/exportGrid';
 
 type Row = WaitingLine & { available: number; employeeName: string };
 
@@ -79,8 +79,8 @@ export function WaitingPage() {
       key: 'export',
       label: 'Xuất excel',
       icon: <FileExcelOutlined />,
-      title: 'Xuất file CSV (mở được bằng Excel)',
-      onClick: () => apiRef.current && downloadCsv('cho-hang-ve', apiRef.current.getDataAsCsv() ?? ''),
+      title: 'Xuất bảng đang hiện ra file Excel',
+      onClick: () => apiRef.current && exportGrid(apiRef.current, 'cho-hang-ve', 'Danh sách chờ hàng về'),
     },
     { key: 'clear-filter', label: 'Bỏ lọc cột', icon: <FilterOutlined />, onClick: () => apiRef.current?.setFilterModel(null) },
   ];

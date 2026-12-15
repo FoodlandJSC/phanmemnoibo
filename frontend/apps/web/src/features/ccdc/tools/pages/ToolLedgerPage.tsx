@@ -6,7 +6,6 @@ import { useToolTypes } from '@/features/ccdc/tool-types';
 import { useDepartments } from '@/features/catalog/departments';
 import { DataGrid, DetailGrid, useListGrid } from '@/shared/grid';
 import type { Dayjs } from 'dayjs';
-import { downloadCsv } from '@/shared/lib/download';
 import { fmtDate, fmtNumber, ISO_DATE } from '@/shared/lib/format';
 import { getPeriodRange, PERIOD_OPTIONS, type PeriodKey } from '@/shared/lib/period';
 import { Button, DatePicker, Radio, Select, Tabs, Toolbar, useAppApi, type ToolbarAction } from '@/shared/ui';
@@ -16,6 +15,7 @@ import { ToolFormModal } from '../components/ToolFormModal';
 import { useCostAllocations } from '../hooks/useCostAllocations';
 import { useToolDecreases } from '../hooks/useToolDecreases';
 import { useTools } from '../hooks/useTools';
+import { exportGrid } from '@/shared/grid/exportGrid';
 
 type LedgerFilter = 'all' | 'unallocated' | 'allocated' | 'increased' | 'decreased' | 'adjusted';
 const FILTERS: { value: LedgerFilter; label: string }[] = [
@@ -265,8 +265,8 @@ export function ToolLedgerPage() {
       key: 'export',
       label: 'Xuất excel',
       icon: <FileExcelOutlined />,
-      title: 'Xuất file CSV (mở được bằng Excel)',
-      onClick: () => downloadCsv('so-theo-doi-ccdc', api()?.getDataAsCsv({ skipPinnedBottom: true }) ?? ''),
+      title: 'Xuất bảng đang hiện ra file Excel',
+      onClick: () => { const grid = api(); if (grid) exportGrid(grid, 'so-theo-doi-ccdc', 'Sổ theo dõi công cụ dụng cụ'); },
     },
     { key: 'clear-filter', label: 'Bỏ lọc cột', icon: <FilterOutlined />, onClick: () => api()?.setFilterModel(null) },
     { key: 'feedback', label: 'Góp ý', icon: <MessageOutlined />, onClick: notReady },

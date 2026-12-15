@@ -15,7 +15,6 @@ import { ReturnFormModal, type ReturnFormMode } from '@/features/purchasing/purc
 import { SalesReturnFormModal, type SalesReturnFormMode } from '@/features/sales/sales-returns';
 import { DataGrid, useListGrid } from '@/shared/grid';
 import { useHotkey } from '@/shared/hooks/useHotkey';
-import { downloadCsv } from '@/shared/lib/download';
 import { fmtDate, fmtNumber, ISO_DATE } from '@/shared/lib/format';
 import { getPeriodRange } from '@/shared/lib/period';
 import { PeriodFilterBar, Toolbar, useAppApi, type PeriodValue, type ToolbarAction } from '@/shared/ui';
@@ -27,8 +26,14 @@ import { SalesIssueFormModal, type SalesIssueFormMode } from '../components/Sale
 import type { ReceiptDraft } from '../config/draft';
 import { useCancelSalesIssue, useDeleteStockIssue } from '../hooks/useStockIssues';
 import { useDeleteStockReceipt, useStockVouchers } from '../hooks/useStockVouchers';
+import { exportGrid } from '@/shared/grid/exportGrid';
 
-type Row = StockVoucherRow & { totalLabel?: string };
+/**
+ * `id` của lưới là `nguồn:id chứng từ`: mỗi nguồn (mua, bán, trả lại, phiếu kho) đánh số riêng nên id gốc có thể trùng nhau.
+ * Mở, xóa, chuyển chứng từ thì dùng `docId`.
+ */
+type Row = StockVoucherRow & { docId: string; totalLabel?: string };
+const keyOf = (source: StockVoucherRow['source'], docId: string) => `${source}:${docId}`;
 type Line = StockVoucherRow['lines'][number] & { totalLabel?: string };
 
 const GRID_DEFAULT_COL_DEF: ColDef = {};
@@ -98,6 +103,7 @@ export function StockVouchersPage() {
   const [purchase, setPurchase] = useState<{ mode: VoucherFormMode; id: string | null } | null>(null);
 
   const list = useStockVouchers(applied);
+  const rows = useMemo<Row[]>(() => (list.data ?? []).map((v) => ({ ...v, id: keyOf(v.source, v.id), docId: v.id })), [list.data]);
   const [sales, setSales] = useState<{ mode: SalesIssueFormMode; id: string | null } | null>(null);
   const [returned, setReturned] = useState<{ mode: ReturnFormMode; id: string | null } | null>(null);
   const [salesReturn, setSalesReturn] = useState<{ mode: SalesReturnFormMode; id: string | null } | null>(null);
@@ -105,7 +111,7 @@ export function StockVouchersPage() {
   const remove = useDeleteStockReceipt();
   const removeIssue = useDeleteStockIssue();
   const cancelSalesIssue = useCancelSalesIssue();
-  const selected = list.data?.find((v) => v.id === selectedId);
+  const selected = rows.find((v) => v.id === selectedId);
   const closed = receipt === null && issue === null && purchase === null && sales === null && returned === null && salesReturn === null;
 
   const openCreate = () => setReceipt({ mode: 'create', id: null });
@@ -114,16 +120,21 @@ export function StockVouchersPage() {
   useHotkey('f9', openCreate, closed);
 
   const open = (row: Row, mode: 'view' | 'edit') => {
-    if (row.source === 'purchase') setPurchase({ mode, id: row.id });
-    else if (row.source === 'sales') setSales({ mode, id: row.id });
-    else if (row.source === 'purchaseReturn') setReturned({ mode, id: row.id });
-    else if (row.source === 'salesReturn') setSalesReturn({ mode, id: row.id });
-    else if (row.source === 'issue') setIssue({ mode, id: row.id });
-    else setReceipt({ mode, id: row.id });
+    if (row.source === 'purchase') setPurchase({ mode, id: row.docId });
+    else if (row.source === 'sales') setSales({ mode, id: row.docId });
+    else if (row.source === 'purchaseReturn') setReturned({ mode, id: row.docId });
+    else if (row.source === 'salesReturn') setSalesReturn({ mode, id: row.docId });
+    else if (row.source === 'issue') setIssue({ mode, id: row.docId });
+    else setReceipt({ mode, id: row.docId });
   };
 
-  const idsOf = (source: StockVoucherRow['source']) =>
-    visibleIds().filter((id) => list.data?.some((v) => v.id === id && v.source === source));
+  const idsOf = (source: StockVoucherRow['source']) => {
+    const byKey = new Map(rows.map((v) => [v.id, v]));
+    return visibleIds().flatMap((key) => {
+      const v = byKey.get(key);
+      return v?.source === source ? [v.docId] : [];
+    });
+  };
 
   const handleFetch = () => {
     const next = toParams(period);
@@ -134,12 +145,12 @@ export function StockVouchersPage() {
   const handleDuplicate = async () => {
     if (!selected) return;
     if (selected.source === 'issue') {
-      const source = await stockIssuesApi.get(selected.id);
+      const source = await stockIssuesApi.get(selected.docId);
       // Số, ngày chứng từ lấy mới; tham chiếu và phiếu nhập đã chọn không chép theo.
       setIssue({ mode: 'create', id: null, draft: { ...source, referenceNote: '' } });
       return;
     }
-    const source = await stockVouchersApi.get(selected.id);
+    const source = await stockVouchersApi.get(selected.docId);
     // Số và ngày chứng từ lấy mới; tham chiếu không chép theo.
     setReceipt({ mode: 'create', id: null, draft: { ...source, referenceNote: '' } });
   };
@@ -157,9 +168,9 @@ export function StockVouchersPage() {
       okButtonProps: { danger: true },
       onOk: async () => {
         try {
-          if (selected.source === 'issue') await removeIssue.mutateAsync(selected.id);
-          else if (selected.source === 'sales') await cancelSalesIssue.mutateAsync(selected.id);
-          else await remove.mutateAsync(selected.id);
+          if (selected.source === 'issue') await removeIssue.mutateAsync(selected.docId);
+          else if (selected.source === 'sales') await cancelSalesIssue.mutateAsync(selected.docId);
+          else await remove.mutateAsync(selected.docId);
           setSelectedId(null);
           message.success('Đã xóa phiếu.');
         } catch (error) {
@@ -171,7 +182,7 @@ export function StockVouchersPage() {
 
   const handleExport = () => {
     const api = apiRef.current;
-    if (api) downloadCsv('nhap-xuat-kho', api.getDataAsCsv({ skipPinnedBottom: true }) ?? '');
+    if (api) exportGrid(api, 'nhap-xuat-kho', 'Danh sách nhập, xuất kho');
   };
 
   const none = !selected;
@@ -203,7 +214,7 @@ export function StockVouchersPage() {
     { key: 'edit', label: 'Sửa', icon: <EditOutlined />, title: ownHint, disabled: notOwn, onClick: () => selected && open(selected, 'edit') },
     { key: 'delete', label: 'Xóa', icon: <DeleteOutlined />, title: ownHint, danger: true, disabled: notOwn, onClick: handleDelete },
     { key: 'copy', label: 'Nhân bản', icon: <CopyOutlined />, title: ownHint ?? (selected?.source === 'sales' ? 'Mỗi chứng từ bán chỉ có một phiếu xuất' : undefined), disabled: noCopy, onClick: () => void handleDuplicate() },
-    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất file CSV (mở được bằng Excel)', onClick: handleExport },
+    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất bảng đang hiện ra file Excel', onClick: handleExport },
     { key: 'clear-filter', label: 'Bỏ lọc cột', icon: <FilterOutlined />, onClick: () => apiRef.current?.setFilterModel(null) },
   ];
 
@@ -228,7 +239,7 @@ export function StockVouchersPage() {
       <div className="page-grid">
         <DataGrid<Row>
           {...gridProps}
-          rowData={list.data ?? []}
+          rowData={rows}
           columnDefs={columns}
           defaultColDef={GRID_DEFAULT_COL_DEF}
           pinnedBottomRowData={totalRow}
@@ -255,7 +266,7 @@ export function StockVouchersPage() {
           draft={receipt.draft}
           ids={idsOf('receipt')}
           onNavigate={(id) => {
-            setSelectedId(id);
+            setSelectedId(keyOf('receipt', id));
             setReceipt((current) => current && { mode: current.mode, id });
           }}
           onModeChange={(mode) =>
@@ -271,7 +282,7 @@ export function StockVouchersPage() {
           draft={issue.draft}
           ids={idsOf('issue')}
           onNavigate={(id) => {
-            setSelectedId(id);
+            setSelectedId(keyOf('issue', id));
             setIssue((current) => current && { mode: current.mode, id });
           }}
           onModeChange={(mode) => setIssue((current) => current && { mode, id: mode === 'create' ? null : current.id })}
@@ -292,7 +303,7 @@ export function StockVouchersPage() {
             setIssue({ mode: 'create', id: null });
           }}
           onNavigate={(id) => {
-            setSelectedId(id);
+            setSelectedId(keyOf('sales', id));
             setSales((current) => current && { ...current, id });
           }}
           onModeChange={(mode) => setSales((current) => current && { mode, id: mode === 'create' ? null : current.id })}
@@ -305,7 +316,7 @@ export function StockVouchersPage() {
           id={salesReturn.id}
           ids={idsOf('salesReturn')}
           onNavigate={(id) => {
-            setSelectedId(id);
+            setSelectedId(keyOf('salesReturn', id));
             setSalesReturn((current) => current && { ...current, id });
           }}
           onModeChange={(mode) => setSalesReturn((current) => current && { mode, id: mode === 'create' ? null : current.id })}
@@ -318,7 +329,7 @@ export function StockVouchersPage() {
           id={returned.id}
           ids={idsOf('purchaseReturn')}
           onNavigate={(id) => {
-            setSelectedId(id);
+            setSelectedId(keyOf('purchaseReturn', id));
             setReturned((current) => current && { ...current, id });
           }}
           onModeChange={(mode) => setReturned((current) => current && { mode, id: mode === 'create' ? null : current.id })}
@@ -332,7 +343,7 @@ export function StockVouchersPage() {
           loading={purchaseRecord.isFetching}
           ids={idsOf('purchase')}
           onNavigate={(id) => {
-            setSelectedId(id);
+            setSelectedId(keyOf('purchase', id));
             setPurchase((current) => current && { ...current, id });
           }}
           onModeChange={(mode) =>

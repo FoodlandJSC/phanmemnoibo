@@ -25,13 +25,14 @@ import { useGroupNames, usePartnerGroups } from '@/features/catalog/partner-grou
 import { DataGrid, useListGrid } from '@/shared/grid';
 import { useConfirmToggleActive } from '@/shared/hooks/useConfirmToggleActive';
 import { useHotkey } from '@/shared/hooks/useHotkey';
-import { downloadCsv } from '@/shared/lib/download';
 import { Radio, Select, Toolbar, useAppApi, type ToolbarAction } from '@/shared/ui';
 import { AccountObjectFormModal, type AccountObjectFormMode } from '../components/AccountObjectFormModal';
 import { AccountObjectInfoPanel } from '../components/AccountObjectInfoPanel';
 import { ROLE_CONFIG } from '../config/roles';
 import type { AccountObjectColumnContext, AccountObjectRow } from '../config/rows';
 import { useAccountObjects, useDeleteAccountObject, useSaveAccountObject } from '../hooks/useAccountObjects';
+import { exportGrid } from '@/shared/grid/exportGrid';
+import { ImportExcelModal } from '@/shared/import';
 
 type KindFilter = 'organization' | 'person' | 'all';
 
@@ -59,6 +60,7 @@ export function AccountObjectsPage({ role, buildColumns }: AccountObjectsPagePro
 
   const [kind, setKind] = useState<KindFilter>('all');
   const [groupCode, setGroupCode] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
   const [form, setForm] = useState<{ mode: AccountObjectFormMode; source?: AccountObject } | null>(null);
 
   const groups = usePartnerGroups();
@@ -129,7 +131,7 @@ export function AccountObjectsPage({ role, buildColumns }: AccountObjectsPagePro
 
   const handleExport = () => {
     const api = apiRef.current;
-    if (api) downloadCsv(config.exportName, api.getDataAsCsv({ skipPinnedBottom: true }) ?? '');
+    if (api) exportGrid(api, config.exportName, `Danh sách ${config.title.toLocaleLowerCase('vi')}`);
   };
 
   const notReady = () => message.info('Chức năng này chưa làm ở bước đầu.');
@@ -141,8 +143,8 @@ export function AccountObjectsPage({ role, buildColumns }: AccountObjectsPagePro
     { key: 'edit', label: 'Sửa', icon: <EditOutlined />, disabled: none, onClick: () => setForm({ mode: 'edit', source: selected }) },
     { key: 'delete', label: 'Xóa', icon: <DeleteOutlined />, danger: true, disabled: none, onClick: handleDelete },
     { key: 'reload', label: 'Nạp', icon: <ReloadOutlined />, title: 'Tải lại danh sách', onClick: () => void list.refetch() },
-    { key: 'import', label: 'Nhập excel', icon: <ImportOutlined />, onClick: notReady },
-    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất file CSV (mở được bằng Excel)', onClick: handleExport },
+    { key: 'import', label: 'Nhập excel', icon: <ImportOutlined />, title: 'Nhập danh mục từ file Excel', onClick: () => setImporting(true) },
+    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất bảng đang hiện ra file Excel', onClick: handleExport },
     { key: 'clear-filter', label: 'Bỏ lọc cột', icon: <FilterOutlined />, onClick: () => apiRef.current?.setFilterModel(null) },
     { key: 'feedback', label: 'Góp ý', icon: <MessageOutlined />, onClick: notReady },
     { key: 'help', label: 'Giúp', icon: <QuestionCircleOutlined />, onClick: notReady },
@@ -185,6 +187,7 @@ export function AccountObjectsPage({ role, buildColumns }: AccountObjectsPagePro
       <div className="page-detail-tab">Thông tin chung</div>
       <AccountObjectInfoPanel object={selected} />
 
+      {importing && <ImportExcelModal entity={role === 'customer' ? 'customers' : 'vendors'} onClose={() => setImporting(false)} />}
       {form && (
         <AccountObjectFormModal role={role} mode={form.mode} source={form.source} onClose={() => setForm(null)} />
       )}

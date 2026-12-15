@@ -15,7 +15,8 @@
     "test": "vitest run",
     "db:migrate": "tsx src/db/migrate.ts",
     "db:seed": "tsx src/db/seed.ts",
-    "db:types": "kysely-codegen --dialect postgres --out-file src/db/schema.ts --camel-case && node scripts/patch-schema.mjs"
+    "db:types": "kysely-codegen --dialect postgres --out-file src/db/schema.ts --camel-case && node scripts/patch-schema.mjs",
+    "db:seed:demo": "node scripts/seed-demo.mjs"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",
@@ -24,6 +25,7 @@
     "@nestjs/core": "^12.6.3",
     "@nestjs/platform-fastify": "^12.6.3",
     "argon2": "^0.45.3",
+    "dayjs": "^1.11.23",
     "fastify": "^5.12.9",
     "jose": "^6.3.1",
     "kysely": "^0.29.9",

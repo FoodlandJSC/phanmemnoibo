@@ -3,13 +3,13 @@ import { CarOutlined, CheckCircleOutlined, FileExcelOutlined, FilterOutlined, Re
 import type { ColDef, GridApi, RowSelectionOptions } from 'ag-grid-community';
 import { SHIPMENT_STATUS_LABELS, type ShipmentLine, type ShipmentStatus } from '@foodland/shared';
 import { DataGrid, DetailGrid } from '@/shared/grid';
-import { downloadCsv } from '@/shared/lib/download';
 import { ISO_DATE } from '@/shared/lib/format';
 import { getPeriodRange } from '@/shared/lib/period';
 import { FilterCards, PeriodFilterBar, Tabs, Toolbar, useAppApi, type PeriodValue, type ToolbarAction } from '@/shared/ui';
 import { ConfirmDeliveryModal } from '../components/ConfirmDeliveryModal';
 import { shipmentColumns, shipmentLineColumns, type ShipmentRow } from '../config/columns';
 import { useRevertDelivery, useShipments } from '../hooks/useShipments';
+import { exportGrid } from '@/shared/grid/exportGrid';
 
 const SELECTION: RowSelectionOptions = { mode: 'multiRow', selectAll: 'filtered', enableClickSelection: true };
 const DEFAULT_COL_DEF: ColDef = {};
@@ -75,8 +75,8 @@ export function ShipmentsPage() {
       key: 'export',
       label: 'Xuất excel',
       icon: <FileExcelOutlined />,
-      title: 'Xuất file CSV (mở được bằng Excel)',
-      onClick: () => apiRef.current && downloadCsv('don-di', apiRef.current.getDataAsCsv({ skipPinnedBottom: true }) ?? ''),
+      title: 'Xuất bảng đang hiện ra file Excel',
+      onClick: () => apiRef.current && exportGrid(apiRef.current, 'don-di', 'Danh sách đơn đi'),
     },
     { key: 'clear-filter', label: 'Bỏ lọc cột', icon: <FilterOutlined />, onClick: () => apiRef.current?.setFilterModel(null) },
   ];

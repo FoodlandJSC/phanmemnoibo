@@ -3,7 +3,6 @@ import { EyeOutlined, FileExcelOutlined, QuestionCircleOutlined, ReloadOutlined 
 import type { ColDef, GridApi, GridReadyEvent, RowSelectionOptions } from 'ag-grid-community';
 import type { BreakdownRow, CustomerStat, CustomerStatus, ItemStat, SalesAnalyticsParams } from '@foodland/shared';
 import { DetailGrid } from '@/shared/grid';
-import { downloadCsv } from '@/shared/lib/download';
 import { FilterCards, Radio, Toolbar, type ToolbarAction } from '@/shared/ui';
 import { AnalyticsFilterBar } from '../components/AnalyticsFilterBar';
 import { CustomerHistoryModal } from '../components/CustomerHistoryModal';
@@ -15,6 +14,7 @@ import { breakdownColumns, customerColumns, itemColumns, STATUS_LABELS, withoutP
 import { useAnalyticsFilters } from '../hooks/useAnalyticsFilters';
 import { useCanSeeProfit } from '../hooks/useCanSeeProfit';
 import { useBreakdown, useCustomerStats, useItemStats, useSalesOverview } from '../hooks/useSalesStats';
+import { exportGrid } from '@/shared/grid/exportGrid';
 
 type TabKey = 'overview' | 'items' | 'customers' | 'regions' | 'channels';
 
@@ -26,6 +26,8 @@ const TABS = [
   { value: 'channels', label: 'Kênh khách hàng' },
 ];
 const FILE_NAMES: Record<TabKey, string> = { overview: 'tong-quan', items: 'mat-hang', customers: 'khach-hang', regions: 'vung-mien', channels: 'kenh-khach-hang' };
+
+const SHEET_TITLES: Record<TabKey, string> = { overview: 'Tổng quan', items: 'Thống kê mặt hàng', customers: 'Thống kê khách hàng', regions: 'Thống kê vùng miền', channels: 'Thống kê kênh khách hàng' };
 
 const SELECTION: RowSelectionOptions = { mode: 'singleRow', checkboxes: false, enableClickSelection: true };
 const COL_DEF: ColDef = {};
@@ -119,9 +121,9 @@ export function SalesStatsPage() {
       key: 'export',
       label: 'Xuất excel',
       icon: <FileExcelOutlined />,
-      title: 'Xuất file CSV (mở được bằng Excel)',
+      title: 'Xuất bảng đang hiện ra file Excel',
       disabled: tab === 'overview',
-      onClick: () => downloadCsv(FILE_NAMES[tab], apiRef.current?.getDataAsCsv({ skipPinnedBottom: true }) ?? ''),
+      onClick: () => { if (apiRef.current) exportGrid(apiRef.current, FILE_NAMES[tab], SHEET_TITLES[tab]); },
     },
   ];
 

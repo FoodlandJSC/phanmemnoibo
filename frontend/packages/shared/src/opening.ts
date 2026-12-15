@@ -87,6 +87,8 @@ export interface OpeningOverview {
   accounts: AccountOpening[];
   banks: BankOpeningRow[];
   partners: PartnerOpeningRow[];
+  /** Ngày của số dư đầu kỳ (Hệ thống → Khóa sổ). */
+  openingDate: ISODate;
 }
 
 /** Một dòng tồn đầu kỳ: một lô nhập, số lượng theo ĐVT được chọn, quy về đơn vị chính. */
@@ -101,8 +103,11 @@ export interface OpeningStockLine {
   unit: string;
   quantity: number;
   unitPrice: number;
-  /** Giá trị tồn; mặc định = số lượng × đơn giá, sửa được. */
+  /** Giá trị tồn chưa thuế (đối chiếu với số dư TK kho); mặc định = số lượng × đơn giá, sửa được. */
   value: number;
+  /** % thuế GTGT và tiền thuế. Giá vốn của lô (phân tích lãi lỗ, định giá bán) = `value` + `vatAmount`. */
+  vatRate: number;
+  vatAmount: number;
   lotNo: string;
   expiryDate: ISODate | null;
   /** Tỷ lệ chuyển đổi từ ĐVT được chọn về đơn vị chính. */
@@ -141,3 +146,6 @@ export interface OpeningCheck {
   debts: OpeningDebtIssue[];
   stock: OpeningStockIssue[];
 }
+
+/** Tiền thuế GTGT cộng thêm vào giá chưa thuế. */
+export const openingVat = (value: number, rate: number) => Math.round((value * rate) / 100);

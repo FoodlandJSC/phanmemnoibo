@@ -16,6 +16,8 @@ export type LotCostParts = { [K in 'costBeforeTax' | 'costTax' | 'costShipping']
 
 /** Một lô nhập: dòng phiếu nhập. Hạn sử dụng được phép bỏ trống. */
 export interface StockLot {
+  /** Tỷ lệ thuế GTGT trong đơn giá lô (sổ cái ghi giá chưa thuế). */
+  vatShare?: number;
   id: ID;
   itemId: ID;
   receiptNo: string;

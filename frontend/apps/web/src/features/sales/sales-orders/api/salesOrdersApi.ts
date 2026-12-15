@@ -1,16 +1,26 @@
-import type { SalesOrderInput, SalesOrderListParams } from '@foodland/shared';
-import { salesOrdersDb } from '@/mocks/audited';
+import type { OpenSalesOrderLine, QuoteSourceLine, SalesOrder, SalesOrderInput, SalesOrderListParams } from '@foodland/shared';
+import { http, query } from '@/shared/api/http';
 
-/** Hiện trỏ vào dữ liệu giả; khi có backend thì thay bằng http client cùng chữ ký. */
-export const salesOrdersApi = {
-  list: (params: SalesOrderListParams) => salesOrdersDb.list(params),
-  get: (id: string) => salesOrdersDb.get(id),
-  create: (input: SalesOrderInput) => salesOrdersDb.create(input),
-  update: (id: string, input: SalesOrderInput) => salesOrdersDb.update(id, input),
-  remove: (id: string) => salesOrdersDb.remove(id),
-  nextNo: () => salesOrdersDb.nextNo(),
+interface SalesOrdersApi {
+  list: (params: SalesOrderListParams) => Promise<SalesOrder[]>;
+  get: (id: string) => Promise<SalesOrder>;
+  create: (input: SalesOrderInput) => Promise<SalesOrder>;
+  update: (id: string, input: SalesOrderInput) => Promise<SalesOrder>;
+  remove: (id: string) => Promise<void>;
+  nextNo: () => Promise<string>;
   /** Dòng đơn còn phải giao. */
-  openLines: async () => salesOrdersDb.openLines(),
+  openLines: () => Promise<OpenSalesOrderLine[]>;
   /** Dòng báo giá để lập đơn hoặc chứng từ bán. */
-  quoteLines: async () => salesOrdersDb.quoteLines(),
-};
+  quoteLines: () => Promise<QuoteSourceLine[]>;
+}
+
+export const salesOrdersApi: SalesOrdersApi = {
+      list: ({ from, to }) => http.get<SalesOrder[]>(`/sales-orders${query({ from, to })}`),
+      get: (id) => http.get<SalesOrder>(`/sales-orders/${id}`),
+      create: (input) => http.post<SalesOrder>('/sales-orders', input),
+      update: (id, input) => http.put<SalesOrder>(`/sales-orders/${id}`, input),
+      remove: (id) => http.delete(`/sales-orders/${id}`),
+      nextNo: async () => (await http.get<{ no: string }>('/sales-orders/next-no')).no,
+      openLines: () => http.get<OpenSalesOrderLine[]>('/sales-orders/open-lines'),
+      quoteLines: () => http.get<QuoteSourceLine[]>('/sales-orders/quote-lines'),
+    };

@@ -1,6 +1,11 @@
-import { salesVouchersDb } from '@/mocks/salesVouchersDb';
+import type { AvailableLot } from '@foodland/shared';
+import { http, query } from '@/shared/api/http';
 
-/** Khi có backend chỉ thay thân hàm (đọc `v_stock_layer`). */
+/** Loại chứng từ đang sửa mà mã `exceptVoucherId` trỏ tới. */
+export type LotHolderKind = 'sales' | 'purchaseReturn' | 'issue';
+
+/** Lô còn tồn của một mặt hàng (đọc `v_stock_layer`), hạn dùng gần nhất lên đầu. */
 export const lotPickerApi = {
-  availableLots: (itemId: string, exceptVoucherId?: string) => salesVouchersDb.availableLots(itemId, exceptVoucherId),
+  availableLots: (itemId: string, exceptVoucherId?: string, exceptKind?: LotHolderKind): Promise<AvailableLot[]> =>
+    http.get<AvailableLot[]>(`/sales-vouchers/available-lots/${itemId}${query({ exceptVoucherId, exceptKind })}`),
 };

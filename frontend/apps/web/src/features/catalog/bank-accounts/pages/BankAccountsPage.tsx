@@ -5,11 +5,11 @@ import { BANK_DEFAULT_LABEL, type CompanyBankAccount } from '@foodland/shared';
 import { DataGrid, inactiveColumn, useListGrid } from '@/shared/grid';
 import { useConfirmToggleActive } from '@/shared/hooks/useConfirmToggleActive';
 import { useHotkey } from '@/shared/hooks/useHotkey';
-import { downloadCsv } from '@/shared/lib/download';
 import { Toolbar, useAppApi, type ToolbarAction } from '@/shared/ui';
 import { BankBalanceLookup, BankHistoryLookup } from '../components/BankLookupModal';
 import { BankAccountFormModal, type BankAccountFormMode } from '../components/BankAccountFormModal';
 import { useBankAccounts, useDeleteBankAccount, useSetBankAccountActive } from '../hooks/useBankAccounts';
+import { exportGrid } from '@/shared/grid/exportGrid';
 
 type Row = CompanyBankAccount & { totalLabel?: string };
 
@@ -76,7 +76,7 @@ export function BankAccountsPage() {
     { key: 'reload', label: 'Nạp', icon: <ReloadOutlined />, title: 'Tải lại danh sách', onClick: () => void list.refetch() },
     { key: 'balance', label: 'Tra cứu số dư tài khoản', icon: <WalletOutlined />, disabled: none, onClick: () => selected && setLookup({ kind: 'balance', account: selected }) },
     { key: 'history', label: 'Tra cứu lịch sử giao dịch', icon: <HistoryOutlined />, disabled: none, onClick: () => selected && setLookup({ kind: 'history', account: selected }) },
-    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất file CSV (mở được bằng Excel)', onClick: () => apiRef.current && downloadCsv('tai-khoan-ngan-hang', apiRef.current.getDataAsCsv({ skipPinnedBottom: true }) ?? '') },
+    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất bảng đang hiện ra file Excel', onClick: () => apiRef.current && exportGrid(apiRef.current, 'tai-khoan-ngan-hang', 'Danh sách tài khoản ngân hàng') },
     { key: 'clear-filter', label: 'Bỏ lọc cột', icon: <FilterOutlined />, onClick: () => apiRef.current?.setFilterModel(null) },
     { key: 'feedback', label: 'Góp ý', icon: <MessageOutlined />, onClick: notReady },
     { key: 'help', label: 'Giúp', icon: <QuestionCircleOutlined />, onClick: notReady },

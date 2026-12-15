@@ -10,6 +10,38 @@
 - **Giai đoạn hiện tại: dựng Frontend mã thật** (React + TypeScript, Ant Design, AG Grid Community, monorepo pnpm) với dữ liệu giả sau một lớp API giả. Chưa có backend, chưa có database.
 - Ngày 02/12/2026 người dùng **chốt tạm** ba tài liệu dữ liệu (FSD, SQL v9, ERD) kèm danh sách thay đổi trong `docs/CHANGES_FSD_DB.md`, để quay lại dựng FE. SQL và ERD **chưa được sửa**; các thay đổi dự kiến chỉ áp dụng khi bắt đầu viết Backend. Nghĩa là: FE dựng theo FSD + CHANGES; đừng sửa SQL/ERD.
 
+### Hiện trạng 15/12/2026 (thay cho mô tả "chưa có backend" ở các phần khác)
+
+- Đã có Backend (`backend/`, NestJS + PostgreSQL, xem `backend/README.md`) và FE đã nối vào API thật.
+- FE **không còn dữ liệu giả** (`frontend/apps/web/src/mocks` đã xóa) `[XÁC NHẬN]`; cần dữ liệu thử thì chạy `pnpm db:seed:demo` trong `backend/`.
+- Chưa kết nối ngân hàng điện tử và nguồn tỷ giá ngân hàng.
+- Triển khai `[ĐỀ XUẤT]`: Docker trên một máy chủ Linux, sao lưu CSDL mỗi đêm, xem `deploy/README.md`. Chưa chốt máy chủ, địa chỉ truy cập và nơi chép bản sao lưu.
+
+## Nhập và xuất Excel (15/12/2026)
+
+- `[XÁC NHẬN]` Nhập Excel làm theo cách riêng, không cần giống hộp nhập khẩu của MISA; mục đích là đưa dữ liệu vào phần mềm.
+- `[XÁC NHẬN]` Xuất Excel theo đúng bảng chính đang hiện: bảng có gì thì xuất ra như thế.
+- Xuất (`shared/grid/exportGrid.ts`, `shared/lib/excel.ts`): file `.xlsx` thật; cột đang hiện theo thứ tự trên màn hình, dòng sau khi lọc và sắp xếp, dòng tổng; báo cáo giữ tiêu đề hai tầng, dòng nhóm, dòng cộng. Mọi trang danh sách đều có nút Xuất excel (kể cả Người dùng, các tab Số dư đầu kỳ); hộp Nhập tồn kho có nút riêng, xuất cả cột thuế. Chưa có nút xuất: màn Vai trò và quyền, lịch sử hoạt động và thiết bị trong Tài khoản cá nhân `[ĐỀ XUẤT]` (không phải bảng dữ liệu nghiệp vụ).
+- Nhập (`shared/import/`, backend `modules/import`): Khách hàng, Nhà cung cấp, Vật tư hàng hóa, Tồn kho đầu kỳ. Xem trước rồi mới ghi; dòng lỗi bị bỏ, dòng khác vẫn ghi. Nhận tên cột của file mẫu, file xuất từ phần mềm và file xuất từ MISA.
+- `[ĐỀ XUẤT]` cần xác nhận: đơn vị tính, nhóm chưa có thì tự tạo (nhập vật tư còn tự tạo kho); mã đã có thì bỏ qua, trừ khi chọn "Cập nhật cả mã đã có" (chỉ ghi các cột có dữ liệu trong file); điện thoại dài hơn 50 ký tự thì cắt và ghi đủ vào Diễn giải.
+- `[XÁC NHẬN]` 15/12/2026: giá trị tồn đầu kỳ **phải gồm thuế GTGT** để lãi lỗ và giá bán tính đúng (không theo MISA). Lô lưu giá trị gồm thuế và phần thuế riêng (`stock_receipt_line.amount`, `vat_amount`); đối chiếu với số dư TK kho và báo cáo sổ cái vẫn lấy phần chưa thuế, như cách A.
+  - Hộp "Nhập tồn kho": cột Đơn giá và Giá trị là **chưa thuế**, thêm % GTGT, Tiền thuế GTGT (sửa tay được), Giá trị gồm thuế. % GTGT điền theo mặt hàng.
+  - Nhập Excel: mặc định coi giá trị trong file là chưa thuế (file MISA) rồi cộng thuế; chọn "Đã gồm thuế" cho file xuất từ trang Tồn kho. Thuế suất lấy cột trong file, không có thì theo mặt hàng; cả hai đều trống thì lô không có thuế và được cảnh báo.
+  - Lô tồn đầu kỳ đã nhập trước đó không tự cộng thêm thuế; mở hộp nhập tay gõ % GTGT, hoặc nhập lại file với "Cập nhật cả mã đã có".
+- `[GIẢ ĐỊNH]` Dịch vụ, dòng diễn giải nhập từ Excel mà trống đơn vị tính thì đặt là "Lần" (có cảnh báo trong bản xem trước).
+
+## Kỳ kế toán, khóa sổ và sao lưu theo năm (15/12/2026)
+
+- `[XÁC NHẬN]` Khác MISA (mỗi năm một bộ dữ liệu), phần mềm này dùng **một CSDL chạy liên tục qua các năm**. Cuối năm **khóa sổ ngày 31/12**; số dư đầu năm sau tự lấy từ cuối năm trước, không nhập lại. Số dư ban đầu chỉ nhập một lần lúc bắt đầu dùng.
+- **Khóa sổ** (Hệ thống → Khóa sổ, chỉ quản trị viên): chứng từ có ngày hạch toán **từ ngày khóa trở về trước** không thêm, sửa, xóa được, kể cả đưa chứng từ mới về kỳ đã khóa. Chặn ở CSDL (migration 0024, trigger trên chứng từ bán, mua, trả hàng, kho, quỹ, bù trừ công nợ, công cụ dụng cụ và sổ cái) nên nhập Excel và mọi đường ghi khác đều bị chặn; thông báo "Đã khóa sổ đến ngày dd/mm/yyyy...". Không khóa tới ngày chưa tới. Mở khóa và đổi ngày khóa đều ghi vào Nhật ký truy cập. Đơn đặt hàng, báo giá không bị khóa (không ghi sổ).
+- `[GIẢ ĐỊNH]` Tồn kho đầu kỳ (phiếu nhập OPN ngày 31/12) cũng nằm trong kỳ khóa: khóa tới 31/12 thì không sửa được số dư đầu kỳ của năm đó. Số dư ban đầu (tab Nhập số dư ban đầu) chưa bị chặn khi khóa sổ.
+- **Ngày của số dư đầu kỳ** lưu ở `app_setting` key `opening_date` (mặc định 31/12 năm trước lúc cập nhật CSDL, sửa ở Khóa sổ khi chưa khóa). Trước đây suy từ năm hiện tại nên sang năm mới tuổi nợ đầu kỳ bị lệch một năm; nay dùng ngày đã lưu cho tuổi nợ, ngày mặc định khi nhập tồn đầu kỳ và khai báo CCDC đầu kỳ.
+- Bỏ nút "Cập nhật từ DL năm trước" ở các tab số dư: chỉ là số mô phỏng và không còn ý nghĩa khi dùng một CSDL liên tục.
+- **Sao lưu chia theo năm** (`deploy/backup.sh`): `backups/<năm>/foodland-<ngày giờ>.dump` (hằng ngày, xóa sau `BACKUP_KEEP_DAYS`) và `backups/<năm>/chot-nam-<năm>.dump` (bản chốt năm, lập một lần ở lần sao lưu đầu tiên sau khi khóa sổ hết 31/12, **không tự xóa**). Mỗi file là bản đầy đủ, khôi phục riêng được (`./restore.sh 2026/chot-nam-2026.dump`). Thư mục một năm chép đi lưu riêng được. Quy trình cuối năm: khóa sổ 31/12 → `docker compose run --rm backup now`.
+- Đã dựng thử bằng Docker trên máy phát triển 15/12/2026 (`deploy/`, cổng 8080): migrate, tạo quản trị viên, đăng nhập, sao lưu theo năm, bản chốt năm, `restore.sh` đều chạy được. Chưa chạy trên máy chủ thật. Bản Cloudflare Pages ở mục trên vẫn là bản FE dữ liệu giả cũ (không có backend), chưa cập nhật.
+
+- **Link Cloudflare cho người khác dùng (15/12/2026)**: `https://foodland-noibo.pages.dev` nay là bản có backend thật (thay bản FE dữ liệu giả cũ 09–11/12). `deploy/cloudflare-pages.sh` mở tunnel `cloudflared` về Docker trên máy chạy, sinh Pages Function chuyển `/api/*` qua tunnel rồi `wrangler pages deploy`. Địa chỉ tunnel nhanh đổi khi khởi động lại; chạy lại script để cập nhật. `[CHƯA RÕ]` Máy chủ công ty thật và tên miền cố định chưa có; nên bật Cloudflare Access. Chi tiết ở `deploy/README.md`. Cùng ngày: cookie đăng nhập đặt `Secure` (`COOKIE_SECURE=true`), thêm header bảo mật gồm CSP chỉ cho phép tài nguyên cùng nguồn (đã thử mọi màn hình và xuất excel dưới CSP, không lỗi). `[CHƯA LÀM]` Giới hạn tốc độ request theo IP (cần đọc IP thật từ `CF-Connecting-IP`), 2FA, Cloudflare Access (người dùng tự bật trên Cloudflare).
+
 ## 2. Thứ tự đọc và thứ tự ưu tiên khi các tài liệu mâu thuẫn
 
 Đọc: `CLAUDE.md` → file này → `docs/ROADMAP.md` → `docs/CHANGES_FSD_DB.md` → `docs/FSD.md` → `docs/PROJECT_OVERVIEW.md` → `docs/BUSINESS_REQUIREMENTS.md` → `docs/TECHNICAL_ARCHITECTURE.md`. Tra `docs/database/accounting_schema.sql` khi cần tên cột.
@@ -45,6 +77,16 @@ Khi mâu thuẫn:
 | Phí ship | Giai đoạn sau: trang theo dõi vận chuyển có thao tác "Đặt ship", lưu giá ship trên chứng từ bán. Chưa làm. |
 | Điều chuyển kho | Thêm vào FSD: phiếu xuất loại 3 → phiếu nhập loại 4. |
 
+### Giá vốn và thuế GTGT trên sổ cái (15/12/2026) `[XÁC NHẬN]`
+
+- **Sổ cái** ghi giá vốn theo giá **chưa thuế** (bán, xuất khác, khách trả lại): thuế đầu vào đã ở TK 1331, nên TK 156 khớp với hàng tồn chưa thuế.
+- **Giá lô, giá vốn trên chứng từ, tồn kho, báo cáo bán hàng và Bàn làm việc** giữ nguyên **gồm thuế** (quyết định 02/12/2026), dùng cho phân tích lãi lỗ và định giá bán.
+- Vì vậy giá vốn trên báo cáo tài chính (lấy từ sổ cái) thấp hơn giá vốn trên báo cáo bán hàng đúng bằng phần thuế.
+- Tồn kho đầu kỳ và phiếu nhập lập tay (sản xuất, khác) ghi sổ đúng giá người dùng nhập `[GIẢ ĐỊNH]`.
+- Trả lại hàng mua: phí vận chuyển, chi phí mua hàng đã tính vào lô của hàng trả được chuyển vào giá vốn (Nợ 632 / Có 1562) vì nhà cung cấp không hoàn lại.
+- Đơn giá trả khác giá mua `[XÁC NHẬN]` 15/12/2026: công nợ (hoặc tiền thu lại) giảm theo giá trả; TK 156 giảm đúng giá lúc mua; phần chênh vào giá vốn (trả thấp hơn: Nợ 632 / Có 156; trả cao hơn: Nợ 331 / Có 632).
+- Chọn lô trên phiếu trả thì đơn giá trả tự lấy giá mua (chưa thuế, chưa phí) của lô đó, người nhập vẫn sửa được.
+
 ### Quyết định bổ sung khi làm Đơn mua hàng (02/12/2026) `[XÁC NHẬN]`
 
 - **Tình trạng đơn mua** (**ĐÃ THAY ngày 04/12/2026**, xem mục "Chứng từ mua hàng": quay lại tính theo số lượng nhận. Nội dung cũ: 4 mức "Chưa thực hiện", "Đang thực hiện", "Đã thực hiện", "Đã hủy bỏ". Tự cập nhật chỉ hai mức: chưa có chứng từ mua tham chiếu tới đơn là "Chưa thực hiện", đã có là "Đã thực hiện". "Đang thực hiện" và "Đã hủy bỏ" do người mua tự đặt khi cần. Đơn bán: chưa hỏi.
@@ -52,7 +94,7 @@ Khi mâu thuẫn:
 - **Lưới** có mật độ gần MISA: dòng thấp, kẻ dọc, dòng tổng thẳng dưới cột, ngày căn giữa, tình trạng là chữ thường.
 - Danh sách có nút **Nhân bản**. Điều khoản thanh toán có thêm mục "TM" sau DK008.
 - **Đơn giá sau thuế** tự tính = đơn giá (giá gốc) + tiền thuế.
-- **Chữ trên nút** dùng cách nói dễ hiểu đang có ("Chi tiết", "Xuất excel"), không đổi theo MISA ("Xem", "Xuất khẩu"). Thanh công cụ danh sách giữ nguyên.
+- **Chữ trên nút** dùng cách nói dễ hiểu đang có ("Chi tiết", "Xuất excel"), không đổi theo MISA ("Xem", "Xuất khẩu"); mọi nút xuất đều ghi "Xuất excel" `[XÁC NHẬN]` 15/12/2026. Thanh công cụ danh sách giữ nguyên.
 - **Form chứng từ** tham khảo MISA, được đổi nếu dễ nhìn, dễ thao tác hơn. Tạm giữ đủ các nút MISA có; không dùng thì bỏ sau.
 - **Trường** thấy trong ảnh MISA thì làm giống, không cần hỏi từng trường; trường nào bỏ người dùng sẽ báo.
 - Trường FE đã thêm nhưng **SQL v9 chưa có cột** (xét khi viết Backend): `purchase_order` thiếu số ngày được nợ, địa điểm giao hàng, điều khoản khác, số chứng từ CUKCUK; `purchase_order_line` thiếu mã quy cách (đơn giá sau thuế tính được, không cần lưu). "Tham chiếu" mới có nút, chưa có dữ liệu.
@@ -438,7 +480,7 @@ Ngân hàng → tab **Thu/chi tiền** dùng lại trang Thu/chi tiền của Qu
 Quỹ → tab **Kiểm kê** (danh sách) và mục **Kiểm kê** ở menu trái (chỉ mở hộp, không đổi trang). Theo ảnh MISA và bảng `cash_count` của SQL v9 (không thêm bảng, không thêm trường).
 - **Danh sách:** Ngày, Giờ, Số, Kiểm kê đến ngày, Loại tiền, Mục đích, Kết luận, Đã xử lý; khung "Chi tiết" là các mệnh giá của biên bản đang chọn. Nút: Thêm, Chi tiết, Xóa, Nạp, Xuất excel, Bỏ lọc cột, Góp ý, Giúp.
 - **Thêm** mở hộp "Kiểm kê quỹ" (Đến ngày, Loại tiền VND, Đồng ý, Hủy bỏ), rồi form **Bảng kiểm kê quỹ** gồm 3 tab: *Kiểm kê* (Mục đích, Kiểm kê đến ngày, Loại tiền, Tham chiếu; khung Biên bản: Số KKQ + 5 số, Ngày, Giờ), *Thành viên tham gia* (Họ và tên, Chức danh, Đại diện), *Kết quả xử lý* (Lý do, Kết luận, Đã xử lý chênh lệch). Bên dưới các tab luôn có lưới **1. Kiểm kê thực tế** (Mệnh giá, Số lượng (Tờ), Số tiền, Diễn giải; mặc định 9 mệnh giá 1.000 đến 500.000, có dòng "Bấm vào đây để thêm mới" như ảnh) và ba số: I. Số dư theo sổ kế toán tiền mặt, II. Số kiểm kê thực tế, III. Chênh lệch (I-II), nút "Đối chiếu ...". Thanh công cụ form: Trước, Sau, Thêm, Sửa, Cất, Xóa, Hoãn, Nạp, In, Đính kèm, Xử lý chênh lệch, Góp ý, Giúp, Đóng.
-- **Đối chiếu** (hộp "Đối chiếu chênh lệch ghi chép giữa kế toán và thủ quỹ"): mọi phiếu tiền mặt đến ngày kiểm kê (Ngày hạch toán, Số chứng từ bấm xem được, Diễn giải | Ngày ghi sổ quỹ, Số chứng từ | Số tiền trên số kế toán, trên số quỹ, Chênh lệch). Nút: Giúp, Nạp, Xuất khẩu ra Excel, Đóng.
+- **Đối chiếu** (hộp "Đối chiếu chênh lệch ghi chép giữa kế toán và thủ quỹ"): mọi phiếu tiền mặt đến ngày kiểm kê (Ngày hạch toán, Số chứng từ bấm xem được, Diễn giải | Ngày ghi sổ quỹ, Số chứng từ | Số tiền trên số kế toán, trên số quỹ, Chênh lệch). Nút: Giúp, Nạp, Xuất excel (MISA ghi "Xuất khẩu ra Excel"), Đóng.
 - **Xử lý chênh lệch** (FSD F6): bật khi đã lưu, có chênh lệch và chưa xử lý. Mở form phiếu chi (quỹ thiếu, I > II) hoặc phiếu thu (quỹ thừa) điền sẵn số tiền; lưu phiếu xong thì gắn vào biên bản (`adjust_voucher_id`) và đánh dấu "Đã xử lý chênh lệch". Phiếu đã gắn không xóa được ở Quỹ cho tới khi xóa biên bản.
 
 `[GIẢ ĐỊNH]`:
@@ -483,7 +525,7 @@ Theo ảnh MISA. `BUSINESS_REQUIREMENTS.md` từng ghi phân hệ này "không c
 ### Công cụ dụng cụ: Phân bổ chi phí (FE dựng 08/12/2026, người dùng đã duyệt 08/12/2026)
 
 Tab "Phân bổ chi phí" và mục cùng tên ở menu trái (chỉ mở hộp). Theo ảnh MISA.
-- **Chọn kỳ** (Tháng, Năm) rồi mở chứng từ **Phân bổ chi phí CCDC**: Diễn giải, Tháng, Năm, Tham chiếu; Ngày hạch toán, Ngày chứng từ (mặc định ngày cuối tháng), Số chứng từ PBCC + 5 số (tiếp theo PBCC00059). Thanh công cụ: Trước, Sau, Thêm, Sửa, Cất, Xóa, Hoãn, Ghi sổ, Nạp, Mẫu, In, Xuất khẩu bảng PB, Đính kèm, Giúp, Đóng.
+- **Chọn kỳ** (Tháng, Năm) rồi mở chứng từ **Phân bổ chi phí CCDC**: Diễn giải, Tháng, Năm, Tham chiếu; Ngày hạch toán, Ngày chứng từ (mặc định ngày cuối tháng), Số chứng từ PBCC + 5 số (tiếp theo PBCC00059). Thanh công cụ: Trước, Sau, Thêm, Sửa, Cất, Xóa, Hoãn, Ghi sổ, Nạp, Mẫu, In, Xuất excel (MISA ghi "Xuất khẩu bảng PB"), Đính kèm, Giúp, Đóng.
 - **Tab 1 Xác định mức chi phí:** mọi CCDC đã ghi tăng (hoặc đầu kỳ) đến cuối tháng, còn giá trị, không "Ngừng phân bổ". Sửa được "Số tiền PB CCDC đang dùng", không vượt giá trị còn lại.
 - **Tab 2 Phân bổ:** chia theo "Thiết lập phân bổ" của CCDC; sửa được đối tượng, tỷ lệ, TK chi phí, khoản mục. "Chọn nhiều CCDC để phân bổ cùng lúc..." đặt một cách chia cho nhiều CCDC; "Loại bỏ tất cả CCDC" xóa các dòng chia. Mỗi CCDC có tiền phải được chia đủ 100%.
 - **Tab 3 Hạch toán:** tự tính từ tab 2, gộp theo đơn vị, TK chi phí (Nợ), TK chờ phân bổ (Có), khoản mục, mã thống kê. Chỉ xem.
@@ -526,7 +568,7 @@ Theo ảnh MISA. Dữ liệu ban đầu là các dòng đọc được trên ả
 
 Mở từ menu **Nghiệp vụ → Nhập số dư ban đầu** (`/so-du-ban-dau`), theo ảnh MISA.
 
-- **Tab đã làm:** Số dư tài khoản (cây tài khoản, TK tổng hợp cộng từ TK con), Số dư TK ngân hàng, Công nợ khách hàng, Công nợ nhà cung cấp, Công nợ nhân viên. Nút theo ảnh: Nhập số dư, Xóa, Nạp, Thu gọn chạy thật; Nhập khẩu từ Excel, Cập nhật từ DL năm trước, Kiểm tra công nợ HĐ/tồn kho đã làm 14/12/2026 `[GIẢ ĐỊNH]` (không có ảnh kết quả): nhập khẩu đọc file **CSV** theo mẫu của từng tab (Excel: Lưu thành CSV; chưa đọc .xlsx vì không có thư viện), ghi đè dòng cùng tài khoản và mã, báo lại dòng bỏ qua; "DL năm trước" là số mô phỏng sinh từ số dư đang có (chưa có dữ liệu năm trước thật), xem chênh lệch rồi ghi đè; "Kiểm tra" liệt kê đối tượng chưa nhập chi tiết hóa đơn hoặc tổng hóa đơn khác số dư, và giá trị tồn kho đầu kỳ khác số dư TK 15x. Mã ở `features/accounting/opening-balances/components/BalanceTransfer.tsx`, `config/transfer.ts`.
+- **Tab đã làm:** Số dư tài khoản (cây tài khoản, TK tổng hợp cộng từ TK con), Số dư TK ngân hàng, Công nợ khách hàng, Công nợ nhà cung cấp, Công nợ nhân viên. Nút theo ảnh: Nhập số dư, Xóa, Nạp, Thu gọn chạy thật; Nhập khẩu từ Excel, Cập nhật từ DL năm trước, Kiểm tra công nợ HĐ/tồn kho đã làm 14/12/2026 `[GIẢ ĐỊNH]` (không có ảnh kết quả): nhập khẩu đọc file **.xlsx hoặc CSV** theo mẫu của từng tab (đọc .xlsx từ 15/12/2026), ghi đè dòng cùng tài khoản và mã, báo lại dòng bỏ qua; "DL năm trước" là số mô phỏng sinh từ số dư đang có (chưa có dữ liệu năm trước thật), xem chênh lệch rồi ghi đè; "Kiểm tra" liệt kê đối tượng chưa nhập chi tiết hóa đơn hoặc tổng hóa đơn khác số dư, và giá trị tồn kho đầu kỳ khác số dư TK 15x. Mã ở `features/accounting/opening-balances/components/BalanceTransfer.tsx`, `config/transfer.ts`.
 - **Nhập số dư ở tab tài khoản:** TK theo dõi theo đối tượng mở hộp công nợ, TK theo dõi theo tài khoản ngân hàng mở hộp ngân hàng, TK còn lại mở hộp Dư Nợ/Dư Có `[GIẢ ĐỊNH]` (chưa có ảnh). TK tổng hợp và TK không có số dư không nhập được.
 - **Số tài khoản ở hộp công nợ** lấy từ Hệ thống tài khoản (TK chi tiết, tích "Đối tượng" đúng loại). Công ty dùng TK 1283 cho nhân viên thì thêm TK đó trong danh mục.
 - **Tồn kho vật tư hàng hóa không làm tab riêng** (theo yêu cầu 08/12/2026): nhập ở **Kho → Tồn kho → Nhập tồn đầu kỳ**. Mỗi dòng thành một lô (Số phiếu nhập "OPN"), hiện ở tồn, Theo lô, Thẻ kho và bảng chọn lô. Lô đã xuất thì không xóa, đổi hàng, đổi kho hay giảm dưới số đã xuất.
@@ -580,7 +622,7 @@ Mở từ menu **Nghiệp vụ → Nhập số dư ban đầu** (`/so-du-ban-dau
 ### Nhật ký truy cập (FE dựng 08/12/2026, chờ người dùng duyệt)
 
 - **Hệ thống → Nhật ký truy cập** (`/he-thong/nhat-ky-truy-cap`), chỉ ADMIN. Code ở `features/system/audit-log`. Khác với nhật ký đăng nhập riêng của từng người ở "Tài khoản của tôi".
-- Theo ảnh MISA: cột Tên người dùng, Thời gian, Đối tượng thao tác, Hành động, Tham chiếu, Mô tả chi tiết, Tên máy tính, Địa chỉ IP, lọc theo cột; nút Mở tệp nhật ký, Cất tệp nhật ký, Xuất excel (CSV), Nạp, Góp ý, Giúp (hai nút sau chưa làm).
+- Theo ảnh MISA: cột Tên người dùng, Thời gian, Đối tượng thao tác, Hành động, Tham chiếu, Mô tả chi tiết, Tên máy tính, Địa chỉ IP, lọc theo cột; nút Mở tệp nhật ký, Cất tệp nhật ký, Xuất excel, Nạp, Góp ý, Giúp (hai nút sau chưa làm).
 - `[XÁC NHẬN]` 09/12/2026: **không ai được xóa nhật ký truy cập**, kể cả ADMIN (bỏ nút "Xóa" của MISA). BE không làm API sửa, xóa nhật ký.
 - Khác MISA: mỗi dòng cao một hàng, **nội dung đầy đủ xem ở khung bên dưới** khi chọn dòng; thêm thanh lọc Kỳ/Từ/Đến (mặc định Tháng này) vì nhật ký tăng nhanh, **API lọc theo kỳ ở server**.
 - Đang ghi: Thêm, Sửa (kèm "từ <cũ> thành <mới>" và dòng chi tiết thêm/sửa/xóa), Xóa của báo giá, đơn đặt hàng, chứng từ bán, trả lại hàng bán, đơn mua, chứng từ mua, trả lại hàng mua, phiếu nhập kho, thu chi tiền, chuyển tiền nội bộ; người dùng, vai trò; đăng nhập, đăng xuất, đăng nhập sai.
@@ -675,7 +717,7 @@ Khi bàn giao, bản mã đã đọc gồm: khung chung (thanh menu, ô tìm tí
 - (Đã chốt 07/12/2026) Báo giá ghi giá khách khi cất; hết hạn không tự bỏ giá. Còn mở: bấm số chứng từ ở tab "Bán hàng" của đơn để mở chứng từ bán; hợp đồng bán chưa dùng.
 - WAREHOUSE nhập giá nhập. (Giá vốn: chốt 04/12/2026 tổ bán được xem.)
 - Nút "Lập phiếu xuất" trên chứng từ bán (có trên MISA) chưa làm; chờ có nhu cầu.
-- Khóa sổ có làm không (nếu có: cột `branch.locked_until`).
+- ~~Khóa sổ có làm không~~: đã làm 15/12/2026, lưu ở `app_setting` (không dùng cột `branch.locked_until` vì đã bỏ chi nhánh); xem mục "Kỳ kế toán, khóa sổ và sao lưu theo năm".
 - Chuyển tiền nội bộ: 1 phiếu hay 2 phiếu nối nhau. Tiền ship: khách trả thêm hay cửa hàng chịu.
 - "Đợt thu nợ", "Doanh thu nhận trước": có làm không (nav hiện vẫn có). "Tính giá xuất kho": ẩn hẳn hay giữ trang giữ chỗ.
 - Đối trừ chứng từ, bù trừ công nợ: đã làm 14/12/2026 (xem mục "Đối trừ chứng từ, bù trừ công nợ"). Nợ khó đòi: chưa làm.
@@ -930,7 +972,7 @@ Nguồn: ảnh MISA (tab Tổng quan tài chính, danh sách biểu đồ trong 
 
 ### Báo cáo → Bán hàng → Công nợ (10/12/2026, chờ duyệt)
 
-Đã dựng đủ 13 báo cáo theo ảnh MISA tại `/ban-hang/bao-cao` (và nút Báo cáo ở thanh trên), mã ở `features/reporting/reports`, số liệu giả ở `mocks/receivableLedger.ts` và `mocks/receivableReportsDb.ts`. Luồng: danh sách → hộp tham số (kỳ hoặc đến ngày, Thống kê theo, Nhóm KH, chọn khách; không chọn khách = tất cả) → kết quả có lọc theo cột, Xuất khẩu (CSV mở bằng Excel), In (A4 ngang, biên bản và thông báo mỗi khách một trang), bấm số chứng từ mở chứng từ gốc. Quyền xem theo "Công nợ phải thu".
+Đã dựng đủ 13 báo cáo theo ảnh MISA tại `/ban-hang/bao-cao` (và nút Báo cáo ở thanh trên), mã ở `features/reporting/reports`, số liệu giả ở `mocks/receivableLedger.ts` và `mocks/receivableReportsDb.ts`. Luồng: danh sách → hộp tham số (kỳ hoặc đến ngày, Thống kê theo, Nhóm KH, chọn khách; không chọn khách = tất cả) → kết quả có lọc theo cột, Xuất excel, In (A4 ngang, biên bản và thông báo mỗi khách một trang), bấm số chứng từ mở chứng từ gốc. Quyền xem theo "Công nợ phải thu".
 
 - Báo cáo dùng bảng HTML riêng, không dùng AG Grid (bản Community không nhóm hàng, và phải in được). Khi làm BE cần phân trang cho báo cáo lớn.
 - `[TỪ ẢNH]` Hóa đơn **không có hạn nợ** là một cột riêng, không tính quá hạn. Đã áp dụng cho cả trang Công nợ và Bàn làm việc (trước đó coi ngày chứng từ là hạn `[GIẢ ĐỊNH]`).
@@ -1029,7 +1071,7 @@ Nguồn: ảnh MISA (tab Tổng quan tài chính, danh sách biểu đồ trong 
 - Chưa có "Lấy dữ liệu từ báo cáo tài chính đã lập" (phần mềm chưa lưu báo cáo đã lập), ô "BCTC đã được kiểm toán" và "Ý kiến kiểm toán".
 - B09: mục II.1 trong PDF còn sót câu hướng dẫn cấu hình của MISA, thay bằng "Bắt đầu từ ngày 01/01 đến ngày 31/12". "Lĩnh vực kinh doanh" để trống, kế toán cho biết nội dung thì điền.
 - B09: chỉ tiêu nào sổ cái chưa tính được thì để trống, đủ dòng và cột như PDF.
-- Các báo cáo này mới có In (khổ dọc cho B01, B02, B03, B09), chưa có Xuất khẩu.
+- Các báo cáo này mới có In (khổ dọc cho B01, B02, B03, B09), chưa có Xuất excel.
 
 **Giới hạn**
 

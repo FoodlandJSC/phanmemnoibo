@@ -176,9 +176,9 @@ function ItemForm({ mode, source, onClose, onSaved, onSaveAndNew }: ItemFormModa
           </Form.Item>
         </Col>
         <Col span={10}>
-          <Form.Item label="ĐVT chính">
+          <Form.Item label="ĐVT chính" required>
             <Space.Compact block>
-              <Form.Item name="unit" noStyle>
+              <Form.Item name="unit" noStyle rules={[{ required: true, message: 'Chọn đơn vị tính chính' }]}>
                 <Select
                   allowClear
                   showSearch

@@ -10,7 +10,7 @@ export function useAccounts() {
 function useInvalidate() {
   const queryClient = useQueryClient();
   return () =>
-    Promise.all(['accounts', 'closing-accounts', 'auto-postings', 'default-accounts', 'fixed-asset-types'].map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
+    Promise.all(['accounts', 'closing-accounts', 'auto-postings', 'default-accounts'].map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
 }
 
 export function useSaveAccount() {

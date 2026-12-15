@@ -18,6 +18,7 @@ import {
 import { ToolTypeSelect } from '@/features/ccdc/tool-types';
 import { AccountSelect, useAccounts } from '@/features/catalog/accounts';
 import { useDepartments } from '@/features/catalog/departments';
+import { usePeriod } from '@/features/system/period';
 import { useExpenseItems } from '@/features/catalog/expense-items';
 import { DataGrid, EditableListGrid } from '@/shared/grid';
 import dayjs from '@/shared/lib/dayjs';
@@ -66,6 +67,7 @@ function ToolForm({ record, opening, onClose, onSaveAndNew }: { record?: Tool; o
   const expenseCodes = useMemo(() => (expenseItems.data ?? []).filter((x) => x.isActive).map((x) => x.code), [expenseItems.data]);
   const tools = useTools();
   const save = useSaveTool();
+  const period = usePeriod();
 
   const [usages, setUsages] = useState<ToolUsage[]>(record?.usages ?? []);
   const [allocations, setAllocations] = useState<ToolAllocation[]>(record?.allocations ?? []);
@@ -78,6 +80,10 @@ function ToolForm({ record, opening, onClose, onSaveAndNew }: { record?: Tool; o
     if (record || opening) return;
     void toolsApi.nextNo().then((voucherNo) => form.setFieldsValue({ voucherNo }));
   }, [record, opening, form]);
+  // Khai báo đầu kỳ: ngày ghi tăng mặc định là ngày số dư đầu kỳ (có thể đến sau lúc mở form).
+  useEffect(() => {
+    if (!record && opening && period.data) form.setFieldsValue({ recordDate: dayjs(period.data.openingDate) });
+  }, [record, opening, period.data, form]);
   const amount = Form.useWatch('amount', form) ?? record?.amount ?? 0;
   const openingAllocated = Form.useWatch('openingAllocated', form) ?? record?.openingAllocated ?? 0;
 

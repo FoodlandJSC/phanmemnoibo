@@ -8,7 +8,7 @@ import { loadEnv } from './config/env';
 
 async function bootstrap() {
   const env = loadEnv();
-  const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter({ trustProxy: true, bodyLimit: 5 * 1024 * 1024 }));
+  const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter({ trustProxy: true, bodyLimit: 20 * 1024 * 1024 }));
   await configureApp(app);
   app.enableShutdownHooks();
   await app.listen(env.PORT, '0.0.0.0');

@@ -17,9 +17,9 @@ import { buildGroupTree, flattenGroupTree, type TreeNode } from '@foodland/share
 import { DataGrid, inactiveColumn, useListGrid } from '@/shared/grid';
 import { useConfirmToggleActive } from '@/shared/hooks/useConfirmToggleActive';
 import { useHotkey } from '@/shared/hooks/useHotkey';
-import { downloadCsv } from '@/shared/lib/download';
 import { Toolbar, useAppApi, type ToolbarAction } from '@/shared/ui';
 import type { GroupFormState, GroupRecord } from './types';
+import { exportGrid } from '@/shared/grid/exportGrid';
 
 /** Dòng của lưới cây; dòng tổng ghim ở đáy có `totalLabel`. */
 type Row<G extends GroupRecord> = TreeNode<G> & { collapsed?: boolean; totalLabel?: string };
@@ -183,7 +183,7 @@ export function TreeCatalogPage<G extends GroupRecord>({
 
   const handleExport = () => {
     const api = apiRef.current;
-    if (api) downloadCsv(exportName, api.getDataAsCsv({ skipPinnedBottom: true }) ?? '');
+    if (api) exportGrid(api, exportName, title);
   };
 
   const notReady = () => message.info('Chức năng này chưa làm ở bước đầu.');
@@ -202,7 +202,7 @@ export function TreeCatalogPage<G extends GroupRecord>({
       onClick: () => setCollapsed(new Set(allCollapsed ? [] : parentIds)),
     },
     ...extraActions,
-    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất file CSV (mở được bằng Excel)', onClick: handleExport },
+    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất bảng đang hiện ra file Excel', onClick: handleExport },
     { key: 'clear-filter', label: 'Bỏ lọc cột', icon: <FilterOutlined />, onClick: () => apiRef.current?.setFilterModel(null) },
     { key: 'feedback', label: 'Góp ý', icon: <MessageOutlined />, onClick: notReady },
     { key: 'help', label: 'Giúp', icon: <QuestionCircleOutlined />, onClick: notReady },

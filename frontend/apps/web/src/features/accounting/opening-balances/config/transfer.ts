@@ -1,4 +1,5 @@
 import { uid, type AccountObjectKind, type BankOpeningRow, type OpeningOverview } from '@foodland/shared';
+import { excelNumber } from '@/shared/lib/excel';
 import { openingApi } from '../api/openingApi';
 import { KIND_TEXT } from './kinds';
 
@@ -38,10 +39,18 @@ export function currentLines(scope: BalanceScope, overview: OpeningOverview | un
   return overview.partners.filter((p) => p.kind === scope).map((p) => ({ accountNo: p.accountNo, ref: p.code, debit: p.debit, credit: p.credit }));
 }
 
-export const toCsv = (scope: BalanceScope, lines: BalanceLine[]) =>
-  [templateHeader(scope), ...lines.map((l) => (scope === 'accounts' ? [l.accountNo, l.debit, l.credit] : [l.accountNo, l.ref, l.debit, l.credit]))]
-    .map((row) => row.map((cell) => (/[";\n]/.test(String(cell)) ? `"${String(cell).replace(/"/g, '""')}"` : String(cell))).join(';'))
+export const templateRows = (scope: BalanceScope, lines: BalanceLine[]) =>
+  lines.map((l) => ({ cells: scope === 'accounts' ? [l.accountNo, excelNumber(l.debit), excelNumber(l.credit)] : [l.accountNo, l.ref, excelNumber(l.debit), excelNumber(l.credit)] }));
+
+/** Dòng đọc từ file Excel thành văn bản CSV, bắt đầu từ dòng tiêu đề "Số tài khoản" (bỏ tên bảng phía trên). */
+export function sheetToCsv(rows: string[][]) {
+  const start = Math.max(rows.findIndex((r) => r[0]?.trim().toLowerCase() === 'số tài khoản'), 0);
+  return rows
+    .slice(start)
+    .filter((r) => r.some((cell) => cell !== ''))
+    .map((row) => row.map((cell) => (/[";\n]/.test(cell) ? `"${cell.replace(/"/g, '""')}"` : cell)).join(';'))
     .join('\r\n');
+}
 
 /** Tách một dòng CSV theo dấu chấm phẩy hoặc phẩy, có hỗ trợ ngoặc kép. */
 function splitLine(line: string, separator: string): string[] {
@@ -80,7 +89,7 @@ export interface ParsedFile {
   errors: string[];
 }
 
-/** Đọc file CSV theo mẫu của tab; dòng đầu là tiêu đề. */
+/** Đọc nội dung CSV theo mẫu của tab; dòng đầu là tiêu đề. */
 export function parseFile(scope: BalanceScope, text: string): ParsedFile {
   const rows = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter((r) => r.trim() !== '');
   const separator = (rows[0] ?? '').split(';').length >= (rows[0] ?? '').split(',').length ? ';' : ',';
@@ -173,15 +182,4 @@ export async function applyLines(
     await openingApi.savePartners(scope, accountNo, rows);
   }
   return { applied, problems };
-}
-
-/**
- * "Dữ liệu năm trước" mô phỏng `[GIẢ ĐỊNH]`: chưa có dữ liệu năm trước thật nên số cuối kỳ năm trước lấy từ số dư đang có, điều
- * chỉnh nhẹ theo mã dòng (kế toán chốt sổ năm trước có chỉnh), làm tròn nghìn đồng.
- */
-export function previousYearOf(line: BalanceLine): BalanceLine {
-  const hash = [...lineKey(line)].reduce((sum, ch) => (sum * 31 + ch.charCodeAt(0)) % 9973, 7);
-  const factor = [0.94, 0.96, 0.97, 0.98, 1.02, 1.03, 1.05, 1.06][hash % 8]!;
-  const round = (value: number) => Math.round((value * factor) / 1000) * 1000;
-  return { ...line, debit: round(line.debit), credit: round(line.credit) };
 }

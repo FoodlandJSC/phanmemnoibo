@@ -16,13 +16,13 @@ import {
 } from '@foodland/shared';
 import { DataGrid, useListGrid } from '@/shared/grid';
 import { useHotkey } from '@/shared/hooks/useHotkey';
-import { downloadCsv } from '@/shared/lib/download';
 import { fmtDate, fmtNumber, ISO_DATE } from '@/shared/lib/format';
 import { getPeriodRange } from '@/shared/lib/period';
 import { PeriodFilterBar, Toolbar, useAppApi, type PeriodValue, type ToolbarAction } from '@/shared/ui';
 import { VoucherFormModal, type VoucherFormMode } from '../components/VoucherFormModal';
 import { goodsColumns, voucherTotalRow, type VoucherLineRow } from '../config/lineColumns';
 import { useDeletePurchaseVoucher, usePurchaseVoucher, usePurchaseVouchers } from '../hooks/usePurchaseVouchers';
+import { exportGrid } from '@/shared/grid/exportGrid';
 
 type Totals = { goods: number; discount: number; vat: number; stock: number; shipping: number; payable: number };
 type Row = PurchaseVoucher & { totalLabel?: string; totals?: Totals };
@@ -153,7 +153,7 @@ export function PurchaseVouchersPage() {
 
   const handleExport = () => {
     const api = apiRef.current;
-    if (api) downloadCsv('chung-tu-mua-hang', api.getDataAsCsv({ skipPinnedBottom: true }) ?? '');
+    if (api) exportGrid(api, 'chung-tu-mua-hang', 'Danh sách mua hàng');
   };
 
   const none = !selected;
@@ -162,7 +162,7 @@ export function PurchaseVouchersPage() {
     { key: 'view', label: 'Chi tiết', icon: <EyeOutlined />, disabled: none, onClick: () => open('view', selectedId) },
     { key: 'edit', label: 'Sửa', icon: <EditOutlined />, disabled: none, onClick: () => open('edit', selectedId) },
     { key: 'delete', label: 'Xóa', icon: <DeleteOutlined />, danger: true, disabled: none, onClick: handleDelete },
-    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất file CSV (mở được bằng Excel)', onClick: handleExport },
+    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất bảng đang hiện ra file Excel', onClick: handleExport },
     { key: 'clear-filter', label: 'Bỏ lọc cột', icon: <FilterOutlined />, onClick: () => apiRef.current?.setFilterModel(null) },
   ];
 

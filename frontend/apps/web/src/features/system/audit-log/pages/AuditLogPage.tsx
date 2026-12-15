@@ -9,22 +9,19 @@ import {
   SaveOutlined,
 } from '@ant-design/icons';
 import type { AuditEntry, AuditQuery } from '@foodland/shared';
-import type { ColDef, ProcessCellForExportParams } from 'ag-grid-community';
+import type { ColDef } from 'ag-grid-community';
 import { DataGrid, useListGrid } from '@/shared/grid';
-import { downloadCsv } from '@/shared/lib/download';
 import { getPeriodRange } from '@/shared/lib/period';
 import { Button, PeriodFilterBar, Toolbar, useAppApi, type PeriodValue, type ToolbarAction } from '@/shared/ui';
 import { EntryDetail } from '../components/EntryDetail';
-import { auditColumns, formatAt, type AuditRow } from '../config/columns';
+import { auditColumns, type AuditRow } from '../config/columns';
 import { readLogFile, saveLogFile } from '../config/logFile';
 import { useAuditLog } from '../hooks/useAuditLog';
+import { exportGrid } from '@/shared/grid/exportGrid';
 
 const GRID_DEFAULT_COL_DEF: ColDef = {};
 
 const toQuery = ({ from, to }: PeriodValue): AuditQuery => ({ from: from.format('YYYY-MM-DD'), to: to.format('YYYY-MM-DD') });
-
-const exportValue = (params: ProcessCellForExportParams) =>
-  params.column.getColId() === 'at' ? formatAt(params.value as string) : (params.value as string);
 
 const initialPeriod = (): PeriodValue => {
   const [from, to] = getPeriodRange('thisMonth');
@@ -78,10 +75,10 @@ export function AuditLogPage() {
       key: 'export',
       label: 'Xuất excel',
       icon: <FileExcelOutlined />,
-      title: 'Xuất file CSV (mở được bằng Excel)',
+      title: 'Xuất bảng đang hiện ra file Excel',
       onClick: () =>
         apiRef.current &&
-        downloadCsv('nhat-ky-truy-cap', apiRef.current.getDataAsCsv({ skipPinnedBottom: true, processCellCallback: exportValue }) ?? ''),
+        exportGrid(apiRef.current, 'nhat-ky-truy-cap', 'Nhật ký truy cập'),
     },
     { key: 'reload', label: 'Nạp', icon: <ReloadOutlined />, title: 'Tải lại danh sách', onClick: reload },
     { key: 'clear-filter', label: 'Bỏ lọc cột', icon: <FilterOutlined />, onClick: () => apiRef.current?.setFilterModel(null) },

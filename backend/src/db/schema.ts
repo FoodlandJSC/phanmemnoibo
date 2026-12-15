@@ -23,6 +23,9 @@ export type JsonPrimitive = boolean | number | string | null;
 
 export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
+/** Cột DATE: chuỗi 'YYYY-MM-DD'. */
+export type DateOnly = ColumnType<string, string, string>;
+
 export type Numeric = ColumnType<number, number | string, number | string>;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
@@ -30,24 +33,29 @@ export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 export interface Account {
   accountName: string;
   accountNo: string;
+  description: string | null;
   isActive: Generated<boolean>;
   parentNo: string | null;
+  profile: Generated<Json>;
 }
 
 export interface AccountObject {
   accountObjectId: Generated<Int8>;
   address: string | null;
   bankAccounts: Generated<Json>;
-  birthDate: Timestamp | null;
+  birthDate: DateOnly | null;
+  buyerId: Int8 | null;
   contactName: string | null;
   contactTitle: string | null;
+  createdDate: Generated<DateOnly>;
   defaultPaymentTerm: string | null;
   deliveryAddresses: Generated<Json>;
   department: string | null;
+  description: string | null;
   email: string | null;
   fax: string | null;
   groupCodes: Generated<string[]>;
-  idCardIssueDate: Timestamp | null;
+  idCardIssueDate: DateOnly | null;
   idCardIssuePlace: string | null;
   idCardNo: string | null;
   isActive: Generated<boolean>;
@@ -56,10 +64,15 @@ export interface AccountObject {
   isOrganization: Generated<boolean>;
   isVendor: Generated<boolean>;
   jobTitle: string | null;
+  maxDebtAmount: Generated<Numeric>;
   maxDebtDays: number | null;
   objectCode: string;
   objectName: string;
   phone: string | null;
+  profile: Generated<Json>;
+  province: string | null;
+  region: string | null;
+  salesPersonId: Int8 | null;
   taxCode: string | null;
   website: string | null;
 }
@@ -79,6 +92,7 @@ export interface AppUser {
   lastLoginAt: Timestamp | null;
   passwordHash: string;
   phone: string | null;
+  profile: Generated<Json>;
   roleCode: Generated<string>;
   status: Generated<number>;
   userCode: string;
@@ -102,18 +116,19 @@ export interface CashVoucher {
   accountObjectId: Int8 | null;
   address: string | null;
   attachmentCount: number | null;
-  cashBookDate: Timestamp | null;
+  cashBookDate: DateOnly | null;
   cashVoucherId: Generated<Int8>;
   createdAt: Generated<Timestamp>;
   createdBy: Int8 | null;
   cukcukDocNo: string | null;
   currencyCode: Generated<string>;
   description: string | null;
-  docDate: Timestamp;
+  docDate: DateOnly;
   docNo: string;
   docType: string;
   employeeId: Int8 | null;
   exchangeRate: Generated<Numeric>;
+  extra: Generated<Json>;
   fundId: Int8;
   isPosted: Generated<boolean>;
   modifiedAt: Timestamp | null;
@@ -121,7 +136,7 @@ export interface CashVoucher {
   objectName: string | null;
   personName: string | null;
   postedAt: Timestamp | null;
-  postingDate: Timestamp;
+  postingDate: DateOnly;
   reasonCode: string;
   referenceNote: string | null;
   rowVersion: Generated<number>;
@@ -146,7 +161,8 @@ export interface CashVoucherLine {
   discountAmountOc: Generated<Numeric>;
   discountRate: Generated<Numeric>;
   expenseItem: string | null;
-  invoiceDate: Timestamp | null;
+  extra: Generated<Json>;
+  invoiceDate: DateOnly | null;
   invoiceNo: string | null;
   lineId: Generated<Int8>;
   loanAgreementNo: string | null;
@@ -181,6 +197,19 @@ export interface CatalogEntry {
   sortOrder: Generated<number>;
 }
 
+export interface CollectionDrive {
+  createdAt: Generated<Timestamp>;
+  createdBy: Int8 | null;
+  driveId: Generated<Int8>;
+  fromDate: DateOnly;
+  name: string;
+  note: string | null;
+  targetAmount: Generated<Numeric>;
+  targetPercent: Generated<Numeric>;
+  toDate: DateOnly;
+  totalDebt: Generated<Numeric>;
+}
+
 export interface CustomerPrice {
   accountObjectId: Int8;
   itemId: Int8;
@@ -193,10 +222,67 @@ export interface CustomerPrice {
   updatedBy: Int8 | null;
 }
 
+export interface DebtNetting {
+  accountObjectId: Int8;
+  amount: Numeric;
+  createdAt: Generated<Timestamp>;
+  createdBy: Int8 | null;
+  description: string | null;
+  docDate: DateOnly;
+  nettingId: Generated<Int8>;
+  voucherNo: string;
+}
+
+export interface DebtNettingLine {
+  amount: Numeric;
+  docDate: DateOnly;
+  docId: string;
+  docKind: string;
+  docNo: Generated<string>;
+  invoiceNo: Generated<string>;
+  lineId: Generated<Int8>;
+  nettingId: Int8;
+  side: string;
+}
+
+export interface DebtOffset {
+  accountObjectId: Int8;
+  createdAt: Generated<Timestamp>;
+  createdBy: Int8 | null;
+  kind: string;
+  offsetDate: DateOnly;
+  offsetId: Generated<Int8>;
+}
+
+export interface DebtOffsetLine {
+  amount: Numeric;
+  debtDate: DateOnly;
+  debtDocId: string;
+  debtKind: string;
+  debtNo: Generated<string>;
+  invoiceNo: Generated<string>;
+  lineId: Generated<Int8>;
+  offsetId: Int8;
+  paymentDate: DateOnly;
+  paymentDocId: string;
+  paymentKind: string;
+  paymentNo: Generated<string>;
+}
+
+export interface DeliveryRecord {
+  confirmedBy: string | null;
+  deliveredAt: Timestamp | null;
+  deliverer: string;
+  note: string | null;
+  salesVoucherId: Int8;
+  shippedAt: Timestamp | null;
+  updatedAt: Generated<Timestamp>;
+}
+
 export interface ExchangeRate {
   buyRate: Numeric;
   currencyCode: string;
-  effectiveDate: Timestamp;
+  effectiveDate: DateOnly;
   note: string | null;
   sellRate: Numeric;
   updatedAt: Generated<Timestamp>;
@@ -213,6 +299,7 @@ export interface FundAccount {
   fundName: string;
   fundType: string;
   isActive: Generated<boolean>;
+  profile: Generated<Json>;
 }
 
 export interface GeneralLedger {
@@ -228,14 +315,14 @@ export interface GeneralLedger {
   debitFundId: Int8 | null;
   department: string | null;
   description: string | null;
-  docDate: Timestamp;
+  docDate: DateOnly;
   docNo: string;
   employeeId: Int8 | null;
   expenseItem: string | null;
   glId: Generated<Int8>;
   itemId: Int8 | null;
   loanAgreementNo: string | null;
-  postingDate: Timestamp;
+  postingDate: DateOnly;
   productionOrderNo: string | null;
   project: string | null;
   purchaseContractNo: string | null;
@@ -255,7 +342,7 @@ export interface Invoice {
   createdAt: Generated<Timestamp>;
   createdBy: Int8 | null;
   direction: string;
-  invoiceDate: Timestamp | null;
+  invoiceDate: DateOnly | null;
   invoiceForm: string | null;
   invoiceId: Generated<Int8>;
   invoiceNo: string | null;
@@ -282,6 +369,7 @@ export interface Item {
   expenseAccount: string | null;
   expiryWarningDays: number | null;
   exportTaxRate: Numeric | null;
+  imageData: string | null;
   imagePath: string | null;
   importTaxRate: Numeric | null;
   inventoryAccount: string | null;
@@ -292,6 +380,7 @@ export interface Item {
   itemType: Generated<number>;
   mainUnit: string;
   minStockQuantity: Numeric | null;
+  profile: Generated<Json>;
   purchaseDiscountRate: Numeric | null;
   revenueAccount: string | null;
   salesAllowanceAccount: string | null;
@@ -344,15 +433,19 @@ export interface PurchaseOrder {
   address: string | null;
   createdAt: Generated<Timestamp>;
   createdBy: Int8 | null;
+  creditDays: number | null;
+  cukcukNo: string | null;
   currencyCode: Generated<string>;
+  deliveryPlace: string | null;
   description: string | null;
   employeeId: Int8 | null;
   exchangeRate: Generated<Numeric>;
-  expectedDate: Timestamp | null;
+  expectedDate: DateOnly | null;
   modifiedAt: Timestamp | null;
   modifiedBy: Int8 | null;
-  orderDate: Timestamp;
+  orderDate: DateOnly;
   orderNo: string;
+  otherTerms: string | null;
   paymentTerm: string | null;
   purchaseOrderId: Generated<Int8>;
   status: Generated<number>;
@@ -374,7 +467,7 @@ export interface PurchaseOrderLine {
   discountAmount: Generated<Numeric>;
   discountAmountOc: Generated<Numeric>;
   discountRate: Generated<Numeric>;
-  expectedDate: Timestamp | null;
+  expectedDate: DateOnly | null;
   itemId: Int8;
   itemName: string;
   lineId: Generated<Int8>;
@@ -382,6 +475,7 @@ export interface PurchaseOrderLine {
   purchaseOrderId: Int8;
   quantity: Numeric;
   sortOrder: number;
+  specCode: string | null;
   unit: string;
   unitPriceOc: Generated<Numeric>;
   vatAmount: Generated<Numeric>;
@@ -398,11 +492,12 @@ export interface PurchaseReturn {
   createdBy: Int8 | null;
   currencyCode: Generated<string>;
   description: string | null;
-  docDate: Timestamp | null;
+  docDate: DateOnly | null;
   docNo: string | null;
   docType: string | null;
   employeeId: Int8 | null;
   exchangeRate: Generated<Numeric>;
+  extra: Generated<Json>;
   fundId: Int8 | null;
   isPosted: Generated<boolean>;
   isStockOut: Generated<boolean>;
@@ -411,7 +506,7 @@ export interface PurchaseReturn {
   personAddress: string | null;
   personName: string | null;
   postedAt: Timestamp | null;
-  postingDate: Timestamp | null;
+  postingDate: DateOnly | null;
   purchaseReturnId: Generated<Int8>;
   purchaseVoucherId: Int8 | null;
   referenceNote: string | null;
@@ -434,6 +529,7 @@ export interface PurchaseReturnLine {
   creditAccount: string;
   debitAccount: string;
   department: string | null;
+  extra: Generated<Json>;
   itemId: Int8;
   itemName: string;
   lineId: Generated<Int8>;
@@ -464,17 +560,19 @@ export interface PurchaseVoucher {
   createdAt: Generated<Timestamp>;
   createdBy: Int8 | null;
   currencyCode: Generated<string>;
-  customsDeclarationDate: Timestamp | null;
+  customsDeclarationDate: DateOnly | null;
   customsDeclarationNo: string | null;
   customsExchangeRate: Numeric | null;
+  delivererName: string | null;
   description: string | null;
-  docDate: Timestamp | null;
+  docDate: DateOnly | null;
   docNo: string | null;
   docType: string | null;
-  dueDate: Timestamp | null;
+  dueDate: DateOnly | null;
   dueDays: number | null;
   employeeId: Int8 | null;
   exchangeRate: Generated<Numeric>;
+  extra: Generated<Json>;
   fundId: Int8 | null;
   invoiceReceiptType: Generated<number>;
   isImport: Generated<boolean | null>;
@@ -489,11 +587,13 @@ export interface PurchaseVoucher {
   personAddress: string | null;
   personName: string | null;
   postedAt: Timestamp | null;
-  postingDate: Timestamp | null;
+  postingDate: DateOnly | null;
   purchaseInvoiceId: Int8 | null;
   purchaseVoucherId: Generated<Int8>;
   referenceNote: string | null;
   rowVersion: Generated<number>;
+  shippingFee: Generated<Numeric>;
+  shippingPayee: Generated<string>;
   taxCode: string | null;
   totalAmount: Generated<Numeric>;
   totalAmountOc: Generated<Numeric>;
@@ -510,6 +610,9 @@ export interface PurchaseVoucher {
   totalVatOc: Generated<Numeric>;
   vendorBankAccount: string | null;
   vendorName: string | null;
+  voucherDate: DateOnly | null;
+  voucherNo: string | null;
+  voucherPostingDate: DateOnly | null;
 }
 
 export interface PurchaseVoucherLine {
@@ -524,6 +627,7 @@ export interface PurchaseVoucherLine {
   discountAmountOc: Generated<Numeric>;
   discountRate: Generated<Numeric>;
   expenseItem: string | null;
+  extra: Generated<Json>;
   importTaxAccount: string | null;
   importTaxAmount: Generated<Numeric>;
   importTaxBase: Generated<Numeric>;
@@ -544,6 +648,7 @@ export interface PurchaseVoucherLine {
   quantity: Generated<Numeric>;
   salesContractNo: string | null;
   salesOrderId: Int8 | null;
+  shippingAmount: Generated<Numeric>;
   sortOrder: number;
   specialTaxAccount: string | null;
   specialTaxAmount: Generated<Numeric>;
@@ -577,9 +682,10 @@ export interface Quotation {
   exchangeRate: Generated<Numeric>;
   modifiedAt: Timestamp | null;
   modifiedBy: Int8 | null;
-  quotationDate: Timestamp;
+  quotationDate: DateOnly;
   quotationId: Generated<Int8>;
   quotationNo: string;
+  referenceNote: string | null;
   taxCode: string | null;
   totalAmount: Generated<Numeric>;
   totalAmountOc: Generated<Numeric>;
@@ -589,7 +695,7 @@ export interface Quotation {
   totalPaymentOc: Generated<Numeric>;
   totalVat: Generated<Numeric>;
   totalVatOc: Generated<Numeric>;
-  validUntil: Timestamp | null;
+  validUntil: DateOnly | null;
 }
 
 export interface QuotationLine {
@@ -598,6 +704,7 @@ export interface QuotationLine {
   discountAmount: Generated<Numeric>;
   discountAmountOc: Generated<Numeric>;
   discountRate: Generated<Numeric>;
+  isPromotion: Generated<boolean>;
   itemId: Int8;
   itemName: string;
   lineId: Generated<Int8>;
@@ -632,13 +739,14 @@ export interface SalesOrder {
   currencyCode: Generated<string>;
   customerName: string | null;
   deliveryAddress: string | null;
-  deliveryDate: Timestamp | null;
+  deliveryDate: DateOnly | null;
   description: string | null;
   employeeId: Int8 | null;
   exchangeRate: Generated<Numeric>;
+  extra: Generated<Json>;
   modifiedAt: Timestamp | null;
   modifiedBy: Int8 | null;
-  orderDate: Timestamp;
+  orderDate: DateOnly;
   orderNo: string;
   paymentTerm: string | null;
   quotationId: Int8 | null;
@@ -658,10 +766,11 @@ export interface SalesOrder {
 export interface SalesOrderLine {
   amount: Generated<Numeric>;
   amountOc: Generated<Numeric>;
-  deliveryDate: Timestamp | null;
+  deliveryDate: DateOnly | null;
   discountAmount: Generated<Numeric>;
   discountAmountOc: Generated<Numeric>;
   discountRate: Generated<Numeric>;
+  extra: Generated<Json>;
   itemId: Int8;
   itemName: string;
   lineId: Generated<Int8>;
@@ -689,11 +798,12 @@ export interface SalesReturn {
   currencyCode: Generated<string>;
   customerName: string | null;
   description: string | null;
-  docDate: Timestamp | null;
+  docDate: DateOnly | null;
   docNo: string | null;
   docType: string | null;
   employeeId: Int8 | null;
   exchangeRate: Generated<Numeric>;
+  extra: Generated<Json>;
   fundId: Int8 | null;
   isPosted: Generated<boolean>;
   isStockIn: Generated<boolean>;
@@ -702,7 +812,7 @@ export interface SalesReturn {
   personAddress: string | null;
   personName: string | null;
   postedAt: Timestamp | null;
-  postingDate: Timestamp | null;
+  postingDate: DateOnly | null;
   receiptPriceMethod: Generated<number>;
   referenceNote: string | null;
   returnInvoiceId: Int8 | null;
@@ -732,6 +842,7 @@ export interface SalesReturnLine {
   discountAmount: Generated<Numeric>;
   discountAmountOc: Generated<Numeric>;
   discountRate: Generated<Numeric>;
+  extra: Generated<Json>;
   itemId: Int8;
   itemName: string;
   lineId: Generated<Int8>;
@@ -759,19 +870,21 @@ export interface SalesVoucher {
   address: string | null;
   attachmentCount: number | null;
   businessType: Generated<number>;
+  cashNo: string | null;
   contactName: string | null;
   createdAt: Generated<Timestamp>;
   createdBy: Int8 | null;
   currencyCode: Generated<string>;
   customerName: string | null;
   description: string | null;
-  docDate: Timestamp | null;
+  docDate: DateOnly | null;
   docNo: string | null;
   docType: string | null;
-  dueDate: Timestamp | null;
+  dueDate: DateOnly | null;
   dueDays: number | null;
   employeeId: Int8 | null;
   exchangeRate: Generated<Numeric>;
+  extra: Generated<Json>;
   fundId: Int8 | null;
   invoiceId: Int8 | null;
   isInvoiced: Generated<boolean>;
@@ -786,7 +899,7 @@ export interface SalesVoucher {
   personAddress: string | null;
   personName: string | null;
   postedAt: Timestamp | null;
-  postingDate: Timestamp | null;
+  postingDate: DateOnly | null;
   referenceNote: string | null;
   rowVersion: Generated<number>;
   salesVoucherId: Generated<Int8>;
@@ -799,6 +912,7 @@ export interface SalesVoucher {
   totalPaymentOc: Generated<Numeric>;
   totalVat: Generated<Numeric>;
   totalVatOc: Generated<Numeric>;
+  voucherNo: string | null;
 }
 
 export interface SalesVoucherLine {
@@ -811,6 +925,7 @@ export interface SalesVoucherLine {
   discountAmount: Generated<Numeric>;
   discountAmountOc: Generated<Numeric>;
   discountRate: Generated<Numeric>;
+  extra: Generated<Json>;
   isPromotion: Generated<boolean>;
   itemId: Int8;
   itemName: string;
@@ -852,16 +967,17 @@ export interface StockIssue {
   deliveryAddress: string | null;
   departmentText: string | null;
   description: string | null;
-  docDate: Timestamp;
+  docDate: DateOnly;
   docNo: string;
   employeeId: Int8 | null;
+  extra: Generated<Json>;
   isPosted: Generated<boolean>;
   issueType: number;
   modifiedAt: Timestamp | null;
   modifiedBy: Int8 | null;
   objectName: string | null;
   postedAt: Timestamp | null;
-  postingDate: Timestamp;
+  postingDate: DateOnly;
   productionOrderNo: string | null;
   purchaseReturnId: Int8 | null;
   receiverName: string | null;
@@ -894,7 +1010,8 @@ export interface StockIssueLine {
   debitAccount: string;
   department: string | null;
   expenseItem: string | null;
-  expiryDate: Timestamp | null;
+  expiryDate: DateOnly | null;
+  extra: Generated<Json>;
   isWaitingStock: Generated<boolean>;
   itemId: Int8;
   itemName: string;
@@ -930,15 +1047,16 @@ export interface StockReceipt {
   createdBy: Int8 | null;
   delivererName: string | null;
   description: string | null;
-  docDate: Timestamp;
+  docDate: DateOnly;
   docNo: string;
   employeeId: Int8 | null;
+  extra: Generated<Json>;
   isPosted: Generated<boolean>;
   modifiedAt: Timestamp | null;
   modifiedBy: Int8 | null;
   objectName: string | null;
   postedAt: Timestamp | null;
-  postingDate: Timestamp;
+  postingDate: DateOnly;
   productionOrderNo: string | null;
   purchaseVoucherId: Int8 | null;
   receiptType: number;
@@ -960,7 +1078,8 @@ export interface StockReceiptLine {
   debitAccount: string;
   department: string | null;
   expenseItem: string | null;
-  expiryDate: Timestamp | null;
+  expiryDate: DateOnly | null;
+  extra: Generated<Json>;
   itemId: Int8;
   itemName: string;
   lineId: Generated<Int8>;
@@ -983,6 +1102,7 @@ export interface StockReceiptLine {
   transferIssueLineId: Int8 | null;
   unit: string;
   unitCost: Generated<Numeric>;
+  vatAmount: Generated<number>;
   warehouseId: Int8;
 }
 
@@ -991,9 +1111,9 @@ export interface Stocktake {
   adjustVoucherId: Int8 | null;
   bookBalance: Numeric | null;
   conclusion: string | null;
-  countDate: Timestamp;
+  countDate: DateOnly;
   countTime: string | null;
-  countToDate: Timestamp;
+  countToDate: DateOnly;
   createdAt: Generated<Timestamp>;
   createdBy: Int8 | null;
   currencyCode: Generated<string>;
@@ -1050,7 +1170,7 @@ export interface Tool {
   periods: Generated<number>;
   quantity: Numeric;
   reason: string | null;
-  recordDate: Timestamp;
+  recordDate: DateOnly;
   sources: Generated<Json>;
   stopAllocation: Generated<boolean>;
   toolCode: string;
@@ -1075,7 +1195,7 @@ export interface ToolAllocationVoucher {
   createdBy: Int8 | null;
   description: string | null;
   distributions: Generated<Json>;
-  docDate: Timestamp;
+  docDate: DateOnly;
   docNo: string;
   isPosted: Generated<boolean>;
   modifiedAt: Timestamp | null;
@@ -1083,7 +1203,7 @@ export interface ToolAllocationVoucher {
   periodMonth: number;
   periodYear: number;
   postedAt: Timestamp | null;
-  postingDate: Timestamp;
+  postingDate: DateOnly;
   referenceNote: string | null;
   voucherId: Generated<Int8>;
 }
@@ -1092,7 +1212,7 @@ export interface ToolDecrease {
   createdAt: Generated<Timestamp>;
   createdBy: Int8 | null;
   decreaseId: Generated<Int8>;
-  docDate: Timestamp;
+  docDate: DateOnly;
   docNo: string;
   modifiedAt: Timestamp | null;
   modifiedBy: Int8 | null;
@@ -1109,6 +1229,17 @@ export interface ToolDecreaseLine {
   quantityInUse: Generated<Numeric>;
   remainingValue: Generated<Numeric>;
   toolId: Int8;
+}
+
+export interface UserSession {
+  computer: string | null;
+  createdAt: Generated<Timestamp>;
+  expiresAt: Timestamp;
+  ip: string | null;
+  os: string | null;
+  revokedAt: Timestamp | null;
+  sessionId: Generated<string>;
+  userId: Int8;
 }
 
 export interface VCustomerDebt {
@@ -1284,7 +1415,13 @@ export interface DB {
   cashVoucher: CashVoucher;
   cashVoucherLine: CashVoucherLine;
   catalogEntry: CatalogEntry;
+  collectionDrive: CollectionDrive;
   customerPrice: CustomerPrice;
+  debtNetting: DebtNetting;
+  debtNettingLine: DebtNettingLine;
+  debtOffset: DebtOffset;
+  debtOffsetLine: DebtOffsetLine;
+  deliveryRecord: DeliveryRecord;
   exchangeRate: ExchangeRate;
   fundAccount: FundAccount;
   generalLedger: GeneralLedger;
@@ -1322,6 +1459,7 @@ export interface DB {
   toolAllocationVoucher: ToolAllocationVoucher;
   toolDecrease: ToolDecrease;
   toolDecreaseLine: ToolDecreaseLine;
+  userSession: UserSession;
   vCustomerDebt: VCustomerDebt;
   vDebtLedger: VDebtLedger;
   vFundBalance: VFundBalance;

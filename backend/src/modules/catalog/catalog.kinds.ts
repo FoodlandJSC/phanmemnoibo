@@ -1,3 +1,4 @@
+import { sql } from 'kysely';
 import { z } from 'zod';
 import type { FunctionKey } from '@foodland/shared';
 import { badRequest } from '@/common/errors';
@@ -46,6 +47,13 @@ export interface KindSpec<I extends object = any> {
   protect?: (row: CatalogRow) => string | null;
   /** Nhãn các thuộc tính trong `attrs` để ghi nhật ký. */
   attrLabels?: Record<string, string>;
+  /**
+   * Nhóm có thành viên: bảng khác giữ mã nhóm trong một cột mảng (account_object.group_codes, item.category_codes).
+   * Input có `memberIds` (id thành viên); lưu nhóm thì đặt lại cột mảng của các thành viên.
+   */
+  members?: { table: string; idColumn: string; column: string };
+  /** Chỗ khác ngoài cột mã thường dùng (ví dụ trong JSONB): câu SELECT trả dòng nếu mã đang được dùng. */
+  usageSql?: (code: string) => ReturnType<typeof sql>;
 }
 
 const attrsOf = (row: CatalogRow) => (row.attrs ?? {}) as Record<string, any>;
@@ -58,7 +66,7 @@ const isActive = z.boolean().default(true);
 const money = (label: string) => z.number({ error: `${label} phải là số.` }).min(0, `${label} không được âm.`).max(1e15);
 
 /** Phần chung của danh mục dạng cây: mã, tên, mô tả, thuộc, ngừng theo dõi. */
-function treeSpec<I extends { code: string; name: string; description: string; parentId: string | null; isActive: boolean }>(
+function treeSpec<I extends { code: string; name: string; description?: string; parentId: string | null; isActive: boolean }>(
   base: Pick<KindSpec<I>, 'slug' | 'label' | 'fn' | 'schema' | 'usageColumns' | 'codeLabel'> & Partial<KindSpec<I>> & { dbKind: string },
 ): KindSpec<I> {
   const { dbKind, ...rest } = base;
@@ -166,6 +174,18 @@ const statSpec = treeSpec<z.infer<typeof statSchema>>({
   codeLabel: 'Mã thống kê',
 });
 
+/* ---------- Loại công cụ dụng cụ ---------- */
+const toolTypeSchema = z.object(treeFields('Mã loại'));
+const toolTypeSpec = treeSpec<z.infer<typeof toolTypeSchema>>({
+  slug: 'tool-types',
+  label: 'Loại công cụ dụng cụ',
+  fn: 'tools',
+  dbKind: 'TOOL_TYPE',
+  schema: toolTypeSchema,
+  usageColumns: ['tool_type'],
+  codeLabel: 'Mã loại',
+});
+
 /* ---------- Mục thu/chi: hai kind, chung một danh sách và một không gian mã ---------- */
 const cashFlowSchema = z.object({ ...treeFields('Mã mục thu/chi'), kind: z.enum(['receipt', 'payment'], { error: 'Chọn mục thu hoặc mục chi.' }), recurring: z.boolean().default(false) });
 const CASH_FLOW_KIND = { receipt: 'CASH_FLOW_RECEIPT', payment: 'CASH_FLOW_PAYMENT' } as const;
@@ -262,6 +282,35 @@ const departmentSpec = treeSpec<z.infer<typeof departmentSchema>>({
   attrLabels: { level: 'Cấp tổ chức', salaryExpenseAccount: 'TK chi phí lương' },
 });
 
+/* ---------- Nhóm khách hàng, nhà cung cấp; nhóm vật tư (cây, có thành viên) ---------- */
+const memberIds = z.array(z.string().regex(/^\d+$/, 'Mã thành viên không hợp lệ.')).optional();
+const partnerGroupSchema = z.object({ ...treeFields('Mã nhóm'), memberIds });
+const partnerGroupSpec = treeSpec<z.infer<typeof partnerGroupSchema>>({
+  slug: 'partner-groups',
+  label: 'Nhóm khách hàng, nhà cung cấp',
+  fn: 'customers',
+  dbKind: 'PARTNER_GROUP',
+  schema: partnerGroupSchema,
+  usageColumns: [],
+  codeLabel: 'Mã nhóm',
+  rename: 'cascade',
+  members: { table: 'account_object', idColumn: 'account_object_id', column: 'group_codes' },
+});
+const itemCategorySchema = z.object({ code: code('Mã nhóm'), name: name('Tên nhóm'), parentId, isActive, memberIds });
+const itemCategorySpec = treeSpec<z.infer<typeof itemCategorySchema>>({
+  slug: 'item-categories',
+  label: 'Nhóm vật tư, hàng hóa, dịch vụ',
+  fn: 'items',
+  dbKind: 'ITEM_CATEGORY',
+  schema: itemCategorySchema,
+  usageColumns: [],
+  codeLabel: 'Mã nhóm',
+  rename: 'cascade',
+  members: { table: 'item', idColumn: 'item_id', column: 'category_codes' },
+  rowOf: (input) => ({ name: input.name, description: null, parentCode: input.parentId, attrs: {} }),
+  dtoOf: (row) => ({ id: row.code, code: row.code, name: row.name, parentId: row.parentCode, isActive: row.isActive }),
+});
+
 /* ---------- Biểu thuế tiêu thụ đặc biệt, thuế tài nguyên ---------- */
 const taxSchema = z.object({
   ...treeFields('Mã'),
@@ -333,8 +382,8 @@ const bankSpec: KindSpec<z.infer<typeof bankSchema>> = {
     logo: String(attrsOf(row).logo ?? ''),
     isActive: row.isActive,
   }),
-  // [GIẢ ĐỊNH] Tài khoản ngân hàng lưu tên ngân hàng dạng chữ tự do nên chưa kiểm tra "đang được dùng".
   usageColumns: [],
+  usageSql: (code) => sql`SELECT 1 FROM fund_account WHERE profile->>'bankId' = ${code} LIMIT 1`,
   tree: false,
   rename: 'block',
   codeLabel: 'Tên viết tắt',
@@ -346,6 +395,7 @@ export const KIND_SPECS: KindSpec[] = [
   paymentTermSpec,
   expenseSpec,
   statSpec,
+  toolTypeSpec,
   cashFlowSpec,
   invoiceTemplateSpec,
   paymentFormSpec,
@@ -353,6 +403,8 @@ export const KIND_SPECS: KindSpec[] = [
   taxSpec('special-taxes', 'Biểu thuế tiêu thụ đặc biệt', 'TAX_SPECIAL'),
   taxSpec('resource-taxes', 'Biểu thuế tài nguyên', 'TAX_RESOURCE'),
   bankSpec,
+  partnerGroupSpec,
+  itemCategorySpec,
 ];
 
 export const specOf = (slug: string): KindSpec | undefined => KIND_SPECS.find((spec) => spec.slug === slug);

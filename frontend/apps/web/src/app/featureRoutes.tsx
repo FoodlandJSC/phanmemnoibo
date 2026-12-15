@@ -17,7 +17,6 @@ import { DefaultAccountsPage } from '@/features/catalog/default-accounts';
 import { DepartmentsPage } from '@/features/catalog/departments';
 import { EmployeesPage } from '@/features/catalog/employees';
 import { ExpenseItemsPage } from '@/features/catalog/expense-items';
-import { FixedAssetTypesPage } from '@/features/catalog/fixed-asset-types';
 import { ItemCategoriesPage } from '@/features/catalog/item-categories';
 import { ItemsPage } from '@/features/catalog/items';
 import { PartnerGroupsPage } from '@/features/catalog/partner-groups';
@@ -50,6 +49,7 @@ import { PurchaseVouchersPage } from '@/features/purchasing/purchase-vouchers';
 import { SalesVouchersPage } from '@/features/sales/sales-vouchers';
 import { AccountPage } from '@/features/system/account';
 import { AuditLogPage } from '@/features/system/audit-log';
+import { PeriodPage } from '@/features/system/period';
 import { UsersPage } from '@/features/system/users';
 import { COMPANY_NAME } from './config';
 import { RolesRoute } from './pages/RolesRoute';
@@ -64,6 +64,7 @@ export const featureRoutes: Record<string, ReactElement> = {
   '/tai-khoan': <AccountPage />,
   '/he-thong/quan-ly-nguoi-dung': <UsersPage />,
   '/he-thong/vai-tro-va-quyen': <RolesRoute />,
+  '/he-thong/khoa-so': <PeriodPage />,
   '/he-thong/nhat-ky-truy-cap': <AuditLogPage />,
   '/giao-nhan/don-di': <ShipmentsPage />,
   '/giao-nhan/hang-ve': <ArrivalsPage />,
@@ -115,7 +116,6 @@ export const featureRoutes: Record<string, ReactElement> = {
   '/danh-muc/tai-khoan-ngam-dinh': <DefaultAccountsPage />,
   '/danh-muc/dinh-khoan-tu-dong': <AutoPostingsPage />,
   '/danh-muc/khoan-muc-chi-phi': <ExpenseItemsPage />,
-  '/danh-muc/loai-tai-san-co-dinh': <FixedAssetTypesPage />,
   '/danh-muc/ngan-hang': <BanksPage />,
   '/danh-muc/tai-khoan-ngan-hang': <BankAccountsPage />,
   '/danh-muc/dieu-khoan-thanh-toan': <PaymentTermsPage />,

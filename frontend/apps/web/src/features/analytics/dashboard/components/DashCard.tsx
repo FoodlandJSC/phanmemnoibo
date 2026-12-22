@@ -6,13 +6,15 @@ interface DashCardProps {
   /** Trang xem chi tiết; bỏ trống khi người dùng không vào được. */
   to?: string | undefined;
   note?: ReactNode;
+  /** Chiếm cả hàng (hai cột). */
+  wide?: boolean;
   children: ReactNode;
 }
 
 /** Một khung trên Bàn làm việc. */
-export function DashCard({ title, to, note, children }: DashCardProps) {
+export function DashCard({ title, to, note, wide, children }: DashCardProps) {
   return (
-    <section className="dash-card">
+    <section className={wide ? 'dash-card dash-card-wide' : 'dash-card'}>
       <header>
         <h3>{title}</h3>
         {note && <small>{note}</small>}

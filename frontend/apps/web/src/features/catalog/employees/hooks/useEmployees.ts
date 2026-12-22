@@ -23,3 +23,12 @@ export function useDeleteEmployee() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['account-objects'] }),
   });
 }
+
+/** Gán khách cho nhân viên chăm sóc; khách hàng và nhân viên cùng nạp lại. */
+export function useAssignCustomers(employeeId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { add?: string[]; remove?: string[] }) => employeesApi.assignCustomers(employeeId, input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['account-objects'] }),
+  });
+}

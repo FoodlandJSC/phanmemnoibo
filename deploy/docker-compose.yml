@@ -8,6 +8,13 @@ x-api-env: &api-env
   JWT_SECRET: ${JWT_SECRET:?Đặt JWT_SECRET trong .env}
   COOKIE_SECURE: ${COOKIE_SECURE:-}
   SESSION_HOURS: ${SESSION_HOURS:-12}
+  # Gửi email mã xác thực 2 yếu tố (bỏ trống thì không bật được 2 yếu tố)
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_SECURE: ${SMTP_SECURE:-}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASS: ${SMTP_PASS:-}
+  MAIL_FROM: ${MAIL_FROM:-Foodland <no-reply@localhost>}
   SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:?Đặt SEED_ADMIN_EMAIL trong .env}
   SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?Đặt SEED_ADMIN_PASSWORD trong .env}
 

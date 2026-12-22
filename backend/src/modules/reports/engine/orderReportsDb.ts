@@ -33,7 +33,7 @@ const valueOf = (line: SalesOrderLineInput) => computeSalesOrderTotals([line]).p
 function fulfil(order: StoredSalesOrder, sales: SaleLine[]) {
   return order.lines.map((line) => {
     const deliveries = sales.filter((s) => !s.isReturn && s.salesOrderLineId === line.id);
-    const delivered = round(sum(deliveries, (s) => s.quantity));
+    const delivered = round((line.deliveredBefore ?? 0) + sum(deliveries, (s) => s.quantity));
     const value = valueOf(line);
     // Doanh số đã thực hiện lấy theo tỷ lệ số đã giao trên giá trị dòng đơn.
     const doneValue = line.quantity ? Math.round((value * Math.min(delivered, line.quantity)) / line.quantity) : 0;
@@ -326,7 +326,7 @@ function stock(ctx: ReportContext): ReportResult {
   const incoming = purchaseStore.orders
     .filter((o) => o.orderDate <= to)
     .flatMap((o) => {
-      const lines = o.lines.map((l) => ({ ...l, receivedQuantity: sum(received.get(l.id) ?? [], (r) => r.quantity) }));
+      const lines = o.lines.map((l) => ({ ...l, receivedQuantity: (l.receivedBefore ?? 0) + sum(received.get(l.id) ?? [], (r) => r.quantity) }));
       const status = resolvePurchaseOrderStatus(o.manualStatus, lines);
       return status === 'pending' || status === 'inProgress' ? lines : [];
     });

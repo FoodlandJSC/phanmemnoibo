@@ -111,8 +111,10 @@ export interface Item {
   specCodes: SpecCode[];
   /* Tab Đặc tính, hình ảnh */
   features: string;
-  /** Ảnh dạng data URL (backend thật sẽ lưu file). */
-  image: string;
+  /** Ảnh dạng data URL. Danh sách không kèm ảnh (xem `hasImage`); gửi lên `undefined` = giữ ảnh đang có, '' = xóa ảnh. */
+  image?: string;
+  /** Máy chủ báo vật tư đang có ảnh. */
+  hasImage?: boolean;
   /** false = "Ngừng theo dõi". */
   isActive: boolean;
 }

@@ -1,5 +1,5 @@
 /** Phiếu thu, phiếu chi tiền mặt (Quỹ → Thu/chi tiền), trường theo ảnh MISA. */
-import type { ID, ISODate } from './common';
+import type { ID, ISODate, Authored } from './common';
 import { uid } from './id';
 
 export type CashKind = 'receipt' | 'payment';
@@ -143,7 +143,7 @@ export interface CashSettlement {
   discount: number;
 }
 
-export interface CashVoucher {
+export interface CashVoucher extends Authored {
   id: ID;
   kind: CashKind;
   /** Tiền mặt hay tiền gửi. */
@@ -234,7 +234,7 @@ export const emptyCashVoucherExtras = (): Pick<CashVoucher, 'bankPayMethod' | 'r
 export const cashTotalOf = (lines: Pick<CashLine, 'amount'>[]) => lines.reduce((sum, l) => sum + (Number(l.amount) || 0), 0);
 
 /** Dòng ở danh sách: phiếu lập ở Quỹ, và phiếu sinh kèm từ chứng từ bán, mua, hàng trả lại. */
-export interface CashListRow {
+export interface CashListRow extends Authored {
   id: ID;
   /** 'cash': phiếu lập ở Quỹ; còn lại mở bằng form của chứng từ sinh ra phiếu. */
   source: 'cash' | 'bankTransfer' | 'salesVoucher' | 'purchaseVoucher' | 'salesReturn' | 'purchaseReturn';

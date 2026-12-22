@@ -88,4 +88,24 @@ describe('chứng từ mua hàng', () => {
     expect((await api.del(`/purchase-vouchers/${target.id}`)).status).toBe(204);
     expect(((await api.get('/stock/lots?itemCode=VT1')).body as { receiptNo: string }[]).filter((l) => l.receiptNo === 'NK021001')).toHaveLength(0);
   });
+
+  it('các ô đánh dấu * không được để trống: NV mua hàng, người giao hàng, điều khoản, số ngày nợ, hạn thanh toán', async () => {
+    const api = await login();
+    const emp = await api.post('/objects', { code: 'NV901', name: 'NV mua', isEmployee: true });
+    const full = voucher({ voucherNo: 'NK029001', buyerId: emp.body.id, deliverer: 'Tài xế', paymentTerm: 'NET30', creditDays: 30, dueDate: '2026-01-01' });
+    const reject = async (over: Record<string, unknown>, text: string) => {
+      const res = await api.postRaw('/purchase-vouchers', { ...full, ...over });
+      expect(res.status, text).toBe(400);
+      expect(res.body.message).toContain(text);
+    };
+    await reject({ buyerId: null }, 'NV mua hàng');
+    await reject({ deliverer: '  ' }, 'người giao hàng');
+    await reject({ paymentTerm: null }, 'điều khoản');
+    await reject({ creditDays: null }, 'số ngày được nợ');
+    await reject({ dueDate: null }, 'hạn thanh toán');
+    expect((await api.postRaw('/purchase-vouchers', full)).status).toBe(201);
+    // Đã trả tiền ngay thì không cần điều khoản; mua không qua kho thì không cần người giao.
+    const direct = await api.postRaw('/purchase-vouchers', voucher({ type: 'direct', voucherNo: 'MH029001', isPaid: true, cashNo: 'PC039001', cashPostingDate: '2026-12-02', cashDate: '2026-12-02', buyerId: emp.body.id, lines: [line({ warehouseCode: '' })] }));
+    expect(direct.status, JSON.stringify(direct.body)).toBe(201);
+  });
 });

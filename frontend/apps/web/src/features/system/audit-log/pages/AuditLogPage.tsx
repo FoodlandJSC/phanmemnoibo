@@ -24,8 +24,8 @@ const GRID_DEFAULT_COL_DEF: ColDef = {};
 const toQuery = ({ from, to }: PeriodValue): AuditQuery => ({ from: from.format('YYYY-MM-DD'), to: to.format('YYYY-MM-DD') });
 
 const initialPeriod = (): PeriodValue => {
-  const [from, to] = getPeriodRange('thisMonth');
-  return { period: 'thisMonth', from, to };
+  const [from, to] = getPeriodRange('monthToDate');
+  return { period: 'monthToDate', from, to };
 };
 
 /** Nhật ký không ai được xóa, kể cả ADMIN. */

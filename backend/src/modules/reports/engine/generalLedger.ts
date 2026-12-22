@@ -68,6 +68,26 @@ export class Ledger {
     readonly postings: Posting[],
   ) {}
 
+  private index?: Map<string, { date: ISODate; partnerId: ID; side: Side; counter: string; amount: number }[]>;
+
+  /** Bút toán xếp sẵn theo tài khoản: quét cả sổ cho từng tài khoản rất chậm khi sổ có hàng trăm nghìn dòng. */
+  private linesOf(prefixes: string[]) {
+    if (!this.index) {
+      const index: NonNullable<Ledger['index']> = new Map();
+      const add = (account: string, line: NonNullable<ReturnType<NonNullable<Ledger['index']>['get']>>[number]) => {
+        const list = index.get(account);
+        if (list) list.push(line);
+        else index.set(account, [line]);
+      };
+      for (const p of this.postings) {
+        add(p.debit, { date: p.date, partnerId: p.partnerId, side: 'debit', counter: p.credit, amount: p.amount });
+        add(p.credit, { date: p.date, partnerId: p.partnerId, side: 'credit', counter: p.debit, amount: p.amount });
+      }
+      this.index = index;
+    }
+    return [...this.index].filter(([account]) => startsWithAny(account, prefixes));
+  }
+
   /** Từng phần số dư (Nợ − Có) tại cuối ngày, gộp theo đối tượng hoặc theo tài khoản chi tiết. */
   private parts(prefixes: string[], asOf: ISODate, by: 'partner' | 'account'): number[] {
     const map = new Map<string, number>();
@@ -78,10 +98,8 @@ export class Ledger {
     };
     // Số dư đầu kỳ là trạng thái ban đầu, kỳ nào cũng tính (giống sổ quỹ, sổ tiền gửi).
     for (const o of this.opening) add(o.account, o.partnerId, o.amount);
-    for (const p of this.postings) {
-      if (p.date > asOf) continue;
-      add(p.debit, p.partnerId, p.amount);
-      add(p.credit, p.partnerId, -p.amount);
+    for (const [account, lines] of this.linesOf(prefixes)) {
+      for (const l of lines) if (l.date <= asOf) add(account, l.partnerId, l.side === 'debit' ? l.amount : -l.amount);
     }
     return [...map.values()].map(Math.round);
   }
@@ -102,14 +120,11 @@ export class Ledger {
 
   /** Số phát sinh một bên trong kỳ; `counter` thì chỉ tính bút toán có tài khoản đối ứng thuộc nhóm đó. */
   turnover(prefixes: string[], side: Side, from: ISODate, to: ISODate, counter?: string[]): number {
-    const other = side === 'debit' ? 'credit' : 'debit';
-    return Math.round(
-      this.postings.reduce(
-        (sum, p) =>
-          p.date >= from && p.date <= to && startsWithAny(p[side], prefixes) && (!counter || startsWithAny(p[other], counter)) ? sum + p.amount : sum,
-        0,
-      ),
-    );
+    let sum = 0;
+    for (const [, lines] of this.linesOf(prefixes)) {
+      for (const l of lines) if (l.side === side && l.date >= from && l.date <= to && (!counter || startsWithAny(l.counter, counter))) sum += l.amount;
+    }
+    return Math.round(sum);
   }
 
   /** Lãi (lỗ) của các tài khoản doanh thu, chi phí (loại 5 đến 8) trong kỳ. */

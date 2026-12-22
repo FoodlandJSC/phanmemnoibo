@@ -15,6 +15,7 @@
     "test": "vitest run",
     "db:migrate": "tsx src/db/migrate.ts",
     "db:seed": "tsx src/db/seed.ts",
+    "db:fill-province": "tsx src/db/fill-province.ts",
     "db:types": "kysely-codegen --dialect postgres --out-file src/db/schema.ts --camel-case && node scripts/patch-schema.mjs",
     "db:seed:demo": "node scripts/seed-demo.mjs"
   },
@@ -29,6 +30,7 @@
     "fastify": "^5.12.9",
     "jose": "^6.3.1",
     "kysely": "^0.29.9",
+    "nodemailer": "^10.6.8",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
@@ -38,6 +40,7 @@
     "@nestjs/testing": "^12.6.3",
     "@swc/core": "^1.16.30",
     "@types/node": "^26.6.12",
+    "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "kysely-codegen": "^0.20.0",
     "tsup": "^9.0.0",

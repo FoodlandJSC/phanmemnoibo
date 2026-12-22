@@ -16,7 +16,7 @@ import {
   type PurchaseOrderListParams,
   type PurchaseOrderStatus,
 } from '@foodland/shared';
-import { DataGrid, useListGrid } from '@/shared/grid';
+import { DataGrid, useListGrid, withCreator } from '@/shared/grid';
 import { useHotkey } from '@/shared/hooks/useHotkey';
 import { ISO_DATE } from '@/shared/lib/format';
 import { getPeriodRange } from '@/shared/lib/period';
@@ -44,8 +44,8 @@ const LINE_COLUMNS = buildLineColumns({ editable: false });
 const sumAmount = (row: PurchaseOrderGridRow) => row.totalAmount;
 
 function createInitialFilter(): PeriodValue {
-  const [from, to] = getPeriodRange('thisMonth');
-  return { period: 'thisMonth', from, to };
+  const [from, to] = getPeriodRange('monthToDate');
+  return { period: 'monthToDate', from, to };
 }
 
 function toParams(filter: PeriodValue, status: StatusFilter): PurchaseOrderListParams {
@@ -167,7 +167,7 @@ export function PurchaseOrdersPage() {
         <DataGrid<PurchaseOrderGridRow>
           {...gridProps}
           rowData={list.data ?? []}
-          columnDefs={purchaseOrderColumns}
+          columnDefs={withCreator(purchaseOrderColumns)}
           defaultColDef={GRID_DEFAULT_COL_DEF}
           pinnedBottomRowData={totalRow}
           loading={list.isFetching}

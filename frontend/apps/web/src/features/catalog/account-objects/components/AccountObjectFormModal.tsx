@@ -4,6 +4,10 @@ import type { ColDef } from 'ag-grid-community';
 import type { Dayjs } from 'dayjs';
 import {
   createEmptyAccountObject,
+  guessProvince,
+  normalizeVi,
+  PROVINCES,
+  regionOfProvince,
   REGIONS,
   uid,
   type AccountObject,
@@ -52,6 +56,10 @@ type FormValues = Omit<AccountObjectInput, 'idIssueDate' | 'bankAccounts' | 'del
 const SALUTATIONS = ['Anh', 'Chị', 'Ông', 'Bà'].map((value) => ({ value }));
 
 const REGION_OPTIONS = [{ value: '', label: '(Chưa chọn)' }, ...REGIONS.map((value) => ({ value, label: value }))];
+
+/** Tỉnh/TP chọn trong danh sách 63 tỉnh, gõ tên không dấu cũng tìm được. */
+const PROVINCE_OPTIONS = PROVINCES.map((p) => ({ value: p.name, label: p.name }));
+const filterProvince = (input: string, option?: { label?: unknown }) => normalizeVi(String(option?.label ?? '')).includes(normalizeVi(input));
 
 const deliveryColumns: ColDef<DeliveryPlace>[] = [{ field: 'address', headerName: 'Địa điểm', flex: 1 }];
 
@@ -200,9 +208,33 @@ function AccountObjectForm({
       </Form.Item>
     </Col>
   );
+  const isCustomer = role === 'customer';
+  // [XÁC NHẬN 21/12/2026] Khách hàng bắt buộc có Tỉnh/TP; chọn tỉnh thì Vùng miền tự điền theo tỉnh.
+  const setProvince = (province: string) => {
+    const region = regionOfProvince(province);
+    form.setFieldsValue({ province, ...(region ? { region } : {}) });
+  };
+  /** Rời ô Địa chỉ mà chưa chọn tỉnh thì thử đoán tỉnh từ địa chỉ. */
+  const fillProvinceFromAddress = () => {
+    if (!isCustomer || form.getFieldValue('province')) return;
+    const guess = guessProvince(String(form.getFieldValue('address') ?? ''));
+    if (guess) setProvince(guess);
+  };
+  const provinceField = (
+    <Col span={12}>
+      <Form.Item name="province" label="Tỉnh/TP" rules={isCustomer ? [{ required: true, whitespace: true, message: 'Chọn Tỉnh/TP (bắt buộc với khách hàng)' }] : undefined}>
+        <Select showSearch allowClear={!isCustomer} placeholder="Chọn tỉnh/thành" options={PROVINCE_OPTIONS} filterOption={filterProvince} onChange={(value) => setProvince(value ?? '')} />
+      </Form.Item>
+    </Col>
+  );
   const commonFields = (
     <>
-      {full('address', 'Địa chỉ')}
+      <Col span={24}>
+        <Form.Item name="address" label="Địa chỉ" rules={[{ required: true, whitespace: true, message: 'Nhập địa chỉ' }]}>
+          <Input onBlur={fillProvinceFromAddress} />
+        </Form.Item>
+      </Col>
+      {isCustomer && provinceField}
       {full('description', 'Diễn giải')}
       {full('groupCodes', 'Nhóm KH, NCC', <PartnerGroupField />)}
     </>
@@ -298,7 +330,7 @@ function AccountObjectForm({
       <Row gutter={16}>
         {role === 'customer' && half('region', 'Vùng miền', <Select options={REGION_OPTIONS} />)}
         {half('country', 'Quốc gia')}
-        {half('province', 'Tỉnh/TP')}
+        {!isCustomer && provinceField}
         {half('ward', 'Xã/Phường')}
       </Row>
       {isOrganization && (

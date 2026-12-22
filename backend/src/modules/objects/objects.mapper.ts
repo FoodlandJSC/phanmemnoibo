@@ -194,3 +194,10 @@ export function toObject(row: ObjectRow, showPersonal: boolean) {
   };
 }
 export type ObjectDto = ReturnType<typeof toObject>;
+
+/** Nhận thêm (`add`) hoặc thôi chăm sóc (`remove`) các khách của một nhân viên bán hàng. */
+export const assignCustomersSchema = z.object({
+  add: z.array(z.string().regex(/^\d+$/)).max(20000).default([]),
+  remove: z.array(z.string().regex(/^\d+$/)).max(20000).default([]),
+});
+export type AssignCustomersInput = z.infer<typeof assignCustomersSchema>;

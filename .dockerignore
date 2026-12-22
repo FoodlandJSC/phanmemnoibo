@@ -12,3 +12,5 @@ backend/.pgdata
 deploy/backups
 .git
 docs
+# Công cụ kiểm thử và giám sát chạy riêng, không đóng vào ảnh Docker của phần mềm
+monitor

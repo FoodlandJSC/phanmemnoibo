@@ -12,7 +12,7 @@ beforeAll(async () => {
   const api = await login();
   await api.post('/catalog/units', { name: 'kg', description: '', isActive: true });
   supplierId = (await api.post('/objects', { code: 'NCC001', name: 'NCC A', isVendor: true })).body.id;
-  customerId = (await api.post('/objects', { code: 'KH001', name: 'Khách A', isCustomer: true })).body.id;
+  customerId = (await api.post('/objects', { code: 'KH001', name: 'Khách A', isCustomer: true, province: 'Hà Nội' })).body.id;
   await api.post('/warehouses', { code: 'K1', name: 'Kho 1' });
   await api.post('/items', { code: 'VT1', name: 'Hàng VT1', unit: 'kg' });
   await api.post('/purchase-vouchers', {

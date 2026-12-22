@@ -15,7 +15,8 @@ project=${PAGES_PROJECT:-foodland-noibo}
 state=deploy/.tunnel
 mkdir -p "$state"
 
-alive() { [ -f "$state/pid" ] && kill -0 "$(cat "$state/pid")" 2>/dev/null; }
+# Sau khi khởi động lại máy, số tiến trình cũ có thể thuộc chương trình khác: phải đúng là cloudflared mới tính.
+alive() { [ -f "$state/pid" ] && ps -p "$(cat "$state/pid")" -o comm= 2>/dev/null | grep -q cloudflared; }
 
 if [ "${1:-}" = stop ]; then
   alive && kill "$(cat "$state/pid")" && echo "Đã tắt tunnel." || echo "Tunnel không chạy."

@@ -10,6 +10,7 @@ import { InjectDb } from '@/db/db.module';
 import type { DB } from '@/db/schema';
 import { auditActorOf, AuditService } from '../audit/audit.service';
 import { toMain, unitCostOf, unitInfo } from '../inventory/stock';
+import { firstBy } from '@/common/group';
 
 type Trx = Transaction<DB>;
 type Conn = Db | Trx;
@@ -89,8 +90,9 @@ export class OpeningService {
     const current = await this.partnerRows(this.db, { kind, accountNo });
     const flag = ROLE_FLAG[kind];
     const objects = await this.db.selectFrom('accountObject').select(['accountObjectId', 'objectCode', 'objectName', 'isActive']).where(flag, '=', true).orderBy('objectCode').execute();
-    const out = objects.filter((o) => o.isActive || current.some((c) => c.partnerId === o.accountObjectId)).map((o): PartnerOpeningRow => {
-      const own = current.find((c) => c.partnerId === o.accountObjectId);
+    const currentOf = firstBy(current, (c) => c.partnerId);
+    const out = objects.filter((o) => o.isActive || currentOf.has(o.accountObjectId)).map((o): PartnerOpeningRow => {
+      const own = currentOf.get(o.accountObjectId);
       return { id: own?.id ?? `op-${uid()}`, kind, accountNo, partnerId: o.accountObjectId, code: o.objectCode, name: o.objectName, debit: own?.debit ?? 0, credit: own?.credit ?? 0, details: own?.details ?? [], invoices: own?.invoices ?? [] };
     });
     const known = new Set(out.map((r) => r.partnerId));

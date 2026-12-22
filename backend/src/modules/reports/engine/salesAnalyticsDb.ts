@@ -6,6 +6,7 @@ import {
   type AccountObject,
   type BreakdownBy,
   type BreakdownRow,
+  type SalesMatrix,
   type CustomerStat,
   type CustomerStatus,
   type ISODate,
@@ -33,7 +34,7 @@ import { partnerGroupsDb } from './source';
 import { salesLineCost } from './salesCost';
 import { SALES_HISTORY } from './source';
 import { salesReturnStore } from './source';
-import { salesStore } from './source';
+import { salesDatesDb, salesStore } from './source';
 
 /** Một dòng hàng bán (hoặc bị trả lại) đã gắn khách, nhân viên, ngày: nguồn chung của mọi con số. */
 interface Fact {
@@ -67,6 +68,8 @@ interface Context {
   facts: Fact[];
   /** Lần mua đầu tiên của từng khách trong toàn bộ lịch sử, mọi nhân viên. */
   first: Map<string, ISODate>;
+  /** Ngày bán gần nhất (đến cuối kỳ) của từng khách trong toàn bộ lịch sử. */
+  last: Map<string, ISODate>;
   /** Khách có qua bộ lọc vùng và nhóm khách không. */
   customerPasses: (customer: AccountObject) => boolean;
 }
@@ -164,11 +167,8 @@ async function load(params: SalesAnalyticsParams): Promise<Context> {
     if (params.customerId && fact.customerId !== params.customerId) return false;
     return true;
   });
-  const first = new Map<string, ISODate>();
-  for (const f of sales(valid)) {
-    const current = first.get(f.customerId);
-    if (!current || f.date < current) first.set(f.customerId, f.date);
-  }
+  // Lịch sử bán không nạp hết (chỉ nạp kỳ đang xem và kỳ so sánh): ngày đầu, ngày cuối của khách lấy từ SQL.
+  const { first, last } = salesDatesDb.get();
   return {
     customers,
     employees,
@@ -179,6 +179,7 @@ async function load(params: SalesAnalyticsParams): Promise<Context> {
     base,
     facts: params.salesPersonId ? base.filter((f) => f.salesPersonId === params.salesPersonId) : base,
     first,
+    last,
     customerPasses,
   };
 }
@@ -207,6 +208,25 @@ const distinct = (facts: Fact[], of: (f: Fact) => string) => new Set(facts.map(o
 function profitOf(facts: Fact[]): number | null {
   const costed = facts.filter((f) => f.cost !== null);
   return costed.length ? sum(costed, (f) => f.revenue - (f.cost ?? 0)) : null;
+}
+
+/** Giá nhập (giá vốn) của hàng đã bán, chỉ các dòng đã xuất kho đúng lô; null khi không dòng nào có. */
+function costOf(facts: Fact[]): number | null {
+  const costed = facts.filter((f) => f.cost !== null);
+  return costed.length ? sum(costed, (f) => f.cost ?? 0) : null;
+}
+
+/** Giá bán bình quân = doanh thu / số lượng (đã trừ hàng trả lại); null khi số lượng bằng 0. */
+function avgPriceOf(facts: Fact[]): number | null {
+  const quantity = sum(facts, (f) => f.quantity);
+  return quantity !== 0 ? sum(facts, (f) => f.revenue) / quantity : null;
+}
+
+/** Giá nhập bình quân = tổng giá nhập / số lượng của các dòng đã có giá nhập; null khi chưa có. */
+function avgCostOf(facts: Fact[]): number | null {
+  const costed = facts.filter((f) => f.cost !== null);
+  const quantity = sum(costed, (f) => f.quantity);
+  return costed.length && quantity !== 0 ? sum(costed, (f) => f.cost ?? 0) / quantity : null;
 }
 
 function totals(facts: Fact[]): PeriodTotals {
@@ -320,7 +340,7 @@ function customerStats(ctx: Context, params: SalesAnalyticsParams, includeAssign
     if (!customer) return [];
     const mine = current.filter((f) => f.customerId === id);
     const bought = sales(mine);
-    const lastDate = lastOf(ctx.facts, id) || lastOf(ctx.all, id);
+    const lastDate = lastOf(ctx.facts, id) || (ctx.last.get(id) ?? '');
     const groupCode = customer.groupCodes[0];
     return [
       {
@@ -338,6 +358,7 @@ function customerStats(ctx: Context, params: SalesAnalyticsParams, includeAssign
           (f) => f.revenue,
         ),
         profit: profitOf(mine),
+        cost: costOf(mine),
         itemKinds: distinct(bought, (f) => f.itemId),
         createdDate: customer.createdDate,
         assigned: isAssigned(customer, params.salesPersonId, params.from),
@@ -356,7 +377,7 @@ function itemStats(ctx: Context, params: SalesAnalyticsParams): ItemStat[] {
   const current = within(ctx.facts, params.from, params.to);
   const previous = within(ctx.facts, prevFrom, prevTo);
   const ids = new Set([...sales(current), ...sales(previous)].map((f) => f.itemId));
-  return [...ids]
+  const stats = [...ids]
     .flatMap((itemId): ItemStat[] => {
       const item = ctx.items.get(itemId);
       if (!item) return [];
@@ -376,6 +397,15 @@ function itemStats(ctx: Context, params: SalesAnalyticsParams): ItemStat[] {
           revenue: sum(rows, (f) => f.revenue),
           prevRevenue: sum(prevRows, (f) => f.revenue),
           profit: profitOf(rows),
+          prevProfit: profitOf(prevRows),
+          cost: costOf(rows),
+          prevCost: costOf(prevRows),
+          avgPrice: avgPriceOf(rows),
+          prevAvgPrice: avgPriceOf(prevRows),
+          avgCost: avgCostOf(rows),
+          prevAvgCost: avgCostOf(prevRows),
+          uncostedRevenue: sum(rows.filter((f) => f.cost === null), (f) => f.revenue),
+          bcg: null,
           orders: distinct(sold, (f) => f.voucherId),
           customers: distinct(sold, (f) => f.customerId),
           lastDate: sales([...rows, ...prevRows]).map((f) => f.date).sort().slice(-1)[0] ?? '',
@@ -383,6 +413,30 @@ function itemStats(ctx: Context, params: SalesAnalyticsParams): ItemStat[] {
       ];
     })
     .sort((a, b) => b.revenue - a.revenue);
+  return classifyItems(stats);
+}
+
+/** Phần trăm mặt hàng đứng đầu về lợi nhuận được coi là "lợi nhuận cao". */
+const BCG_TOP_SHARE = 0.2;
+
+/**
+ * Phân loại mặt hàng kiểu ma trận BCG theo lợi nhuận `[XÁC NHẬN 18/12/2026: tính theo lợi nhuận; ngưỡng là đề xuất]`.
+ * Cao = nằm trong 20% mặt hàng lợi nhuận lớn nhất kỳ (và lợi nhuận > 0); tăng = lợi nhuận kỳ này lớn hơn kỳ so sánh.
+ * Sản phẩm lãi cao (ngôi sao): cao và tăng. Sản phẩm bán đều (bò sữa): cao, không tăng. Sản phẩm đang tăng trưởng (dấu hỏi): thấp và tăng. Sản phẩm không bán được / lãi thấp / bán ít (chó mực): thấp, không tăng.
+ * Mặt hàng chưa dòng nào có giá nhập (ở cả hai kỳ) thì chưa phân loại được, để null.
+ */
+export function classifyItems(stats: ItemStat[]): ItemStat[] {
+  const known = stats.filter((s) => s.profit !== null || s.prevProfit !== null);
+  const ranked = [...known].sort((a, b) => (b.profit ?? 0) - (a.profit ?? 0));
+  const topCount = Math.max(1, Math.ceil(ranked.length * BCG_TOP_SHARE));
+  const high = new Set(ranked.slice(0, topCount).filter((s) => (s.profit ?? 0) > 0).map((s) => s.itemId));
+  const knownIds = new Set(known.map((s) => s.itemId));
+  return stats.map((s) => {
+    if (!knownIds.has(s.itemId)) return s;
+    const grows = (s.profit ?? 0) > (s.prevProfit ?? 0);
+    const bcg = high.has(s.itemId) ? (grows ? 'star' : 'cow') : grows ? 'question' : 'dog';
+    return { ...s, bcg };
+  });
 }
 
 function orderStats(ctx: Context, facts: Fact[]): OrderStat[] {
@@ -509,11 +563,48 @@ export const salesAnalyticsDb = {
             revenue: sum(mine, (f) => f.revenue),
             prevRevenue: sum(previous.filter((f) => keyOf(f) === key), (f) => f.revenue),
             profit: profitOf(mine),
+            cost: costOf(mine),
             topItem: top ? (ctx.items.get(top.id)?.name ?? '') : '',
           };
         })
         .sort((a, b) => b.revenue - a.revenue),
     );
+  },
+
+  /** Doanh thu theo vùng (hoặc kênh) và nhóm hàng của kỳ đang xem. */
+  async matrix(params: SalesAnalyticsParams, by: BreakdownBy): Promise<SalesMatrix> {
+    await delay(60);
+    const ctx = await load(params);
+    const OTHER = '__other__';
+    const mine = within(ctx.facts, params.from, params.to);
+    const rowOf = (f: Fact): string => {
+      const customer = ctx.customers.get(f.customerId);
+      return by === 'region' ? customer?.region || NO_REGION : (customer?.groupCodes[0] ?? NO_GROUP_KEY);
+    };
+    const colOf = (f: Fact): string => ctx.items.get(f.itemId)?.categoryCodes[0] ?? '';
+    const rowLabel = (key: string) => (by === 'region' ? key : key === NO_GROUP_KEY ? NO_GROUP : (ctx.groupName.get(key) ?? key));
+    const colLabel = (key: string) => (key ? (ctx.categoryName.get(key) ?? key) : 'Chưa phân nhóm hàng');
+    const top = (keyOf: (f: Fact) => string, limit: number) =>
+      [...groupBy(mine, keyOf)]
+        .map(([key, rows]) => ({ key, revenue: sum(rows, (f) => f.revenue) }))
+        .filter((x) => x.revenue > 0)
+        .sort((a, b) => b.revenue - a.revenue)
+        .slice(0, limit);
+    const rowKeys = new Set(top(rowOf, 12).map((x) => x.key));
+    const colKeys = new Set(top(colOf, 10).map((x) => x.key));
+    const rowId = (f: Fact) => (rowKeys.has(rowOf(f)) ? rowOf(f) : OTHER);
+    const colId = (f: Fact) => (colKeys.has(colOf(f)) ? colOf(f) : OTHER);
+    const axis = (keyOf: (f: Fact) => string, label: (key: string) => string) =>
+      [...groupBy(mine, keyOf)]
+        .map(([key, rows]) => ({ key, label: key === OTHER ? 'Khác' : label(key), revenue: sum(rows, (f) => f.revenue) }))
+        .filter((x) => x.revenue > 0 || x.key === OTHER)
+        .sort((a, b) => (a.key === OTHER ? 1 : b.key === OTHER ? -1 : b.revenue - a.revenue));
+    const cells = [...groupBy(mine, (f) => `${rowId(f)}\u0000${colId(f)}`)].map(([key, rows]) => {
+      const [row, col] = key.split('\u0000') as [string, string];
+      const sold = sales(rows);
+      return { row, col, revenue: sum(rows, (f) => f.revenue), quantity: sum(rows, (f) => f.quantity), customers: distinct(sold, (f) => f.customerId), orders: distinct(sold, (f) => f.voucherId) };
+    });
+    return clone({ rows: axis(rowId, rowLabel), cols: axis(colId, colLabel), cells });
   },
 
   async staff(params: SalesAnalyticsParams): Promise<StaffStat[]> {

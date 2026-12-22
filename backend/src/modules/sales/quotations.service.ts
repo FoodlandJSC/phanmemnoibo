@@ -5,11 +5,13 @@ import { computeQuotationLine, computeQuotationTotals, type QuotationLine } from
 import { changed } from '@/common/audit-diff';
 import type { Actor } from '@/common/auth-context';
 import { badRequest, conflict, notFound } from '@/common/errors';
+import { assertOwnCustomer, ownDocsOf } from '@/common/ownership';
 import type { Db } from '@/db/client';
 import { InjectDb } from '@/db/db.module';
 import type { DB } from '@/db/schema';
 import { auditActorOf, AuditService } from '../audit/audit.service';
 import { forgetQuotationPrices, rememberPrices } from '../inventory/customer-prices';
+import { groupBy } from '@/common/group';
 
 type Trx = Transaction<DB>;
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Ngày không đúng định dạng.');
@@ -51,9 +53,10 @@ export class QuotationsService {
     private readonly audit: AuditService,
   ) {}
 
-  private async load(db: Db | Trx, where: { ids?: string[]; from?: string; to?: string }) {
+  private async load(db: Db | Trx, where: { ids?: string[]; from?: string; to?: string; owner?: string | null }) {
     let query = db.selectFrom('quotation as q').leftJoin('accountObject as c', 'c.accountObjectId', 'q.accountObjectId').selectAll('q').select('c.objectCode as customerCode');
     if (where.ids) query = query.where('q.quotationId', 'in', where.ids);
+    if (where.owner) query = query.where('q.createdBy', '=', where.owner);
     if (where.from) query = query.where('q.quotationDate', '>=', where.from);
     if (where.to) query = query.where('q.quotationDate', '<=', where.to);
     const quotes = await query.orderBy('q.quotationDate', 'desc').orderBy('q.quotationNo', 'desc').execute();
@@ -66,6 +69,7 @@ export class QuotationsService {
       .where('l.quotationId', 'in', quotes.map((q) => q.quotationId))
       .orderBy('l.sortOrder')
       .execute();
+    const linesOf = groupBy(lines, (l) => l.quotationId);
     return quotes.map((q) => ({
       id: q.quotationId,
       quoteNo: q.quotationNo,
@@ -82,8 +86,7 @@ export class QuotationsService {
       referenceNote: q.referenceNote ?? '',
       currencyCode: q.currencyCode,
       exchangeRate: q.exchangeRate,
-      lines: lines
-        .filter((l) => l.quotationId === q.quotationId)
+      lines: (linesOf.get(q.quotationId) ?? [])
         .map((l) =>
           computeQuotationLine({
             id: l.lineId, itemId: l.itemId, itemCode: l.itemCode, itemName: l.itemName, isPromotion: l.isPromotion, unit: l.unit, quantity: l.quantity,
@@ -93,12 +96,12 @@ export class QuotationsService {
     }));
   }
 
-  list(params: { from: string; to: string }) {
-    return this.load(this.db, params);
+  list(params: { from: string; to: string }, owner: string | null = null) {
+    return this.load(this.db, { ...params, owner });
   }
 
-  async get(id: string) {
-    const [quote] = /^\d+$/.test(id) ? await this.load(this.db, { ids: [id] }) : [];
+  async get(id: string, owner: string | null = null) {
+    const [quote] = /^\d+$/.test(id) ? await this.load(this.db, { ids: [id], owner }) : [];
     if (!quote) throw notFound('Không tìm thấy báo giá.');
     return quote;
   }
@@ -115,6 +118,9 @@ export class QuotationsService {
     if (dup) throw conflict(`Số báo giá "${input.quoteNo}" đã tồn tại.`);
     const customer = await trx.selectFrom('accountObject').select('isCustomer').where('accountObjectId', '=', input.customerId).executeTakeFirst();
     if (!customer?.isCustomer) throw badRequest('Khách hàng không còn tồn tại trong danh mục.');
+    await assertOwnCustomer(trx, actor, input.customerId);
+    // [XÁC NHẬN 21/12/2026] Các ô đánh dấu * trên form không được để trống.
+    if (!input.salesPersonId) throw badRequest('Chọn NV bán hàng.');
     if (input.salesPersonId) {
       const emp = await trx.selectFrom('accountObject').select('isEmployee').where('accountObjectId', '=', input.salesPersonId).executeTakeFirst();
       if (!emp?.isEmployee) throw badRequest('NV bán hàng phải là nhân viên đang có trong danh mục.');
@@ -190,7 +196,7 @@ export class QuotationsService {
 
   async update(id: string, input: QuotationInput, actor: Actor) {
     return this.db.transaction().execute(async (trx) => {
-      const [before] = /^\d+$/.test(id) ? await this.load(trx, { ids: [id] }) : [];
+      const [before] = /^\d+$/.test(id) ? await this.load(trx, { ids: [id], owner: ownDocsOf(actor) }) : [];
       if (!before) throw notFound('Không tìm thấy báo giá.');
       await this.write(trx, input, actor, id);
       const after = (await this.load(trx, { ids: [id] }))[0]!;
@@ -207,7 +213,7 @@ export class QuotationsService {
 
   async remove(id: string, actor: Actor) {
     await this.db.transaction().execute(async (trx) => {
-      const [quote] = /^\d+$/.test(id) ? await this.load(trx, { ids: [id] }) : [];
+      const [quote] = /^\d+$/.test(id) ? await this.load(trx, { ids: [id], owner: ownDocsOf(actor) }) : [];
       if (!quote) throw notFound('Không tìm thấy báo giá.');
       const used = await trx.selectFrom('salesOrder').select('salesOrderId').where('quotationId', '=', id).executeTakeFirst();
       if (used) throw conflict('Báo giá đã được dùng để lập đơn đặt hàng, không thể xóa.');

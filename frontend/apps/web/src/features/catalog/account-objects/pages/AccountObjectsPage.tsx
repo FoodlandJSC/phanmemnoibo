@@ -21,7 +21,9 @@ import {
   type AccountObject,
   type PartnerRole,
 } from '@foodland/shared';
+import { useEmployees } from '@/features/catalog/employees';
 import { useGroupNames, usePartnerGroups } from '@/features/catalog/partner-groups';
+import { usePermissions } from '@/shared/auth/access';
 import { DataGrid, useListGrid } from '@/shared/grid';
 import { useConfirmToggleActive } from '@/shared/hooks/useConfirmToggleActive';
 import { useHotkey } from '@/shared/hooks/useHotkey';
@@ -43,6 +45,8 @@ const KIND_OPTIONS: { value: KindFilter; label: string }[] = [
 ];
 
 const GRID_DEFAULT_COL_DEF: ColDef = {};
+/** Giá trị của ô lọc nhân viên: khách chưa giao ai. */
+const NO_EMPLOYEE = '__none';
 
 interface AccountObjectsPageProps {
   role: PartnerRole;
@@ -57,10 +61,13 @@ export function AccountObjectsPage({ role, buildColumns }: AccountObjectsPagePro
   const list = useAccountObjects(role);
   const remove = useDeleteAccountObject(role);
   const { apiRef, selectedId, stats, gridProps } = useListGrid<AccountObjectRow>();
+  const { levelOf, roleCode } = usePermissions();
+  const employees = useEmployees();
 
   const [kind, setKind] = useState<KindFilter>('all');
   const [groupCode, setGroupCode] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
+  const [employeeId, setEmployeeId] = useState<string | null>(null);
   const [form, setForm] = useState<{ mode: AccountObjectFormMode; source?: AccountObject } | null>(null);
 
   const groups = usePartnerGroups();
@@ -76,14 +83,42 @@ export function AccountObjectsPage({ role, buildColumns }: AccountObjectsPagePro
     [groupCode, groups.data],
   );
 
+  const isCustomerList = role === 'customer';
+  // Tổ bán chỉ có khách của mình nên không cần lọc, chia lại hay đếm theo nhân viên.
+  const manager = isCustomerList && roleCode !== 'SALES' && levelOf('customers') === 'full';
+  const employeeName = useCallback(
+    (id: string | null) => (id ? ((employees.data ?? []).find((e) => e.id === id)?.name ?? '') : ''),
+    [employees.data],
+  );
+  const customerCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    let none = 0;
+    for (const o of list.data ?? []) {
+      if (!o.salesPersonId) none += 1;
+      else counts.set(o.salesPersonId, (counts.get(o.salesPersonId) ?? 0) + 1);
+    }
+    return { counts, none };
+  }, [list.data]);
+  const employeeOptions = useMemo(
+    () => [
+      { value: NO_EMPLOYEE, label: `Chưa giao ai (${customerCounts.none})` },
+      ...(employees.data ?? [])
+        .filter((e) => customerCounts.counts.has(e.id))
+        .map((e) => ({ value: e.id, label: `${e.name} (${customerCounts.counts.get(e.id)})` }))
+        .sort((a, b) => a.label.localeCompare(b.label, 'vi')),
+    ],
+    [employees.data, customerCounts],
+  );
+
   const rows = useMemo(
     () =>
       (list.data ?? []).filter(
         (o) =>
           (kind === 'all' || o.isOrganization === (kind === 'organization')) &&
-          (!groupCodes || o.groupCodes.some((code) => groupCodes.has(code))),
+          (!groupCodes || o.groupCodes.some((code) => groupCodes.has(code))) &&
+          (!isCustomerList || !employeeId || (employeeId === NO_EMPLOYEE ? !o.salesPersonId : o.salesPersonId === employeeId)),
       ),
-    [list.data, kind, groupCodes],
+    [list.data, kind, groupCodes, isCustomerList, employeeId],
   );
   const selected = useMemo(() => list.data?.find((o) => o.id === selectedId), [list.data, selectedId]);
   const totalRow = useMemo(
@@ -99,8 +134,8 @@ export function AccountObjectsPage({ role, buildColumns }: AccountObjectsPagePro
     [confirmToggle, save],
   );
   const columns = useMemo(
-    () => buildColumns({ formatGroups, onToggleActive: toggleActive }),
-    [buildColumns, formatGroups, toggleActive],
+    () => buildColumns({ formatGroups, onToggleActive: toggleActive, employeeName }),
+    [buildColumns, formatGroups, toggleActive, employeeName],
   );
 
   const openCreate = () => setForm({ mode: 'create' });
@@ -157,6 +192,22 @@ export function AccountObjectsPage({ role, buildColumns }: AccountObjectsPagePro
       <div className="filter-bar">
         <Radio.Group value={kind} options={KIND_OPTIONS} onChange={(e) => setKind(e.target.value as KindFilter)} />
         <div className="toolbar-spacer" />
+        {manager && (
+          <>
+            <label>NV bán hàng</label>
+            <Select
+              size="small"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              placeholder="Tất cả"
+              style={{ width: 260 }}
+              value={employeeId}
+              options={employeeOptions}
+              onChange={(value: string | undefined) => setEmployeeId(value ?? null)}
+            />
+          </>
+        )}
         <label>Nhóm KH, NCC</label>
         <Select
           size="small"

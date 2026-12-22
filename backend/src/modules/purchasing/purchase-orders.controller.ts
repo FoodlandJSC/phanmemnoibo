@@ -1,4 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
+import { WithCreator } from '@/common/creator';
 import { z } from 'zod';
 import { CurrentActor, Permission, type Actor } from '@/common/auth-context';
 import { ZodPipe } from '@/common/zod.pipe';
@@ -19,6 +20,7 @@ export class PurchaseOrdersController {
   constructor(private readonly orders: PurchaseOrdersService) {}
 
   @Get()
+  @WithCreator({ table: 'purchase_order', idColumn: 'purchase_order_id' })
   list(@Query(listQuery) query: { from: string; to: string; status?: string }) {
     return this.orders.list(query);
   }
@@ -34,6 +36,7 @@ export class PurchaseOrdersController {
   }
 
   @Get(':id')
+  @WithCreator({ table: 'purchase_order', idColumn: 'purchase_order_id' })
   get(@Param('id') id: string) {
     return this.orders.get(id);
   }

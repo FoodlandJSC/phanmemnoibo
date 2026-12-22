@@ -29,7 +29,15 @@ export interface NavLeaf {
 }
 
 /** Hộp thoại mở từ menu trái: các hộp thu, chi tiền, Kiểm kê quỹ, Ghi tăng CCDC. */
-export type ActionDialogKey = CashDialogKey | 'cash-count' | 'tool-increase' | 'tool-increase-bulk' | 'tool-opening' | 'tool-allocation' | 'tool-decrease' | 'tool-stocktake';
+export type ActionDialogKey =
+  | CashDialogKey
+  | 'cash-count'
+  | 'tool-increase'
+  | 'tool-increase-bulk'
+  | 'tool-opening'
+  | 'tool-allocation'
+  | 'tool-decrease'
+  | 'tool-stocktake';
 
 export interface NavModule {
   key: string;
@@ -46,7 +54,13 @@ const leaf = (base: string, slug: string, label: string): NavLeaf => ({
   path: `${base}/${slug}`,
   label,
 });
-const dialogLeaf = (base: string, slug: string, label: string, dialog: ActionDialogKey, method?: CashMethod): NavLeaf => ({
+const dialogLeaf = (
+  base: string,
+  slug: string,
+  label: string,
+  dialog: ActionDialogKey,
+  method?: CashMethod,
+): NavLeaf => ({
   ...leaf(base, slug, label),
   dialog,
   ...(method ? { method } : {}),
@@ -62,6 +76,7 @@ export const navModules: NavModule[] = [
       // MISA có thêm tab Doanh thu, Lãi lỗ, Công nợ, Tồn kho: đã gộp vào Tổng quan vì trùng.
       leaf('/ban-lam-viec', 'tong-quan', 'Tổng quan'),
       leaf('/ban-lam-viec', 'thong-ke-ban-hang', 'Thống kê bán hàng'),
+      leaf('/ban-lam-viec', 'phan-tich-tai-chinh', 'Phân tích tài chính'),
       leaf('/ban-lam-viec', 'nhan-vien-ban-hang', 'Nhân viên bán hàng'),
       leaf('/ban-lam-viec', 'thong-bao', 'Thông báo'),
     ],
@@ -82,7 +97,12 @@ export const navModules: NavModule[] = [
     actions: [
       dialogLeaf('/quy', 'thu-tien', 'Thu tiền', 'receipt'),
       dialogLeaf('/quy', 'thu-tien-khach-hang', 'Thu tiền khách hàng', 'collect'),
-      dialogLeaf('/quy', 'thu-tien-khach-hang-hang-loat', 'Thu tiền khách hàng hàng loạt', 'collect-batch'),
+      dialogLeaf(
+        '/quy',
+        'thu-tien-khach-hang-hang-loat',
+        'Thu tiền khách hàng hàng loạt',
+        'collect-batch',
+      ),
       dialogLeaf('/quy', 'chi-tien', 'Chi tiền', 'payment'),
       dialogLeaf('/quy', 'tra-tien-nha-cung-cap', 'Trả tiền nhà cung cấp', 'pay'),
       dialogLeaf('/quy', 'nop-thue', 'Nộp thuế', 'tax'),
@@ -104,7 +124,13 @@ export const navModules: NavModule[] = [
     actions: [
       dialogLeaf('/ngan-hang', 'thu-tien', 'Thu tiền', 'receipt', 'bank'),
       dialogLeaf('/ngan-hang', 'thu-tien-khach-hang', 'Thu tiền khách hàng', 'collect', 'bank'),
-      dialogLeaf('/ngan-hang', 'thu-tien-khach-hang-hang-loat', 'Thu tiền khách hàng hàng loạt', 'collect-batch', 'bank'),
+      dialogLeaf(
+        '/ngan-hang',
+        'thu-tien-khach-hang-hang-loat',
+        'Thu tiền khách hàng hàng loạt',
+        'collect-batch',
+        'bank',
+      ),
       dialogLeaf('/ngan-hang', 'chi-tien', 'Chi tiền', 'payment', 'bank'),
       dialogLeaf('/ngan-hang', 'tra-tien-nha-cung-cap', 'Trả tiền nhà cung cấp', 'pay', 'bank'),
       dialogLeaf('/ngan-hang', 'nop-thue', 'Nộp thuế', 'tax', 'bank'),
@@ -149,7 +175,12 @@ export const navModules: NavModule[] = [
     actions: [
       leaf('/ban-hang', 'doanh-thu-nhan-truoc', 'Doanh thu nhận trước'),
       dialogLeaf('/ban-hang', 'thu-tien-khach-hang', 'Thu tiền khách hàng', 'collect'),
-      dialogLeaf('/ban-hang', 'thu-tien-khach-hang-hang-loat', 'Thu tiền khách hàng hàng loạt', 'collect-batch'),
+      dialogLeaf(
+        '/ban-hang',
+        'thu-tien-khach-hang-hang-loat',
+        'Thu tiền khách hàng hàng loạt',
+        'collect-batch',
+      ),
       leaf('/ban-hang', 'doi-tru-chung-tu', 'Đối trừ chứng từ'),
       leaf('/ban-hang', 'doi-tru-chung-tu-nhieu-doi-tuong', 'Đối trừ chứng từ nhiều đối tượng'),
       leaf('/ban-hang', 'bo-doi-tru', 'Bỏ đối trừ'),
@@ -182,7 +213,13 @@ export const navModules: NavModule[] = [
     label: 'Giao nhận',
     icon: <CarOutlined />,
     basePath: '/giao-nhan',
-    tabs: [leaf('/giao-nhan', 'don-di', 'Đơn đi'), leaf('/giao-nhan', 'hang-ve', 'Hàng về')],
+    tabs: [
+      leaf('/giao-nhan', 'giam-sat', 'Giám sát'),
+      leaf('/giao-nhan', 'ban-do', 'Bản đồ'),
+      leaf('/giao-nhan', 'don-di', 'Đơn đi'),
+      leaf('/giao-nhan', 'hang-ve', 'Hàng về'),
+      leaf('/giao-nhan', 'nguoi-giao', 'Người giao'),
+    ],
     actions: [],
   },
   {
@@ -202,7 +239,12 @@ export const navModules: NavModule[] = [
     ],
     actions: [
       dialogLeaf('/cong-cu-dung-cu', 'ghi-tang-moi', 'Ghi tăng', 'tool-increase'),
-      dialogLeaf('/cong-cu-dung-cu', 'ghi-tang-hang-loat', 'Ghi tăng CCDC hàng loạt', 'tool-increase-bulk'),
+      dialogLeaf(
+        '/cong-cu-dung-cu',
+        'ghi-tang-hang-loat',
+        'Ghi tăng CCDC hàng loạt',
+        'tool-increase-bulk',
+      ),
       dialogLeaf('/cong-cu-dung-cu', 'phan-bo-chi-phi-moi', 'Phân bổ chi phí', 'tool-allocation'),
       dialogLeaf('/cong-cu-dung-cu', 'ghi-giam-moi', 'Ghi giảm', 'tool-decrease'),
       dialogLeaf('/cong-cu-dung-cu', 'kiem-ke-moi', 'Kiểm kê', 'tool-stocktake'),

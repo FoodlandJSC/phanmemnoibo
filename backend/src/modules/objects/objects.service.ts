@@ -1,14 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { sql, type Transaction } from 'kysely';
-import { levelOf, type FunctionKey } from '@foodland/shared';
+import { canonicalProvince, guessProvince, levelOf, regionOfProvince, type FunctionKey } from '@foodland/shared';
 import { changed } from '@/common/audit-diff';
 import type { Actor } from '@/common/auth-context';
 import { badRequest, conflict, forbidden, notFound } from '@/common/errors';
 import type { Db } from '@/db/client';
 import { InjectDb } from '@/db/db.module';
 import type { DB } from '@/db/schema';
+import { ownCustomersOf } from '@/common/ownership';
 import { auditActorOf, AuditService } from '../audit/audit.service';
-import { PERSONAL_FIELDS, toColumns, toObject, type ObjectInput, type ObjectRow } from './objects.mapper';
+import { PERSONAL_FIELDS, toColumns, toObject, type AssignCustomersInput, type ObjectInput, type ObjectRow } from './objects.mapper';
 
 type Trx = Transaction<DB>;
 export type ObjectRole = 'customer' | 'vendor' | 'employee';
@@ -38,12 +39,19 @@ export class ObjectsService {
 
   /** Mọi người dùng đã đăng nhập đọc được (các trang khác dùng làm ô chọn); lương, CCCD, ngày sinh chỉ trả cho vai trò được xem. */
   async list(actor: Actor) {
-    const rows = await this.db.selectFrom('accountObject').selectAll().orderBy('objectCode').execute();
+    const own = ownCustomersOf(actor);
+    let query = this.db.selectFrom('accountObject').selectAll().orderBy('objectCode');
+    // Tổ bán chỉ thấy khách hàng do mình phụ trách; nhà cung cấp, nhân viên (không phải khách) vẫn thấy để chọn.
+    if (own !== null) query = query.where((eb) => eb.or([eb('isCustomer', '=', false), eb('salesPersonId', '=', own)]));
+    const rows = await query.execute();
     return rows.map((row) => toObject(row, actor.role.viewPersonal));
   }
 
-  async listPartners() {
-    const rows = await this.db.selectFrom('accountObject').select(['accountObjectId', 'objectCode', 'objectName', 'address', 'taxCode', 'phone', 'groupCodes']).orderBy('objectCode').execute();
+  async listPartners(actor: Actor) {
+    const own = ownCustomersOf(actor);
+    let query = this.db.selectFrom('accountObject').select(['accountObjectId', 'objectCode', 'objectName', 'address', 'taxCode', 'phone', 'groupCodes']).orderBy('objectCode');
+    if (own !== null) query = query.where((eb) => eb.or([eb('isCustomer', '=', false), eb('salesPersonId', '=', own)]));
+    const rows = await query.execute();
     return rows.map((r) => ({ id: r.accountObjectId, code: r.objectCode, name: r.objectName, address: r.address ?? '', taxCode: r.taxCode ?? '', phone: r.phone ?? '', groupCodes: r.groupCodes }));
   }
 
@@ -185,8 +193,36 @@ export class ObjectsService {
     else await trx.updateTable('accountObject').set(this.columnsFor(input, current, actor.role.viewPersonal)).where('accountObjectId', '=', current.accountObjectId).execute();
   }
 
-  async create(input: ObjectInput, actor: Actor) {
-    this.assertCanWrite(actor, rolesOf(input));
+  /**
+   * Tổ bán: khách mới thêm thì do chính người thêm chăm (nhân viên phụ trách là nhân viên gắn với tài khoản, không chọn được),
+   * và chỉ sửa, xóa được khách của mình. Vai trò khác nhập tự do.
+   */
+  private async scopeCustomer(input: ObjectInput, actor: Actor, current?: ObjectRow): Promise<ObjectInput> {
+    const own = ownCustomersOf(actor);
+    if (own === null) return input;
+    if (current?.isCustomer && String(current.salesPersonId ?? '') !== own) throw notFound('Không tìm thấy đối tượng.');
+    if (!input.isCustomer) return input;
+    if (own === '0') throw badRequest('Tài khoản chưa gắn với nhân viên nên chưa thêm hoặc sửa được khách hàng. Nhờ quản trị gắn nhân viên cho tài khoản.');
+    return { ...input, salesPersonId: own };
+  }
+
+  /**
+   * `[XÁC NHẬN 21/12/2026]` Khách hàng bắt buộc có Tỉnh/TP. Chưa chọn thì lấy từ dòng địa chỉ; không nhận ra thì báo lỗi.
+   * Tên tỉnh viết khác ("TP HCM") được đổi về tên chuẩn, và Vùng miền để trống thì tự điền theo tỉnh.
+   */
+  private withLocation(input: ObjectInput): ObjectInput {
+    // [XÁC NHẬN 21/12/2026] Các ô đánh dấu * trên form không được để trống: khách hàng và nhà cung cấp phải có địa chỉ.
+    if ((input.isCustomer || input.isVendor) && !input.address.trim()) throw badRequest('Nhập địa chỉ.');
+    if (!input.isCustomer) return input;
+    const typed = input.province.trim();
+    const province = (typed ? (canonicalProvince(typed) ?? typed) : guessProvince(input.address)) ?? '';
+    if (!province) throw badRequest('Khách hàng phải có Tỉnh/TP: chọn ở tab Khác hoặc ghi rõ tỉnh trong địa chỉ.');
+    return { ...input, province, region: input.region || regionOfProvince(province) || '' };
+  }
+
+  async create(raw: ObjectInput, actor: Actor) {
+    this.assertCanWrite(actor, rolesOf(raw));
+    const input = this.withLocation(await this.scopeCustomer(raw, actor));
     return this.db.transaction().execute(async (trx) => {
       await this.validate(trx, input);
       const row = await trx.insertInto('accountObject').values(this.columnsFor(input)).returningAll().executeTakeFirstOrThrow();
@@ -195,9 +231,10 @@ export class ObjectsService {
     });
   }
 
-  async update(id: string, input: ObjectInput, actor: Actor) {
+  async update(id: string, raw: ObjectInput, actor: Actor) {
     return this.db.transaction().execute(async (trx) => {
       const current = await this.get(trx, id);
+      const input = this.withLocation(await this.scopeCustomer(raw, actor, current));
       this.assertCanWrite(actor, [...new Set([...rolesOf(current), ...rolesOf(input)])]);
       await this.validate(trx, input, id);
       for (const role of rolesOf(current)) {
@@ -213,11 +250,48 @@ export class ObjectsService {
     });
   }
 
+  /**
+   * `[XÁC NHẬN 18/12/2026]` Từ trang Nhân viên: nhận thêm khách chưa có người chăm (`add`) hoặc bỏ tích thôi chăm (`remove`, khách về "chưa giao ai").
+   * Khách đang do người khác chăm thì không nhận thêm được; muốn đổi thì phải thôi chăm ở người đó hoặc sửa ô "NV bán hàng" của khách.
+   */
+  async assignCustomers(employeeId: string, { add, remove }: AssignCustomersInput, actor: Actor) {
+    if (levelOf(actor.role, 'customers') !== 'full' || ownCustomersOf(actor) !== null) throw forbidden();
+    return this.db.transaction().execute(async (trx) => {
+      const employee = await trx.selectFrom('accountObject').select(['objectCode', 'objectName']).where('accountObjectId', '=', employeeId).where('isEmployee', '=', true).executeTakeFirst();
+      if (!employee) throw notFound('Không tìm thấy nhân viên.');
+      const addIds = [...new Set(add)];
+      const removeIds = [...new Set(remove)].filter((id) => !addIds.includes(id));
+      const rows = addIds.length + removeIds.length
+        ? await trx.selectFrom('accountObject').select(['accountObjectId', 'objectCode', 'salesPersonId']).where('isCustomer', '=', true).where('accountObjectId', 'in', [...addIds, ...removeIds]).execute()
+        : [];
+      const byId = new Map(rows.map((r) => [r.accountObjectId, r]));
+      const taken = addIds.map((id) => byId.get(id)).filter((r) => r?.salesPersonId && String(r.salesPersonId) !== employeeId);
+      if (taken.length) throw conflict(`Khách ${taken.slice(0, 3).map((r) => r!.objectCode).join(', ')}${taken.length > 3 ? '...' : ''} đã có nhân viên khác chăm sóc.`);
+      const toAdd = addIds.filter((id) => byId.has(id) && String(byId.get(id)!.salesPersonId ?? '') !== employeeId);
+      const toRemove = removeIds.filter((id) => String(byId.get(id)?.salesPersonId ?? '') === employeeId);
+      for (let i = 0; i < toAdd.length; i += 5000) {
+        await trx.updateTable('accountObject').set({ salesPersonId: employeeId }).where('accountObjectId', 'in', toAdd.slice(i, i + 5000)).execute();
+      }
+      for (let i = 0; i < toRemove.length; i += 5000) {
+        await trx.updateTable('accountObject').set({ salesPersonId: null }).where('accountObjectId', 'in', toRemove.slice(i, i + 5000)).execute();
+      }
+      if (toAdd.length || toRemove.length) {
+        const parts = [toAdd.length && `nhận thêm ${toAdd.length} khách`, toRemove.length && `thôi chăm ${toRemove.length} khách`].filter(Boolean).join(', ');
+        const codes = (ids: string[]) => ids.slice(0, 20).map((id) => byId.get(id)?.objectCode).join(', ') + (ids.length > 20 ? ', ...' : '');
+        const detail = [toAdd.length && `Nhận thêm: ${codes(toAdd)}`, toRemove.length && `Thôi chăm: ${codes(toRemove)}`].filter(Boolean).join('\n');
+        await this.audit.record(auditActorOf(actor), { object: 'Nhân viên', action: 'edit', reference: `${employee.objectCode} - ${employee.objectName}: ${parts}`, detail }, trx);
+      }
+      return { added: toAdd.length, removed: toRemove.length };
+    });
+  }
+
   /** Xóa ở một danh mục: đối tượng còn vai trò khác thì chỉ bỏ vai trò này, danh sách khác vẫn còn. */
   async remove(id: string, role: ObjectRole, actor: Actor) {
     this.assertCanWrite(actor, [role]);
     await this.db.transaction().execute(async (trx) => {
       const current = await this.get(trx, id);
+      const own = ownCustomersOf(actor);
+      if (own !== null && current.isCustomer && String(current.salesPersonId ?? '') !== own) throw notFound('Không tìm thấy đối tượng.');
       if (!current[ROLE_FLAG[role]]) throw notFound(`Đối tượng không phải ${ROLE_NOUN[role]}.`);
       if (await this.hasDocuments(trx, id, role)) throw conflict('Đối tượng đã phát sinh chứng từ, không thể xóa. Hãy tích "Ngừng theo dõi".');
       const others = rolesOf(current).filter((r) => r !== role);

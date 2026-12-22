@@ -11,6 +11,7 @@ import type { DB } from '@/db/schema';
 import { auditActorOf, AuditService } from '../audit/audit.service';
 import { replaceGl } from './gl';
 import { allocateFifo, assertReceiptNotUsed, averageVatShare, insertReceipt, issueVat, toMain, totalVat, unitInfo, vatIn } from './stock';
+import { anyId, firstBy, groupBy } from '@/common/group';
 
 type Trx = Transaction<DB>;
 type Conn = Db | Trx;
@@ -123,15 +124,18 @@ export class StockVouchersService {
 
   /* ---------- Danh sách Nhập/xuất kho (mọi nguồn) ---------- */
 
-  async list(params: { from: string; to: string }): Promise<StockVoucherRow[]> {
+  /** `owner`: ẩn phiếu kho sinh từ chứng từ bán, hàng trả lại của người khác (tổ bán). */
+  async list(params: { from: string; to: string }, owner: string | null = null): Promise<StockVoucherRow[]> {
     const receipts = await sql<{ id: string; kind: number; ref: string | null; sales_ref: string | null; posting_date: string; doc_date: string; doc_no: string; description: string | null; total: string; person: string | null; object_name: string | null }>`
       SELECT sr.stock_receipt_id::text AS id, sr.receipt_type AS kind, sr.purchase_voucher_id::text AS ref, sr.sales_return_id::text AS sales_ref,
              sr.posting_date, sr.doc_date, sr.doc_no, sr.description, sr.total_amount::text AS total, sr.deliverer_name AS person, sr.object_name
-      FROM stock_receipt sr WHERE sr.receipt_type IN (1, 2, 3, 5) AND sr.posting_date BETWEEN ${params.from} AND ${params.to}`.execute(this.db.withoutPlugins());
+      FROM stock_receipt sr WHERE sr.receipt_type IN (1, 2, 3, 5) AND sr.posting_date BETWEEN ${params.from} AND ${params.to}
+        ${owner ? sql`AND (sr.sales_return_id IS NULL OR EXISTS (SELECT 1 FROM sales_return s WHERE s.sales_return_id = sr.sales_return_id AND s.created_by = ${owner}))` : sql``}`.execute(this.db.withoutPlugins());
     const issues = await sql<{ id: string; kind: number; sales_ref: string | null; purchase_return_ref: string | null; posting_date: string; doc_date: string; doc_no: string; description: string | null; total: string; person: string | null; object_name: string | null }>`
       SELECT si.stock_issue_id::text AS id, si.issue_type AS kind, si.sales_voucher_id::text AS sales_ref, si.purchase_return_id::text AS purchase_return_ref,
              si.posting_date, si.doc_date, si.doc_no, si.description, si.total_amount::text AS total, si.receiver_name AS person, si.object_name
-      FROM stock_issue si WHERE si.issue_type IN (1, 2, 4, 5) AND si.posting_date BETWEEN ${params.from} AND ${params.to}`.execute(this.db.withoutPlugins());
+      FROM stock_issue si WHERE si.issue_type IN (1, 2, 4, 5) AND si.posting_date BETWEEN ${params.from} AND ${params.to}
+        ${owner ? sql`AND (si.sales_voucher_id IS NULL OR EXISTS (SELECT 1 FROM sales_voucher s WHERE s.sales_voucher_id = si.sales_voucher_id AND s.created_by = ${owner}))` : sql``}`.execute(this.db.withoutPlugins());
     const rLines = receipts.rows.length
       ? await sql<{ doc: string; id: string; item_code: string; item_name: string; warehouse: string; unit: string; qty: string; cost: string; amount: string; lot: string | null; expiry: string | null }>`
           SELECT l.stock_receipt_id::text AS doc, l.line_id::text AS id, i.item_code, l.item_name, w.warehouse_code AS warehouse, l.unit, l.quantity::text AS qty, l.unit_cost::text AS cost, l.amount::text AS amount, l.lot_no AS lot, l.expiry_date AS expiry
@@ -202,9 +206,10 @@ export class StockVouchersService {
       .innerJoin('warehouse as w', 'w.warehouseId', 'l.warehouseId')
       .selectAll('l')
       .select(['i.itemCode', 'w.warehouseCode'])
-      .where('l.stockReceiptId', 'in', heads.map((h) => h.stockReceiptId))
+      .where('l.stockReceiptId', '=', anyId(heads.map((h) => h.stockReceiptId)))
       .orderBy('l.sortOrder')
       .execute();
+    const linesOf = groupBy(lines, (l) => l.stockReceiptId);
     return heads.map((h) => {
       const e = (h.extra ?? {}) as Record<string, string>;
       return {
@@ -224,8 +229,7 @@ export class StockVouchersService {
         productionOrderNo: h.productionOrderNo ?? '',
         salesReturnNo: e.salesReturnNo ?? '',
         priceMode: (e.priceMode as 'fromIssue' | 'manual') ?? 'manual',
-        lines: lines
-          .filter((l) => l.stockReceiptId === h.stockReceiptId)
+        lines: (linesOf.get(h.stockReceiptId) ?? [])
           .map((l): StockReceiptLine => {
             const x = (l.extra ?? {}) as Record<string, string>;
             return {
@@ -275,6 +279,12 @@ export class StockVouchersService {
 
   private async writeReceipt(trx: Trx, input: StockReceiptInput, actor: Actor, receiptId: string | null) {
     if (input.postingDate < input.voucherDate) throw badRequest('Ngày hạch toán không được trước ngày chứng từ.');
+    // [XÁC NHẬN 21/12/2026] Các ô đánh dấu * trên form không được để trống.
+    if (!input.description.trim()) throw badRequest('Nhập diễn giải.');
+    if (input.type !== 'production' && !input.deliverer.trim()) throw badRequest('Nhập người giao hàng.');
+    if (input.type === 'salesReturn' && !input.salesPersonId) throw badRequest('Chọn NV bán hàng.');
+    if (input.type === 'salesReturn' && !input.salesReturnNo.trim()) throw badRequest('Nhập số chứng từ hàng bán bị trả lại.');
+    if (input.type === 'production' && !input.productionOrderNo.trim()) throw badRequest('Nhập số lệnh sản xuất.');
     const no = input.receiptNo.toLocaleLowerCase('vi');
     const dup =
       (await trx.selectFrom('stockReceipt').select('stockReceiptId').where(sql<boolean>`lower(doc_no) = ${no}`).$if(!!receiptId, (q) => q.where('stockReceiptId', '<>', receiptId!)).executeTakeFirst()) ??
@@ -383,12 +393,14 @@ export class StockVouchersService {
       .innerJoin('warehouse as w', 'w.warehouseId', 'l.warehouseId')
       .selectAll('l')
       .select(['i.itemCode', 'w.warehouseCode'])
-      .where('l.stockIssueId', 'in', heads.map((h) => h.stockIssueId))
+      .where('l.stockIssueId', '=', anyId(heads.map((h) => h.stockIssueId)))
       .orderBy('l.sortOrder')
       .execute();
     const allocs = lines.length
-      ? await db.selectFrom('stockIssueAllocation as a').innerJoin('stockReceiptLine as r', 'r.lineId', 'a.stockReceiptLineId').innerJoin('stockReceipt as sr', 'sr.stockReceiptId', 'r.stockReceiptId').select(['a.stockIssueLineId', 'a.stockReceiptLineId', 'r.lotNo', 'r.expiryDate', 'sr.docNo as receiptNo']).where('a.stockIssueLineId', 'in', lines.map((l) => l.lineId)).execute()
+      ? await db.selectFrom('stockIssueAllocation as a').innerJoin('stockReceiptLine as r', 'r.lineId', 'a.stockReceiptLineId').innerJoin('stockReceipt as sr', 'sr.stockReceiptId', 'r.stockReceiptId').select(['a.stockIssueLineId', 'a.stockReceiptLineId', 'r.lotNo', 'r.expiryDate', 'sr.docNo as receiptNo']).where('a.stockIssueLineId', '=', anyId(lines.map((l) => l.lineId))).execute()
       : [];
+    const linesOf = groupBy(lines, (l) => l.stockIssueId);
+    const allocationOf = firstBy(allocs, (y) => y.stockIssueLineId);
     return heads.map((h) => {
       const e = (h.extra ?? {}) as Record<string, string>;
       return {
@@ -405,11 +417,10 @@ export class StockVouchersService {
         attached: e.attached ?? '',
         referenceNote: h.referenceNote ?? '',
         deliveryPlace: e.deliveryPlace ?? '',
-        lines: lines
-          .filter((l) => l.stockIssueId === h.stockIssueId)
+        lines: (linesOf.get(h.stockIssueId) ?? [])
           .map((l): StockIssueLine => {
             const x = (l.extra ?? {}) as Record<string, string>;
-            const a = allocs.find((y) => y.stockIssueLineId === l.lineId);
+            const a = allocationOf.get(l.lineId);
             return {
               id: l.lineId, itemId: l.itemId, itemCode: l.itemCode, itemName: l.itemName, warehouseCode: l.warehouseCode, debitAccount: l.debitAccount, creditAccount: l.creditAccount, specCode: l.specCode ?? '', unit: l.unit,
               quantity: l.quantity, unitPrice: l.unitCost, amount: l.costAmount, lotId: a?.stockReceiptLineId ?? null, receiptNo: a?.receiptNo ?? '', lotNo: a?.lotNo ?? '', expiryDate: a?.expiryDate ?? null,
@@ -428,6 +439,9 @@ export class StockVouchersService {
 
   private async writeIssue(trx: Trx, input: StockIssueInput, actor: Actor, issueId: string | null) {
     if (input.postingDate < input.voucherDate) throw badRequest('Ngày hạch toán không được trước ngày chứng từ.');
+    // [XÁC NHẬN 21/12/2026] Các ô đánh dấu * trên form không được để trống.
+    if (!input.receiver.trim()) throw badRequest('Nhập người nhận.');
+    if (!input.reason.trim()) throw badRequest('Nhập lý do xuất.');
     const dup = await trx.selectFrom('stockIssue').select('stockIssueId').where(sql<boolean>`lower(doc_no) = ${input.issueNo.toLocaleLowerCase('vi')}`).$if(!!issueId, (q) => q.where('stockIssueId', '<>', issueId!)).executeTakeFirst();
     if (dup) throw conflict(`Số chứng từ "${input.issueNo}" đã tồn tại.`);
     const { itemId, warehouseId } = await this.resolveLines(trx, input.lines);

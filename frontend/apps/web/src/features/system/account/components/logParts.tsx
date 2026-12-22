@@ -6,9 +6,16 @@ import {
   DesktopOutlined,
   LockFilled,
   LogoutOutlined,
+  SafetyCertificateFilled,
   WindowsOutlined,
 } from '@ant-design/icons';
-import { ACTIVITY_LABELS, type ActivityAction, type ActivityEntry, type DeviceInfo, type LoginDevice } from '@foodland/shared';
+import {
+  ACTIVITY_LABELS,
+  type ActivityAction,
+  type ActivityEntry,
+  type DeviceInfo,
+  type LoginDevice,
+} from '@foodland/shared';
 import dayjs from '@/shared/lib/dayjs';
 import { Tag } from '@/shared/ui';
 
@@ -17,6 +24,8 @@ const ACTION_ICONS: Record<ActivityAction, JSX.Element> = {
   'login-failed': <CloseCircleFilled />,
   logout: <LogoutOutlined />,
   password: <LockFilled />,
+  'two-factor-on': <SafetyCertificateFilled />,
+  'two-factor-off': <SafetyCertificateFilled />,
 };
 
 function osIcon(os: string) {
@@ -50,11 +59,20 @@ export function DeviceCell({ os, computer, current }: DeviceInfo & { current?: b
   );
 }
 
-const timeColumn = (dataIndex: string, title: string) => ({ title, dataIndex, width: 120, render: (at: string) => <TimeCell at={at} /> });
+const timeColumn = (dataIndex: string, title: string) => ({
+  title,
+  dataIndex,
+  width: 120,
+  render: (at: string) => <TimeCell at={at} />,
+});
 const ipColumn = { title: 'Địa chỉ IP', dataIndex: 'ip', width: 120 };
 
 export const DEVICE_COLUMNS = [
-  { title: 'Thiết bị', key: 'device', render: (_: unknown, row: LoginDevice) => <DeviceCell {...row} /> },
+  {
+    title: 'Thiết bị',
+    key: 'device',
+    render: (_: unknown, row: LoginDevice) => <DeviceCell {...row} />,
+  },
   timeColumn('lastLoginAt', 'Đăng nhập lúc'),
   ipColumn,
 ];
@@ -72,5 +90,10 @@ export const ACTIVITY_COLUMNS = [
   },
   { title: 'Phần mềm', dataIndex: 'software', width: 100 },
   ipColumn,
-  { title: 'Thiết bị', key: 'device', width: 190, render: (_: unknown, row: ActivityEntry) => <DeviceCell {...row} /> },
+  {
+    title: 'Thiết bị',
+    key: 'device',
+    width: 190,
+    render: (_: unknown, row: ActivityEntry) => <DeviceCell {...row} />,
+  },
 ];

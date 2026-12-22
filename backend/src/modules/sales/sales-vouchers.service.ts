@@ -6,6 +6,7 @@ import type { Actor } from '@/common/auth-context';
 import { badRequest, conflict, notFound } from '@/common/errors';
 import { nextNumber } from '@/common/numbering';
 import { todayIso } from '@/common/today';
+import { assertOwnCustomer, ownDocsOf } from '@/common/ownership';
 import type { Db } from '@/db/client';
 import { InjectDb } from '@/db/db.module';
 import type { DB } from '@/db/schema';
@@ -15,6 +16,8 @@ import { defaultFund } from '../inventory/funds';
 import { replaceGl, type GlEntry } from '../inventory/gl';
 import { allocateFifo, issueVat, toMain, unitCostOf, unitInfo, vatIn } from '../inventory/stock';
 import { StockQueryService } from '../inventory/stock-query.service';
+import { anyId, firstBy, groupBy } from '@/common/group';
+import { deliveryDays, voucherLockReason } from './sales-lock';
 
 type Trx = Transaction<DB>;
 type Conn = Db | Trx;
@@ -147,7 +150,7 @@ export class SalesVouchersService {
 
   /* ---------- Đọc ---------- */
 
-  private async load(db: Conn, where: { ids?: string[]; from?: string; to?: string }) {
+  private async load(db: Conn, where: { ids?: string[]; from?: string; to?: string; owner?: string | null }) {
     let q = db
       .selectFrom('salesVoucher as v')
       .leftJoin('accountObject as c', 'c.accountObjectId', 'v.accountObjectId')
@@ -155,6 +158,7 @@ export class SalesVouchersService {
       .selectAll('v')
       .select(['c.objectCode as customerCode', 'inv.invoiceForm', 'inv.invoiceSeries', 'inv.invoiceNo', 'inv.invoiceDate', 'inv.bankAccountNo as invBank']);
     if (where.ids) q = q.where('v.salesVoucherId', 'in', where.ids);
+    if (where.owner) q = q.where('v.createdBy', '=', where.owner);
     if (where.from) q = q.where(sql<string>`coalesce(v.posting_date, (v.extra->>'postingDate')::date)`, '>=', where.from);
     if (where.to) q = q.where(sql<string>`coalesce(v.posting_date, (v.extra->>'postingDate')::date)`, '<=', where.to);
     const vouchers = await q.orderBy(sql`coalesce(v.posting_date, (v.extra->>'postingDate')::date)`, 'desc').orderBy('v.salesVoucherId', 'desc').execute();
@@ -164,17 +168,18 @@ export class SalesVouchersService {
       .selectFrom('salesVoucherLine as l')
       .innerJoin('item as i', 'i.itemId', 'l.itemId')
       .leftJoin('warehouse as w', 'w.warehouseId', 'l.warehouseId')
+      .leftJoin('salesOrder as so', 'so.salesOrderId', 'l.salesOrderId')
       .selectAll('l')
-      .select(['i.itemCode', 'i.mainUnit', 'w.warehouseCode'])
-      .where('l.salesVoucherId', 'in', ids)
+      .select(['i.itemCode', 'i.mainUnit', 'w.warehouseCode', 'so.orderNo as linkedOrderNo'])
+      .where('l.salesVoucherId', '=', anyId(ids))
       .orderBy('l.sortOrder')
       .execute();
-    const issues = await db.selectFrom('stockIssue').selectAll().where('salesVoucherId', 'in', ids).execute();
+    const issues = await db.selectFrom('stockIssue').selectAll().where('salesVoucherId', '=', anyId(ids)).execute();
     const issueLines = issues.length
       ? await db
           .selectFrom('stockIssueLine as il')
           .select(['il.lineId', 'il.stockIssueId', 'il.salesVoucherLineId', 'il.quantity', 'il.mainQuantity', 'il.unitCost', 'il.mainUnitCost', 'il.costAmount', 'il.isWaitingStock', 'il.debitAccount', 'il.creditAccount'])
-          .where('il.stockIssueId', 'in', issues.map((i) => i.stockIssueId))
+          .where('il.stockIssueId', '=', anyId(issues.map((i) => i.stockIssueId)))
           .execute()
       : [];
     const allocations = issueLines.length
@@ -183,14 +188,22 @@ export class SalesVouchersService {
           .innerJoin('stockReceiptLine as r', 'r.lineId', 'a.stockReceiptLineId')
           .innerJoin('stockReceipt as sr', 'sr.stockReceiptId', 'r.stockReceiptId')
           .select(['a.allocationId', 'a.stockIssueLineId', 'a.stockReceiptLineId', 'a.quantity', 'a.unitCost', 'a.amount', 'r.lotNo', 'r.expiryDate', 'sr.docNo as receiptNo'])
-          .where('a.stockIssueLineId', 'in', issueLines.map((l) => l.lineId))
+          .where('a.stockIssueLineId', '=', anyId(issueLines.map((l) => l.lineId)))
           .orderBy('a.allocationId')
           .execute()
       : [];
-    return vouchers.map((v) => this.shape(v, lines.filter((l) => l.salesVoucherId === v.salesVoucherId), issues.find((i) => i.salesVoucherId === v.salesVoucherId), issueLines, allocations));
+    const linesOf = groupBy(lines, (l) => l.salesVoucherId);
+    const issueOf = firstBy(issues, (i) => i.salesVoucherId);
+    const issueLineOf = firstBy(issueLines, (l) => l.salesVoucherLineId);
+    const allocationsOf = groupBy(allocations, (a) => a.stockIssueLineId);
+    const { today, days } = await deliveryDays(db, vouchers.map((v) => v.salesVoucherId));
+    return vouchers.map((v) => ({
+      ...this.shape(v, linesOf.get(v.salesVoucherId) ?? [], issueOf.get(v.salesVoucherId), issueLineOf, allocationsOf),
+      lockedReason: voucherLockReason(days.get(v.salesVoucherId), today),
+    }));
   }
 
-  private shape(v: any, lines: any[], issue: any, issueLines: any[], allocations: any[]) {
+  private shape(v: any, lines: any[], issue: any, issueLineOf: Map<string | null, any>, allocationsOf: Map<string, any[]>) {
     const extra = (v.extra ?? {}) as Record<string, any>;
     const paid = v.paymentStatus === 'PAID';
     const base = {
@@ -252,7 +265,7 @@ export class SalesVouchersService {
     const out: SalesVoucherLine[] = [];
     for (const l of lines) {
       const e = (l.extra ?? {}) as Record<string, any>;
-      const il = issue ? issueLines.find((x) => x.salesVoucherLineId === l.lineId) : undefined;
+      const il = issue ? issueLineOf.get(l.lineId) : undefined;
       const lineBase: SalesVoucherLine = {
         id: l.lineId,
         itemId: l.itemId,
@@ -292,7 +305,8 @@ export class SalesVouchersService {
         costOffsetDocNo: e.costOffsetDocNo ?? '',
         department: l.department ?? '',
         project: l.project ?? '',
-        salesOrder: e.salesOrder ?? '',
+        // Số đơn lấy theo liên kết thật; chứng từ lập qua API chỉ gửi dòng đơn nên không có số trong phần phụ.
+        salesOrder: l.linkedOrderNo ?? e.salesOrder ?? '',
         salesOrderLineId: l.salesOrderLineId,
         salesContract: l.salesContractNo ?? '',
         costObject: l.costObject ?? '',
@@ -305,7 +319,7 @@ export class SalesVouchersService {
         continue;
       }
       // Dòng xuất có thể nhận nhiều phiếu nhập (và còn phần chờ hàng): trả về mỗi phần một dòng, tiền chia theo số lượng.
-      const own = allocations.filter((a) => a.stockIssueLineId === il.lineId);
+      const own = allocationsOf.get(il.lineId) ?? [];
       const perLine = il.mainQuantity > 0 ? l.quantity / il.mainQuantity : 1;
       const parts: SalesVoucherLine[] = own.map((a, index) => ({
         ...lineBase,
@@ -331,12 +345,13 @@ export class SalesVouchersService {
     return { ...base, lines: out };
   }
 
-  list(params: { from: string; to: string }) {
-    return this.load(this.db, params);
+  /** `owner`: chỉ lấy chứng từ do người này lập (xem `ownDocsOf`). */
+  list(params: { from: string; to: string }, owner: string | null = null) {
+    return this.load(this.db, { ...params, owner });
   }
 
-  async get(idValue: string) {
-    const [voucher] = /^\d+$/.test(idValue) ? await this.load(this.db, { ids: [idValue] }) : [];
+  async get(idValue: string, owner: string | null = null) {
+    const [voucher] = /^\d+$/.test(idValue) ? await this.load(this.db, { ids: [idValue], owner }) : [];
     if (!voucher) throw notFound('Không tìm thấy chứng từ bán hàng.');
     return voucher;
   }
@@ -352,20 +367,24 @@ export class SalesVouchersService {
   }
 
   /** Chứng từ bán chưa có phiếu xuất, còn hàng cần xuất, chưa trả lại, chưa giao xong. */
-  async pendingIssue() {
+  async pendingIssue(owner: string | null = null) {
     const rows = await sql<{ id: string }>`
       SELECT v.sales_voucher_id::text AS id FROM sales_voucher v
-      WHERE NOT v.is_issue_stock
+      WHERE NOT v.is_issue_stock ${owner ? sql`AND v.created_by = ${owner}` : sql``}
         AND EXISTS (SELECT 1 FROM sales_voucher_line l JOIN item i ON i.item_id = l.item_id AND i.item_type <> 4 WHERE l.sales_voucher_id = v.sales_voucher_id)
         AND NOT EXISTS (SELECT 1 FROM sales_return_line r JOIN sales_voucher_line l ON l.line_id = r.sales_voucher_line_id WHERE l.sales_voucher_id = v.sales_voucher_id)
       ORDER BY v.sales_voucher_id DESC`.execute(this.db.withoutPlugins());
     return rows.rows.length ? this.load(this.db, { ids: rows.rows.map((r) => r.id) }) : [];
   }
 
-  /** Giá điền sẵn cho khách: giá đã bán hoặc đã báo gần nhất, ghi sau thắng. */
-  async customerPrices(customerId: string) {
+  /**
+   * Giá điền sẵn cho khách: giá đã bán hoặc đã báo gần nhất, ghi sau thắng.
+   * Chỉ lấy giá theo đơn vị chính (unit rỗng): dòng mới lập theo đơn vị chính, giá thùng không được điền vào dòng gói.
+   */
+  async customerPrices(customerId: string, actor: Actor) {
     if (!/^\d+$/.test(customerId)) return {};
-    const rows = await this.db.selectFrom('customerPrice').select(['itemId', 'unitPrice', 'updatedAt']).where('accountObjectId', '=', customerId).orderBy('updatedAt').execute();
+    await assertOwnCustomer(this.db, actor, customerId);
+    const rows = await this.db.selectFrom('customerPrice').select(['itemId', 'unitPrice', 'updatedAt']).where('accountObjectId', '=', customerId).where((eb) => eb.or([eb('unit', 'is', null), eb('unit', '=', '')])).orderBy('updatedAt').execute();
     return Object.fromEntries(rows.map((r) => [r.itemId, r.unitPrice]));
   }
 
@@ -393,7 +412,7 @@ export class SalesVouchersService {
       .sort((a, b) => (a.expiryDate ?? '9999').localeCompare(b.expiryDate ?? '9999') || a.receiptDate.localeCompare(b.receiptDate));
   }
 
-  async waiting() {
+  async waiting(owner: string | null = null) {
     const rows = await sql<{ line_id: string; voucher_id: string; pending: string; ratio: string; item_id: string; item_code: string; item_name: string; unit: string; warehouse_code: string; issue_no: string; order_date: string; customer_name: string | null; employee_id: string | null; voucher_no: string | null; cash_no: string | null; is_paid: boolean }>`
       SELECT il.line_id::text AS line_id, v.sales_voucher_id::text AS voucher_id, p.pending_quantity::text AS pending,
              CASE WHEN il.main_quantity > 0 THEN (il.quantity / il.main_quantity)::text ELSE '1' END AS ratio,
@@ -405,6 +424,7 @@ export class SalesVouchersService {
       JOIN sales_voucher v ON v.sales_voucher_id = si.sales_voucher_id
       JOIN item i ON i.item_id = il.item_id
       JOIN warehouse w ON w.warehouse_id = il.warehouse_id
+      ${owner ? sql`WHERE v.created_by = ${owner}` : sql``}
       ORDER BY COALESCE(v.doc_date, v.posting_date), COALESCE(NULLIF(v.voucher_no, ''), v.cash_no)`.execute(this.db.withoutPlugins());
     const lines = rows.rows.map((r) => ({
       id: (r as unknown as { sv_line: string }).sv_line,
@@ -435,6 +455,12 @@ export class SalesVouchersService {
   async allocate(allocations: LotAllocation[], actor: Actor) {
     const wanted = allocations.filter((a) => a.quantity > 0);
     await this.db.transaction().execute(async (trx) => {
+      const owner = ownDocsOf(actor);
+      const ids = [...new Set(wanted.map((a) => a.voucherId).filter((v) => /^\d+$/.test(v)))];
+      if (owner && ids.length) {
+        const own = await trx.selectFrom('salesVoucher').select('salesVoucherId').where('salesVoucherId', '=', anyId(ids)).where('createdBy', '=', owner).execute();
+        if (own.length !== ids.length) throw notFound('Không tìm thấy chứng từ bán hàng.');
+      }
       const touched = new Set<string>();
       for (const a of wanted) {
         const svLineId = rootId(a.lineId);
@@ -465,7 +491,7 @@ export class SalesVouchersService {
   }
 
   /** Các dòng đã được phân bổ từ một phiếu nhập (sau khi chờ hàng). */
-  async allocatedFrom(receiptNo: string) {
+  async allocatedFrom(receiptNo: string, owner: string | null = null) {
     const rows = await sql<{ voucher_id: string; voucher_no: string | null; cash_no: string | null; is_paid: boolean; issue_no: string; customer: string | null; item_code: string; unit: string; qty: string; ratio: string }>`
       SELECT v.sales_voucher_id::text AS voucher_id, v.voucher_no, v.cash_no, (v.payment_status = 'PAID') AS is_paid, si.doc_no AS issue_no, v.customer_name AS customer,
              i.item_code, il.unit, a.quantity::text AS qty, CASE WHEN il.main_quantity > 0 THEN (il.quantity / il.main_quantity)::text ELSE '1' END AS ratio
@@ -474,7 +500,7 @@ export class SalesVouchersService {
       JOIN stock_issue_line il ON il.line_id = a.stock_issue_line_id AND il.is_waiting_stock
       JOIN stock_issue si ON si.stock_issue_id = il.stock_issue_id AND si.issue_type = 1
       JOIN sales_voucher v ON v.sales_voucher_id = si.sales_voucher_id JOIN item i ON i.item_id = il.item_id
-      WHERE sr.doc_no = ${receiptNo} ORDER BY a.allocation_id`.execute(this.db.withoutPlugins());
+      WHERE sr.doc_no = ${receiptNo} ${owner ? sql`AND v.created_by = ${owner}` : sql``} ORDER BY a.allocation_id`.execute(this.db.withoutPlugins());
     return rows.rows.map((r) => ({ voucherId: r.voucher_id, voucherNo: r.is_paid ? (r.cash_no ?? '') : (r.voucher_no ?? ''), issueNo: r.issue_no, customerName: r.customer ?? '', itemCode: r.item_code, unit: r.unit, quantity: round4(Number(r.qty) * Number(r.ratio)) }));
   }
 
@@ -485,7 +511,8 @@ export class SalesVouchersService {
         SELECT a.allocation_id::text, il.line_id::text, si.sales_voucher_id::text AS voucher_id
         FROM stock_issue_allocation a JOIN stock_receipt_line r ON r.line_id = a.stock_receipt_line_id JOIN stock_receipt sr ON sr.stock_receipt_id = r.stock_receipt_id
         JOIN stock_issue_line il ON il.line_id = a.stock_issue_line_id AND il.is_waiting_stock JOIN stock_issue si ON si.stock_issue_id = il.stock_issue_id AND si.issue_type = 1
-        WHERE sr.doc_no = ${receiptNo}`.execute(trx.withoutPlugins());
+        WHERE sr.doc_no = ${receiptNo}
+          ${ownDocsOf(actor) ? sql`AND EXISTS (SELECT 1 FROM sales_voucher v WHERE v.sales_voucher_id = si.sales_voucher_id AND v.created_by = ${ownDocsOf(actor)})` : sql``}`.execute(trx.withoutPlugins());
       if (rows.rows.length === 0) return;
       await sql`DELETE FROM stock_issue_allocation WHERE allocation_id = ANY(${rows.rows.map((r) => r.allocation_id)}::bigint[])`.execute(trx);
       for (const line of new Set(rows.rows.map((r) => r.line_id))) await this.refreshIssueCost(trx, line);
@@ -532,6 +559,13 @@ export class SalesVouchersService {
     if (input.customerId) {
       const c = await trx.selectFrom('accountObject').select('isCustomer').where('accountObjectId', '=', input.customerId).executeTakeFirst();
       if (!c?.isCustomer) throw badRequest('Khách hàng không còn tồn tại trong danh mục.');
+    }
+    // [XÁC NHẬN 21/12/2026] Các ô đánh dấu * trên form không được để trống.
+    if (!input.salesPersonId) throw badRequest('Chọn NV bán hàng.');
+    if (!input.isPaid) {
+      if (!input.paymentTerm) throw badRequest('Chọn điều khoản thanh toán.');
+      if (input.creditDays === null || input.creditDays === undefined) throw badRequest('Nhập số ngày được nợ.');
+      if (!input.dueDate) throw badRequest('Nhập hạn thanh toán.');
     }
     if (input.salesPersonId && !(await trx.selectFrom('accountObject').select('isEmployee').where('accountObjectId', '=', input.salesPersonId).where('isEmployee', '=', true).executeTakeFirst())) {
       throw badRequest('NV bán hàng phải là nhân viên đang có trong danh mục.');
@@ -581,18 +615,28 @@ export class SalesVouchersService {
     if (returned.rows.length) throw conflict('Chứng từ này đã có hàng bán bị trả lại, không sửa hoặc xóa được.');
     const settled = await sql`SELECT 1 FROM cash_voucher_line WHERE settle_sales_voucher_id = ${voucherId} LIMIT 1`.execute(trx);
     if (settled.rows.length) throw conflict('Chứng từ này đã có phiếu thu trừ công nợ, không sửa hoặc xóa được. Xóa phiếu thu trước.');
-    const delivered = await sql<{ n: string }>`SELECT 1 AS n FROM information_schema.tables WHERE table_name = 'delivery_record'`.execute(trx.withoutPlugins());
-    if (delivered.rows.length) {
-      const done = await sql`SELECT 1 FROM delivery_record WHERE sales_voucher_id = ${voucherId} AND delivered_at IS NOT NULL`.execute(trx);
-      if (done.rows.length) throw conflict('Chứng từ này đã giao xong, không sửa hoặc xóa được. Vào Giao nhận → Đơn đi, chọn "Hủy xác nhận" nếu cần sửa.');
-    }
+    // Giao xong trong ngày vẫn sửa được; qua ngày thì khóa (quy định tổ bán 17/12/2026).
+    const { today, days } = await deliveryDays(trx, [voucherId]);
+    const locked = voucherLockReason(days.get(voucherId), today);
+    if (locked) throw conflict(locked);
   }
 
   /* ---------- Ghi ---------- */
 
+  /** Tổ bán không lập chứng từ từ đơn đặt hàng của người khác. */
+  private async assertOwnOrderLines(trx: Trx, input: SalesVoucherInput, owner: string | null) {
+    const ids = input.lines.map((l) => l.salesOrderLineId).filter((v): v is string => !!v);
+    if (!owner || ids.length === 0) return;
+    const other = await trx.selectFrom('salesOrderLine as l').innerJoin('salesOrder as o', 'o.salesOrderId', 'l.salesOrderId').select('o.orderNo')
+      .where('l.lineId', '=', anyId(ids)).where((eb) => eb.or([eb('o.createdBy', 'is', null), eb('o.createdBy', '<>', owner)])).executeTakeFirst();
+    if (other) throw badRequest(`Đơn đặt hàng ${other.orderNo} do người khác lập.`);
+  }
+
   private async write(trx: Trx, input: SalesVoucherInput, actor: Actor, voucherId: string | null): Promise<string> {
     const { itemBy, warehouseId } = await this.resolve(trx, input);
+    if (input.customerId) await assertOwnCustomer(trx, actor, input.customerId);
     await this.assertNumbers(trx, input, voucherId);
+    await this.assertOwnOrderLines(trx, input, ownDocsOf(actor));
     const previous = voucherId ? (await this.load(trx, { ids: [voucherId] }))[0] : undefined;
     const lines = input.lines.map((l) => {
       const item = itemBy.get(l.itemCode)!;
@@ -850,7 +894,7 @@ export class SalesVouchersService {
 
   async update(idValue: string, input: SalesVoucherInput, actor: Actor) {
     return this.db.transaction().execute(async (trx) => {
-      const [before] = /^\d+$/.test(idValue) ? await this.load(trx, { ids: [idValue] }) : [];
+      const [before] = /^\d+$/.test(idValue) ? await this.load(trx, { ids: [idValue], owner: ownDocsOf(actor) }) : [];
       if (!before) throw notFound('Không tìm thấy chứng từ bán hàng.');
       await this.assertEditable(trx, idValue);
       await this.write(trx, input, actor, idValue);
@@ -865,7 +909,7 @@ export class SalesVouchersService {
 
   async remove(idValue: string, actor: Actor) {
     await this.db.transaction().execute(async (trx) => {
-      const [voucher] = /^\d+$/.test(idValue) ? await this.load(trx, { ids: [idValue] }) : [];
+      const [voucher] = /^\d+$/.test(idValue) ? await this.load(trx, { ids: [idValue], owner: ownDocsOf(actor) }) : [];
       if (!voucher) throw notFound('Không tìm thấy chứng từ bán hàng.');
       await this.assertEditable(trx, idValue);
       await trx.deleteFrom('generalLedger').where('refType', '=', 'SALES_VOUCHER').where('refId', '=', idValue).execute();

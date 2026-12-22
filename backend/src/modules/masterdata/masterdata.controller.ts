@@ -38,6 +38,7 @@ export class ItemsController {
   constructor(private readonly items: ItemsService) {}
   @Get() list() { return this.items.list(); }
   @Get('next-code') async nextCode() { return { code: await this.items.nextCode() }; }
+  @Get(':id/image') image(@Param('id') id: string) { return this.items.image(id); }
   @Post() create(@Body(new ZodPipe(itemSchema)) body: ItemInput, @CurrentActor() actor: Actor) { return this.items.create(body, actor); }
   @Put(':id') update(@Param('id') id: string, @Body(new ZodPipe(itemSchema)) body: ItemInput, @CurrentActor() actor: Actor) { return this.items.update(id, body, actor); }
   @Delete(':id') @HttpCode(204) async remove(@Param('id') id: string, @CurrentActor() actor: Actor) { await this.items.remove(id, actor); }

@@ -10,6 +10,7 @@ import { InjectDb } from '@/db/db.module';
 import type { DB } from '@/db/schema';
 import { auditActorOf, AuditService } from '../audit/audit.service';
 import { allocateFifo, assertReceiptNotUsed, insertReceipt, issueVat, toMain, totalVat, unitInfo } from './stock';
+import { firstBy, groupBy } from '@/common/group';
 
 type Trx = Transaction<DB>;
 type Conn = Db | Trx;
@@ -81,6 +82,9 @@ export class StockTransfersService {
     const allocs = lines.length
       ? await db.selectFrom('stockIssueAllocation as a').innerJoin('stockReceiptLine as r', 'r.lineId', 'a.stockReceiptLineId').innerJoin('stockReceipt as sr', 'sr.stockReceiptId', 'r.stockReceiptId').select(['a.stockIssueLineId', 'a.stockReceiptLineId', 'r.lotNo', 'r.expiryDate', 'sr.docNo as receiptNo']).where('a.stockIssueLineId', 'in', lines.map((l) => l.lineId)).execute()
       : [];
+    const linesOf = groupBy(lines, (l) => l.stockIssueId);
+    const allocationOf = firstBy(allocs, (x) => x.stockIssueLineId);
+    const toOf = firstBy(toLines, (t) => t.transferIssueLineId);
     return heads.map((h) => ({
       id: h.stockIssueId,
       transferNo: h.docNo,
@@ -90,13 +94,12 @@ export class StockTransfersService {
       transporterName: h.transporterName ?? '',
       description: h.description ?? '',
       referenceNote: h.referenceNote ?? '',
-      lines: lines
-        .filter((l) => l.stockIssueId === h.stockIssueId)
+      lines: (linesOf.get(h.stockIssueId) ?? [])
         .map((l): StockTransferLine => {
-          const a = allocs.find((x) => x.stockIssueLineId === l.lineId);
+          const a = allocationOf.get(l.lineId);
           const x = (l.extra ?? {}) as Record<string, string>;
           return {
-            id: l.lineId, itemId: l.itemId, itemCode: l.itemCode, itemName: l.itemName, fromWarehouse: l.fromWarehouse, toWarehouse: toLines.find((t) => t.transferIssueLineId === l.lineId)?.toWarehouse ?? '',
+            id: l.lineId, itemId: l.itemId, itemCode: l.itemCode, itemName: l.itemName, fromWarehouse: l.fromWarehouse, toWarehouse: toOf.get(l.lineId)?.toWarehouse ?? '',
             debitAccount: l.debitAccount, creditAccount: l.creditAccount, specCode: l.specCode ?? '', unit: l.unit, quantity: l.quantity, unitPrice: l.unitCost, amount: l.costAmount,
             lotId: a?.stockReceiptLineId ?? null, receiptNo: a?.receiptNo ?? '', lotNo: a?.lotNo ?? '', expiryDate: a?.expiryDate ?? null, statCode: l.statCode ?? '', offsetNo: x.offsetNo ?? '',
           };
@@ -133,6 +136,8 @@ export class StockTransfersService {
   /** Hàng chuyển đi bớt ở lô nguồn, thành phiếu nhập loại 4 ở kho nhận, giữ số lô, hạn dùng, giá vốn. */
   private async write(trx: Trx, input: StockTransferInput, actor: Actor, transferId: string | null) {
     if (input.postingDate < input.voucherDate) throw badRequest('Ngày hạch toán không được trước ngày chứng từ.');
+    // [XÁC NHẬN 21/12/2026] Các ô đánh dấu * trên form không được để trống.
+    if (!input.description.trim()) throw badRequest('Nhập diễn giải.');
     const dup =
       (await trx.selectFrom('stockIssue').select('stockIssueId').where(sql<boolean>`lower(doc_no) = ${input.transferNo.toLocaleLowerCase('vi')}`).$if(!!transferId, (q) => q.where('stockIssueId', '<>', transferId!)).executeTakeFirst()) ??
       (await trx.selectFrom('stockReceipt').select('stockReceiptId').where(sql<boolean>`lower(doc_no) = ${input.transferNo.toLocaleLowerCase('vi')}`).$if(!!transferId, (q) => q.where(sql<boolean>`transfer_issue_id is distinct from ${transferId}`)).executeTakeFirst());

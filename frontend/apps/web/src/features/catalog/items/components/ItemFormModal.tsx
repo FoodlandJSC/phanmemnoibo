@@ -20,7 +20,7 @@ import {
 import { itemsApi } from '../api/itemsApi';
 import { TYPE_OPTIONS, WARRANTY_OPTIONS } from '../config/options';
 import { toInput } from '../config/toInput';
-import { useSaveItem } from '../hooks/useItems';
+import { useSaveItem, useItemImage } from '../hooks/useItems';
 import { ItemCategoryField } from './ItemCategoryField';
 import { ItemDefaultsTab } from './ItemDefaultsTab';
 import { ItemDiscountTab } from './ItemDiscountTab';
@@ -84,7 +84,9 @@ function ItemForm({ mode, source, onClose, onSaved, onSaveAndNew }: ItemFormModa
   const [discountTiers, setDiscountTiers] = useState(initial.discountTiers);
   const [unitConversions, setUnitConversions] = useState(initial.unitConversions);
   const [specCodes, setSpecCodes] = useState(initial.specCodes);
-  const [image, setImage] = useState(initial.image);
+  // `undefined` = chưa đụng tới ảnh: hiện ảnh đang lưu, khi sửa thì không gửi lại.
+  const [image, setImage] = useState<string>();
+  const stored = useItemImage(source?.hasImage ? source.id : undefined);
 
   useEffect(() => {
     if (mode === 'edit') return;
@@ -92,6 +94,7 @@ function ItemForm({ mode, source, onClose, onSaved, onSaveAndNew }: ItemFormModa
   }, [mode, form]);
 
   const mainUnit = Form.useWatch('unit', form) ?? initial.unit;
+  const itemType = Form.useWatch('type', form) ?? initial.type;
   const hasDiscount = Form.useWatch('hasDiscount', form) ?? initial.hasDiscount;
   const trackSpec = Form.useWatch('trackSpec', form) ?? initial.trackSpec;
   const notReady = () => message.info('Chức năng này chưa làm ở bước đầu.');
@@ -117,9 +120,10 @@ function ItemForm({ mode, source, onClose, onSaved, onSaveAndNew }: ItemFormModa
       discountTiers: discountTiers.filter((t) => t.fromQuantity !== null || t.rate !== null),
       unitConversions: unitConversions.filter((c) => c.unit),
       specCodes,
-      image,
     };
     try {
+      // Nhân bản phải mang theo ảnh của vật tư nguồn.
+      input.image = image ?? (mode === 'edit' ? undefined : source?.hasImage ? await itemsApi.image(source.id) : '');
       await save.mutateAsync({ id: mode === 'edit' ? source?.id : undefined, input });
       message.success('Đã lưu vật tư hàng hóa.');
       onSaved?.(input.code);
@@ -166,7 +170,15 @@ function ItemForm({ mode, source, onClose, onSaved, onSaveAndNew }: ItemFormModa
           </Form.Item>
         </Col>
         <Col span={14}>
-          <Form.Item name="categoryCodes" label="Nhóm VTHH">
+          <Form.Item
+            name="categoryCodes"
+            label="Nhóm VTHH"
+            rules={
+              itemType === 'goods' || itemType === 'product'
+                ? [{ required: true, type: 'array', min: 1, message: 'Chọn nhóm VTHH' }]
+                : undefined
+            }
+          >
             <ItemCategoryField />
           </Form.Item>
         </Col>
@@ -238,7 +250,7 @@ function ItemForm({ mode, source, onClose, onSaved, onSaveAndNew }: ItemFormModa
           tab('discount', '2. Chiết khấu', <ItemDiscountTab enabled={hasDiscount} tiers={discountTiers} onChange={setDiscountTiers} />),
           tab('units', '3. Đơn vị chuyển đổi', <ItemUnitsTab unitNames={unitNames} mainUnit={mainUnit ?? ''} rows={unitConversions} onChange={setUnitConversions} />),
           tab('spec', '4. Mã quy cách', <ItemSpecTab enabled={trackSpec} rows={specCodes} onChange={setSpecCodes} onNotReady={notReady} />),
-          tab('features', '5. Đặc tính, hình ảnh', <ItemFeatureTab image={image} onImageChange={setImage} />),
+          tab('features', '5. Đặc tính, hình ảnh', <ItemFeatureTab image={image ?? stored.data ?? ''} onImageChange={setImage} />),
         ]}
       />
 

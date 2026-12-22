@@ -38,7 +38,7 @@ beforeAll(async () => {
   const api = await login();
   await ok(api.post('/catalog/units', { name: 'kg', description: '', isActive: true }), 'unit');
   supplierId = (await ok(api.post('/objects', { code: 'NCC001', name: 'NCC A', isVendor: true }), 'vendor')).id;
-  customerId = (await ok(api.post('/objects', { code: 'KH001', name: 'Khách A', isCustomer: true }), 'customer')).id;
+  customerId = (await ok(api.post('/objects', { code: 'KH001', name: 'Khách A', isCustomer: true, province: 'Hà Nội' }), 'customer')).id;
   employeeId = (await ok(api.post('/objects', { code: 'NV001', name: 'Nhân viên A', isEmployee: true }), 'employee')).id;
   await ok(api.post('/warehouses', { code: 'K1', name: 'Kho 1' }), 'warehouse');
   await ok(api.post('/items', { code: 'VT1', name: 'Hàng VT1', unit: 'kg', type: 'goods' }), 'item');
@@ -138,7 +138,10 @@ describe('báo cáo, thống kê, bàn làm việc trên dữ liệu thật', ()
     await ok(api.post('/stock-transfers', { transferNo: 'CK00002', postingDate: '2026-12-09', voucherDate: '2026-12-09', description: '', lines: [{ itemCode: 'VT1', itemName: 'Hàng VT1', fromWarehouse: 'K1', toWarehouse: 'K2', unit: 'kg', quantity: 30, lotId: shipped.id }] }), 'transfer shipped lot');
     const forwarded = ((await api.get('/stock/lots?itemCode=VT1')).body as typeof lots).find((l) => l.receiptNo === 'NK021004' && l.warehouseCode === 'K2' && l.remaining > 0)!;
     const before632 = 1_100_000;
-    await ok(api.post('/purchase-returns', { settlement: 'offsetDebt', isStockOut: true, supplierId, supplierName: 'NCC A', postingDate: '2026-12-10', voucherDate: '2026-12-10', issueNo: 'XK065504', currencyCode: 'VND', exchangeRate: 1, lines: [{ itemCode: 'VT1', itemName: 'Hàng VT1', unit: 'kg', warehouseCode: 'K2', lotId: forwarded.id, debitAccount: '331', creditAccount: '156', quantity: 10, unitPrice: 100_000, vatRate: 10, vatAccount: '1331' }] }), 'purchase return');
+    const srcs = (await api.get('/purchase-returns/sources?stockOut=true')).body as { id: string; voucherNo: string; lotId: string }[];
+    // Lô đã chuyển sang kho K2 không còn trong danh sách chọn; tham chiếu về chứng từ mua còn đủ số lượng.
+    const source = srcs.find((x) => x.voucherNo === 'NK021001')!;
+    await ok(api.post('/purchase-returns', { settlement: 'offsetDebt', isStockOut: true, supplierId, supplierName: 'NCC A', postingDate: '2026-12-10', voucherDate: '2026-12-10', issueNo: 'XK065504', currencyCode: 'VND', exchangeRate: 1, lines: [{ itemCode: 'VT1', itemName: 'Hàng VT1', unit: 'kg', warehouseCode: 'K2', lotId: forwarded.id, debitAccount: '331', creditAccount: '156', quantity: 10, unitPrice: 100_000, vatRate: 10, vatAccount: '1331', purchaseVoucherLineId: source.id, purchaseVoucherNo: source.voucherNo }] }), 'purchase return');
     expect(problems).toEqual([]);
     const final = (await api.post('/reports/run', { id: 'trialBalance', params })).body as any;
     expect(final.sheets[0].tables[0].rows.find((r: { id: string }) => r.id === '632').cells.debit - final.sheets[0].tables[0].rows.find((r: { id: string }) => r.id === '632').cells.credit).toBe(before632 + 30_000);
@@ -178,7 +181,7 @@ describe('báo cáo, thống kê, bàn làm việc trên dữ liệu thật', ()
   it('thống kê chạy được', async () => {
     const api = await login();
     const body = { params: { from: '2026-12-01', to: '2026-12-31' }, by: 'region', includeAssigned: true };
-    for (const method of ['items', 'customers', 'breakdown', 'staff', 'detail']) {
+    for (const method of ['items', 'customers', 'breakdown', 'matrix', 'staff', 'detail']) {
       const res = await api.post(`/sales-stats/${method}`, body);
       expect([method, res.status]).toEqual([method, 200]);
     }

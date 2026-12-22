@@ -67,7 +67,8 @@ export const itemSchema = z.object({
   trackSpec: z.boolean().default(false),
   specCodes: z.array(z.object({ index: z.number().int(), enabled: z.boolean(), label: text(100), allowDuplicate: z.boolean() })).default([]),
   features: text(2000),
-  image: z.string().max(400_000, 'Ảnh quá lớn (tối đa khoảng 300KB).').default(''),
+  /** Không gửi (`undefined`) = giữ ảnh đang có; '' = xóa ảnh. Danh sách không kèm ảnh. */
+  image: z.string().max(400_000, 'Ảnh quá lớn (tối đa khoảng 300KB).').optional(),
   isActive: z.boolean().default(true),
 });
 export type ItemInput = z.infer<typeof itemSchema>;
@@ -93,9 +94,14 @@ export class ItemsService {
     if (levelOf(actor.role, 'items') !== 'full') throw forbidden();
   }
 
-  /** Dựng dữ liệu FE từ hàng item, bảng giá và đơn vị chuyển đổi. */
+  /** Dựng dữ liệu FE từ hàng item, bảng giá và đơn vị chuyển đổi. Ảnh không đọc ở đây (xem `image`): hàng nghìn ảnh làm danh sách rất nặng. */
   private async load(db: Db | Trx, ids?: string[]) {
-    let query = db.selectFrom('item').leftJoin('warehouse', 'warehouse.warehouseId', 'item.defaultWarehouseId').selectAll('item').select('warehouse.warehouseCode as warehouseCode');
+    let query = db.selectFrom('item').leftJoin('warehouse', 'warehouse.warehouseId', 'item.defaultWarehouseId').select([
+      'item.itemId', 'item.itemCode', 'item.itemName', 'item.itemType', 'item.mainUnit', 'item.categoryCodes', 'item.minStockQuantity', 'item.profile',
+      'item.inventoryAccount', 'item.revenueAccount', 'item.discountAccount', 'item.salesAllowanceAccount', 'item.salesReturnAccount', 'item.expenseAccount',
+      'item.purchaseDiscountRate', 'item.vatRate', 'item.importTaxRate', 'item.exportTaxRate', 'item.discountTiers', 'item.trackSpec', 'item.specCodes', 'item.isActive',
+      'warehouse.warehouseCode as warehouseCode', sql<boolean>`item.image_data IS NOT NULL`.as('hasImage'),
+    ]);
     if (ids) query = query.where('item.itemId', 'in', ids);
     const items = await query.orderBy('item.itemCode').execute();
     if (items.length === 0) return [];
@@ -104,8 +110,20 @@ export class ItemsService {
       db.selectFrom('itemPrice').selectAll().where('itemId', 'in', itemIds).orderBy('itemPriceId').execute(),
       db.selectFrom('itemUnitConversion').selectAll().where('itemId', 'in', itemIds).execute(),
     ]);
+    // Gom theo vật tư một lần: dò cả bảng giá cho từng vật tư rất chậm khi có hàng chục nghìn dòng.
+    const byItem = <T extends { itemId: string }>(rows: T[]) => {
+      const map = new Map<string, T[]>();
+      for (const row of rows) {
+        const group = map.get(row.itemId);
+        if (group) group.push(row);
+        else map.set(row.itemId, [row]);
+      }
+      return map;
+    };
+    const pricesOf = byItem(prices);
+    const conversionsOf = byItem(conversions);
     return items.map((item) => {
-      const own = prices.filter((p) => p.itemId === item.itemId);
+      const own = pricesOf.get(item.itemId) ?? [];
       const main = (kind: string) => own.find((p) => p.priceKind === kind && !p.unit && p.currencyCode === 'VND')?.price ?? 0;
       const profile = (item.profile ?? {}) as Record<string, unknown>;
       const s = (key: string) => (typeof profile[key] === 'string' ? (profile[key] as string) : '');
@@ -145,16 +163,14 @@ export class ItemsService {
         exciseGroup: s('exciseGroup'),
         hasDiscount: profile.hasDiscount === true,
         discountTiers: ((item.discountTiers as { fromQuantity: number | null; toQuantity: number | null; rate: number | null }[]) ?? []).map((t, i) => ({ id: `t${i + 1}`, ...t })),
-        unitConversions: conversions
-          .filter((c) => c.itemId === item.itemId)
-          .map((c) => {
+        unitConversions: (conversionsOf.get(item.itemId) ?? []).map((c) => {
             const price = (kind: string) => own.find((p) => p.priceKind === kind && p.unit === c.unit && p.currencyCode === 'VND')?.price ?? 0;
             return { id: c.unit, unit: c.unit, rate: c.conversionRate, operator: c.operator, salePrice1: price('SALE_1'), salePrice2: price('SALE_2'), salePrice3: price('SALE_3'), fixedSalePrice: price('SALE_FIXED') };
           }),
         trackSpec: item.trackSpec,
         specCodes: (item.specCodes as unknown[]) ?? [],
         features: s('features'),
-        image: item.imageData ?? '',
+        hasImage: item.hasImage,
         isActive: item.isActive,
       };
     });
@@ -174,14 +190,25 @@ export class ItemsService {
       ORDER BY l.item_id, v.posting_date DESC, l.line_id DESC`.execute(this.db.withoutPlugins());
     const stockOf = new Map(stock.rows.map((r) => [r.id, r]));
     const purchaseOf = new Map(purchases.rows.map((r) => [r.id, r]));
+    // Chưa có chứng từ mua nào thì lấy đơn giá mua gần nhất mang từ MISA (không có thuế, phí kèm theo).
+    const carried = await this.db.selectFrom('itemPrice').select(['itemId', 'price']).where('priceKind', '=', 'PURCHASE_LAST').execute();
+    const carriedOf = new Map(carried.map((r) => [r.itemId, r.price]));
     return items.map((item) => {
       const s = stockOf.get(item.id);
       const p = purchaseOf.get(item.id);
       const lastPurchase = p
         ? { costBeforeTax: Number(p.before_tax), costTax: Number(p.tax), costShipping: Number(p.shipping), cost: Number(p.before_tax) + Number(p.tax) + Number(p.shipping) }
-        : null;
+        : carriedOf.has(item.id)
+          ? { costBeforeTax: carriedOf.get(item.id)!, costTax: 0, costShipping: 0, cost: carriedOf.get(item.id)! }
+          : null;
       return { ...item, stockQuantity: Number(s?.quantity ?? 0), stockValue: Number(s?.value ?? 0), lastPurchasePrice: lastPurchase?.costBeforeTax ?? 0, lastPurchase };
     });
+  }
+
+  async image(id: string) {
+    const row = /^\d+$/.test(id) ? await this.db.selectFrom('item').select('imageData').where('itemId', '=', id).executeTakeFirst() : undefined;
+    if (!row) throw notFound('Không tìm thấy vật tư hàng hóa.');
+    return { image: row.imageData ?? '' };
   }
 
   async nextCode() {
@@ -208,6 +235,8 @@ export class ItemsService {
     };
     const badUnits = await missing('UNIT', [input.unit, ...units, ...input.otherPurchasePrices.map((p) => p.unit)]);
     if (badUnits.length) throw badRequest(`Đơn vị tính không còn tồn tại: ${badUnits.join(', ')}.`);
+    // [XÁC NHẬN 21/12/2026] Các ô đánh dấu * trên form không được để trống.
+    if ((input.type === 'goods' || input.type === 'product') && !input.categoryCodes.some((c) => c.trim())) throw badRequest('Chọn nhóm vật tư hàng hóa.');
     const badGroups = await missing('ITEM_CATEGORY', input.categoryCodes);
     if (badGroups.length) throw badRequest(`Nhóm vật tư không còn tồn tại: ${badGroups.join(', ')}.`);
 
@@ -252,12 +281,12 @@ export class ItemsService {
       specCodes: JSON.stringify(input.specCodes),
       isActive: input.isActive,
       profile: JSON.stringify(profile),
-      imageData: input.image || null,
+      ...(input.image === undefined ? {} : { imageData: input.image || null }),
     };
     let itemId = id;
     if (id) {
       await trx.updateTable('item').set(values).where('itemId', '=', id).execute();
-      await trx.deleteFrom('itemPrice').where('itemId', '=', id).execute();
+      await trx.deleteFrom('itemPrice').where('itemId', '=', id).where('priceKind', '<>', 'PURCHASE_LAST').execute();
       await trx.deleteFrom('itemUnitConversion').where('itemId', '=', id).execute();
     } else {
       itemId = (await trx.insertInto('item').values(values).returning('itemId').executeTakeFirstOrThrow()).itemId;

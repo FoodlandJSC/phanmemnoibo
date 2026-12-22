@@ -72,6 +72,7 @@ import {
   useStockReceipt,
 } from '../hooks/useStockVouchers';
 import { withAccess } from '@/shared/ui';
+import { LinkedDocs } from '@/features/vouchers/linked-docs';
 
 export type ReceiptFormMode = 'view' | 'edit' | 'create';
 
@@ -126,7 +127,7 @@ function ReceiptFormModalView(props: ReceiptFormModalProps) {
     <>
       <Modal
         open
-        width="min(1220px, 97vw)"
+        width="min(1500px, 97vw)"
         footer={null}
         closable={false}
         maskClosable={false}
@@ -292,6 +293,26 @@ function ReceiptForm({
     }
     if (!values.receiptNo.trim()) {
       message.error('Nhập số chứng từ.');
+      return;
+    }
+    if (values.type !== 'production' && !values.deliverer.trim()) {
+      message.error('Nhập người giao hàng.');
+      return;
+    }
+    if (!values.description.trim()) {
+      message.error('Nhập diễn giải.');
+      return;
+    }
+    if (values.type === 'salesReturn' && !values.salesPersonId) {
+      message.error('Chọn NV bán hàng.');
+      return;
+    }
+    if (values.type === 'salesReturn' && !values.salesReturnNo.trim()) {
+      message.error('Nhập số chứng từ hàng bán bị trả lại.');
+      return;
+    }
+    if (values.type === 'production' && !values.productionOrderNo.trim()) {
+      message.error('Nhập số lệnh sản xuất.');
       return;
     }
     const object = [
@@ -562,16 +583,16 @@ function ReceiptForm({
             <legend>Thông tin chung</legend>
             {type === 'production' ? producerField : objectField}
             {type !== 'production' && (
-              <Form.Item name="deliverer" label="Người giao hàng">
+              <Form.Item name="deliverer" label="Người giao hàng" required>
                 <Input />
               </Form.Item>
             )}
-            <Form.Item name="description" label="Diễn giải">
+            <Form.Item name="description" label="Diễn giải" required>
               <Input />
             </Form.Item>
             {type === 'salesReturn' ? (
               <div className="po-row">
-                <Form.Item name="salesPersonId" label="NV bán hàng">
+                <Form.Item name="salesPersonId" label="NV bán hàng" required>
                   <EmployeeSelect disabled={readOnly} />
                 </Form.Item>
                 {attached}
@@ -590,6 +611,9 @@ function ReceiptForm({
                   />
                 }
               />
+            </Form.Item>
+            <Form.Item label="Liên kết">
+              <LinkedDocs kind="stockReceipt" id={record?.id} />
             </Form.Item>
           </fieldset>
           <fieldset className="po-box">

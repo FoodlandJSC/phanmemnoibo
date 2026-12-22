@@ -1,4 +1,4 @@
-import type { ID, ISODate } from './common';
+import type { ID, ISODate, Authored } from './common';
 
 /** Cảnh báo sắp hết hạn khi còn từ ngần này tháng (người dùng chốt 03/12/2026). */
 export const EXPIRY_WARNING_MONTHS = 3;
@@ -67,6 +67,52 @@ export interface StockIssue {
 export const isSaleIssue = (issue: StockIssue) => !issue.isPurchaseReturn && !issue.kind;
 
 export type StockWarning = 'out' | 'negative' | 'waiting' | 'belowMin' | 'expiring' | 'expired';
+
+/**
+ * Mức cảnh báo của một mặt hàng ở trang Tồn kho, để đẩy hàng cần xử lý lên đầu danh sách. `[ĐỀ XUẤT]`, chưa được người dùng duyệt.
+ * - Đỏ (khẩn): tồn âm, đã hết hạn, chờ hàng về (khách đang chờ), hết hàng mà có mức tối thiểu.
+ * - Vàng: dưới mức tối thiểu (còn hàng), hạn còn dưới `EXPIRY_WARNING_MONTHS` tháng.
+ * - Bình thường: không có cảnh báo.
+ * - Hết hàng (xám): chỉ hết hàng, không có mức tối thiểu. Xếp cuối vì phần lớn là hàng trong danh mục chưa từng nhập kho.
+ */
+export type StockAlertLevel = 'critical' | 'warning' | 'ok' | 'empty';
+export const STOCK_ALERT_ORDER: StockAlertLevel[] = ['critical', 'warning', 'ok', 'empty'];
+
+export interface StockAlert {
+  level: StockAlertLevel;
+  /** Cảnh báo nặng nhất, dùng làm nhãn. */
+  label: string;
+  /** Số cảnh báo khác đi kèm. */
+  more: number;
+  /** Thứ tự xếp: mức, rồi loại cảnh báo, rồi độ nặng trong cùng loại. */
+  sortKey: [number, number, number];
+}
+
+type AlertInput = Pick<StockRow, 'warnings' | 'quantity' | 'minStock' | 'waitingQuantity' | 'nearestExpiry'>;
+
+export function stockAlertOf(row: AlertInput): StockAlert {
+  const has = (w: StockWarning) => row.warnings.includes(w);
+  const found: { level: StockAlertLevel; order: number; label: string; tie: number }[] = [];
+  const dateKey = row.nearestExpiry ? Date.parse(row.nearestExpiry) / 86_400_000 : 0;
+  if (has('negative')) found.push({ level: 'critical', order: 0, label: 'Tồn âm', tie: row.quantity });
+  if (has('expired')) found.push({ level: 'critical', order: 1, label: 'Đã hết hạn', tie: dateKey });
+  if (has('waiting')) found.push({ level: 'critical', order: 2, label: 'Chờ hàng về', tie: -row.waitingQuantity });
+  if (has('out') && has('belowMin')) found.push({ level: 'critical', order: 3, label: 'Hết hàng, dưới mức tối thiểu', tie: -row.minStock });
+  else if (has('belowMin')) found.push({ level: 'warning', order: 4, label: 'Dưới mức tối thiểu', tie: -(row.minStock - row.quantity) });
+  if (has('expiring')) found.push({ level: 'warning', order: 5, label: `Hạn còn dưới ${EXPIRY_WARNING_MONTHS} tháng`, tie: dateKey });
+  if (found.length === 0) {
+    return has('out')
+      ? { level: 'empty', label: 'Hết hàng', more: 0, sortKey: [STOCK_ALERT_ORDER.indexOf('empty'), 6, 0] }
+      : { level: 'ok', label: '', more: 0, sortKey: [STOCK_ALERT_ORDER.indexOf('ok'), 7, 0] };
+  }
+  const worst = found.reduce((a, b) => (b.order < a.order ? b : a));
+  return { level: worst.level, label: worst.label, more: found.length - 1, sortKey: [STOCK_ALERT_ORDER.indexOf(worst.level), worst.order, worst.tie] };
+}
+
+/** So sánh hai mặt hàng theo mức cảnh báo: nặng lên trước. */
+export function compareStockAlert(a: StockAlert, b: StockAlert): number {
+  return a.sortKey[0] - b.sortKey[0] || a.sortKey[1] - b.sortKey[1] || a.sortKey[2] - b.sortKey[2] || b.more - a.more;
+}
 
 /** Một mặt hàng trên trang Tồn kho, cộng theo các kho đang lọc. */
 export interface StockRow {
@@ -138,7 +184,7 @@ export interface StockCountMember {
 }
 
 /** Bảng kiểm kê vật tư, hàng hóa (biên bản kiểm kê). SQL v9 chưa có bảng. */
-export interface StockCount {
+export interface StockCount extends Authored {
   id: ID;
   /** Số, ví dụ BBKK00001. */
   countNo: string;

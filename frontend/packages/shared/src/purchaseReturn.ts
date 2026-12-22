@@ -1,5 +1,5 @@
 /** Chứng từ trả lại hàng mua (`purchase_return` + `purchase_return_line`), trường theo ảnh MISA. */
-import type { ID, ISODate } from './common';
+import type { ID, ISODate, Authored } from './common';
 import { uid } from './id';
 import { computeLine, createEmptyPurchaseOrderLine } from './purchasing';
 
@@ -54,7 +54,7 @@ export interface PurchaseReturnLine {
   salesContract: string;
 }
 
-export interface PurchaseReturn {
+export interface PurchaseReturn extends Authored {
   id: ID;
   settlement: ReturnSettlement;
   /** "Trả lại hàng trong kho": sinh phiếu xuất. */

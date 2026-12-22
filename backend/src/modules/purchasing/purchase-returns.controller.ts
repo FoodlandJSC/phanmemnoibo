@@ -1,4 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
+import { WithCreator } from '@/common/creator';
 import { z } from 'zod';
 import { CurrentActor, Permission, type Actor } from '@/common/auth-context';
 import { ZodPipe } from '@/common/zod.pipe';
@@ -13,10 +14,10 @@ const sourceQuery = new ZodPipe(z.object({ stockOut: z.enum(['true', 'false']).d
 @Permission('purchaseReturns')
 export class PurchaseReturnsController {
   constructor(private readonly returns: PurchaseReturnsService) {}
-  @Get() list(@Query(range) q: { from: string; to: string }) { return this.returns.list(q); }
+  @WithCreator({ table: 'purchase_return', idColumn: 'purchase_return_id' }) @Get() list(@Query(range) q: { from: string; to: string }) { return this.returns.list(q); }
   @Get('next-numbers') nextNumbers() { return this.returns.nextNumbers(); }
   @Get('sources') sources(@Query(sourceQuery) q: { stockOut: 'true' | 'false'; exceptId?: string }) { return this.returns.sources(q.stockOut === 'true', q.exceptId); }
-  @Get(':id') get(@Param('id') id: string) { return this.returns.get(id); }
+  @WithCreator({ table: 'purchase_return', idColumn: 'purchase_return_id' }) @Get(':id') get(@Param('id') id: string) { return this.returns.get(id); }
   @Post() create(@Body(new ZodPipe(purchaseReturnSchema)) body: PurchaseReturnInput, @CurrentActor() actor: Actor) { return this.returns.create(body, actor); }
   @Put(':id') update(@Param('id') id: string, @Body(new ZodPipe(purchaseReturnSchema)) body: PurchaseReturnInput, @CurrentActor() actor: Actor) { return this.returns.update(id, body, actor); }
   @Delete(':id') @HttpCode(204) async remove(@Param('id') id: string, @CurrentActor() actor: Actor) { await this.returns.remove(id, actor); }

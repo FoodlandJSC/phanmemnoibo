@@ -14,7 +14,7 @@ import type { ColDef } from 'ag-grid-community';
 import { type CashKind, type CashListParams, type CashListRow, type CashMethod, type CashVoucher } from '@foodland/shared';
 import { useBankAccounts } from '@/features/catalog/bank-accounts';
 import { DocViewer, type ViewedDoc } from '@/features/vouchers/doc-viewer';
-import { DataGrid, useListGrid } from '@/shared/grid';
+import { DataGrid, useListGrid, withCreator } from '@/shared/grid';
 import { useHotkey } from '@/shared/hooks/useHotkey';
 import { fmtDate, fmtNumber, ISO_DATE } from '@/shared/lib/format';
 import { getPeriodRange } from '@/shared/lib/period';
@@ -59,13 +59,12 @@ const cashColumns: ColDef<Row>[] = [
   { field: 'voucherDate', headerName: 'Ngày chứng từ', ...dateColumn },
   { field: 'voucherNo', headerName: 'Số chứng từ', width: 130, valueFormatter: (p) => p.data?.totalLabel ?? (p.value as string) },
   { field: 'partnerName', headerName: 'Đối tượng', width: 220 },
-  { field: 'description', headerName: 'Diễn giải', width: 320, valueFormatter: (p) => p.data?.summary ?? (p.value as string) },
+  { field: 'description', headerName: 'Diễn giải', flex: 1, minWidth: 320, valueFormatter: (p) => p.data?.summary ?? (p.value as string) },
   { field: 'amount', headerName: 'Số tiền', width: 140, type: 'rightAligned', filter: 'agNumberColumnFilter', valueFormatter: (p) => fmtNumber(p.value as number | null) },
   { field: 'reasonLabel', headerName: 'Lý do thu/chi', width: 190 },
-  // Chưa có "Ghi sổ" nên cột ngày ghi sổ quỹ để trống.
-  { colId: 'posted', headerName: 'Ngày ghi sổ quỹ', width: 140, valueGetter: () => '' },
+  // [GIẢ ĐỊNH] Chứng từ vào sổ quỹ ngay khi lưu (chưa có thao tác "Ghi sổ" riêng) nên ngày ghi sổ quỹ = ngày hạch toán.
+  { colId: 'posted', headerName: 'Ngày ghi sổ quỹ', ...dateColumn, valueGetter: (p) => p.data?.postingDate },
   { colId: 'type', headerName: 'Loại chứng từ', width: 140, valueGetter: (p) => p.data?.docLabel ?? '' },
-  { colId: 'cukcuk', headerName: 'Số chứng từ CUKCUK', flex: 1, minWidth: 180, valueGetter: () => '' },
 ];
 
 /** Cột danh sách "Thu, chi tiền" của Ngân hàng theo ảnh MISA 07/12/2026. */
@@ -74,11 +73,10 @@ const bankColumns: ColDef<Row>[] = [
   { field: 'voucherNo', headerName: 'Số chứng từ', width: 130, valueFormatter: (p) => p.data?.totalLabel ?? (p.value as string) },
   { field: 'bankAccountNo', headerName: 'Số tài khoản NH', width: 170 },
   { field: 'partnerName', headerName: 'Đối tượng', width: 240 },
-  { field: 'description', headerName: 'Diễn giải', width: 330, valueFormatter: (p) => p.data?.summary ?? (p.value as string) },
+  { field: 'description', headerName: 'Diễn giải', flex: 1, minWidth: 330, valueFormatter: (p) => p.data?.summary ?? (p.value as string) },
   { field: 'amount', headerName: 'Số tiền', width: 140, type: 'rightAligned', filter: 'agNumberColumnFilter', valueFormatter: (p) => fmtNumber(p.value as number | null) },
   { field: 'reasonLabel', headerName: 'Lý do thu/chi', width: 170 },
   { colId: 'type', headerName: 'Loại chứng từ', width: 150, valueGetter: (p) => p.data?.docLabel ?? '' },
-  { colId: 'cukcuk', headerName: 'Số chứng từ CUKCUK', flex: 1, minWidth: 180, valueGetter: () => '' },
 ];
 
 const detailColumns: ColDef<DetailLine>[] = [
@@ -91,8 +89,8 @@ const detailColumns: ColDef<DetailLine>[] = [
 ];
 
 function initialPeriod(): PeriodValue {
-  const [from, to] = getPeriodRange('thisMonth');
-  return { period: 'thisMonth', from, to };
+  const [from, to] = getPeriodRange('monthToDate');
+  return { period: 'monthToDate', from, to };
 }
 const toParams = (value: PeriodValue, method: CashMethod, bankAccountId: string): CashListParams => ({
   from: value.from.format(ISO_DATE),
@@ -263,7 +261,7 @@ export function CashPage({ method = 'cash' }: { method?: CashMethod }) {
         <DataGrid<Row>
           {...gridProps}
           rowData={rows}
-          columnDefs={method === 'bank' ? bankColumns : cashColumns}
+          columnDefs={withCreator(method === 'bank' ? bankColumns : cashColumns)}
           defaultColDef={GRID_DEFAULT_COL_DEF}
           pinnedBottomRowData={totalRow}
           loading={list.isFetching}

@@ -31,6 +31,13 @@ export function MethodModal({ params, onClose }: { params: SalesAnalyticsParams;
           <li>Danh sách đơn bán chỉ gồm đơn bán; hàng trả lại không có dòng riêng trong danh sách đơn, nhưng đã được trừ vào doanh thu ở các bảng tổng hợp.</li>
           <li>Lợi nhuận = giá bán (chưa thuế, sau chiết khấu) trừ giá nhập (giá gốc + thuế + phí vận chuyển − chiết khấu), chỉ tính các dòng đã xuất kho đúng lô. Hàng trả lại nhập kho được trừ cả giá bán và giá nhập.</li>
         </ul>
+        <h4>Phân loại hàng (lãi cao, bán đều, đang tăng trưởng, không bán được / lãi thấp / bán ít)</h4>
+        <ul>
+          <li>Tính theo <b>lợi nhuận</b> của từng mặt hàng ở kỳ đang xem so với kỳ so sánh. Mặt hàng chưa dòng nào có giá nhập (ở cả hai kỳ) thì chưa phân loại được.</li>
+          <li><b>Lợi nhuận cao</b>: nằm trong 20% mặt hàng có lợi nhuận lớn nhất kỳ này (và lợi nhuận lớn hơn 0). <b>Tăng</b>: lợi nhuận kỳ này lớn hơn kỳ so sánh.</li>
+          <li><b>Sản phẩm lãi cao</b>: lợi nhuận cao và tăng. <b>Sản phẩm bán đều</b>: lợi nhuận cao nhưng không tăng. <b>Sản phẩm đang tăng trưởng</b>: lợi nhuận thấp nhưng tăng. <b>Sản phẩm không bán được / lãi thấp / bán ít</b>: lợi nhuận thấp và không tăng.</li>
+          <li>Xem theo vùng, kênh, nhóm hàng đang lọc thì 20% và mức tăng tính trong phạm vi lọc đó.</li>
+        </ul>
         <h4>Phân loại khách</h4>
         <ul>
           <li>

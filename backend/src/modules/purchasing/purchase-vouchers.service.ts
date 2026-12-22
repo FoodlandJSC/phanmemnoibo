@@ -12,6 +12,7 @@ import { auditActorOf, AuditService } from '../audit/audit.service';
 import { defaultFund } from '../inventory/funds';
 import { replaceGl, type GlEntry } from '../inventory/gl';
 import { assertReceiptNotUsed, deleteReceipts, insertReceipt } from '../inventory/stock';
+import { anyId, firstBy, groupBy } from '@/common/group';
 
 type Trx = Transaction<DB>;
 type Conn = Db | Trx;
@@ -135,23 +136,26 @@ export class PurchaseVouchersService {
       .leftJoin('purchaseOrder as po', 'po.purchaseOrderId', 'l.purchaseOrderId')
       .selectAll('l')
       .select(['i.itemCode', 'po.orderNo as poNo'])
-      .where('l.purchaseVoucherId', 'in', ids)
+      .where('l.purchaseVoucherId', '=', anyId(ids))
       .orderBy('l.sortOrder')
       .execute();
     const receiptLines = await db
       .selectFrom('stockReceiptLine as r')
       .innerJoin('warehouse as w', 'w.warehouseId', 'r.warehouseId')
       .select(['r.purchaseVoucherLineId', 'w.warehouseCode', 'r.lotNo', 'r.expiryDate'])
-      .where('r.purchaseVoucherLineId', 'in', lines.map((l) => l.lineId))
+      .where('r.purchaseVoucherLineId', '=', anyId(lines.map((l) => l.lineId)))
       .execute();
-    const links = await db.selectFrom('purchaseCostLink').selectAll().where('purchaseVoucherId', 'in', ids).execute();
-    return vouchers.map((v) => this.shape(v, lines.filter((l) => l.purchaseVoucherId === v.purchaseVoucherId), receiptLines, links.filter((l) => l.purchaseVoucherId === v.purchaseVoucherId)));
+    const links = await db.selectFrom('purchaseCostLink').selectAll().where('purchaseVoucherId', '=', anyId(ids)).execute();
+    const linesOf = groupBy(lines, (l) => l.purchaseVoucherId);
+    const linksOf = groupBy(links, (l) => l.purchaseVoucherId);
+    const receiptOf = firstBy(receiptLines, (r) => r.purchaseVoucherLineId);
+    return vouchers.map((v) => this.shape(v, linesOf.get(v.purchaseVoucherId) ?? [], receiptOf, linksOf.get(v.purchaseVoucherId) ?? []));
   }
 
   private shape(
     v: any,
     lines: any[],
-    receiptLines: { purchaseVoucherLineId: string | null; warehouseCode: string; lotNo: string | null; expiryDate: string | null }[],
+    receiptOf: Map<string | null, { warehouseCode: string; lotNo: string | null; expiryDate: string | null }>,
     links: { costVoucherId: string; allocatedAmount: number; allocationMethod: number }[],
   ) {
     const extra = (v.extra ?? {}) as Record<string, string>;
@@ -194,7 +198,7 @@ export class PurchaseVouchersService {
       costBasis: links[0]?.allocationMethod === 2 ? 'quantity' : 'value',
       lines: lines.map((l): PurchaseVoucherLine => {
         const e = (l.extra ?? {}) as Record<string, string>;
-        const r = receiptLines.find((x) => x.purchaseVoucherLineId === l.lineId);
+        const r = receiptOf.get(l.lineId);
         return {
           id: l.lineId,
           itemId: l.itemId,
@@ -290,6 +294,14 @@ export class PurchaseVouchersService {
   private async resolve(trx: Trx, input: PurchaseVoucherInput) {
     const supplier = await trx.selectFrom('accountObject').select(['accountObjectId', 'isVendor']).where('accountObjectId', '=', input.supplierId).executeTakeFirst();
     if (!supplier?.isVendor) throw badRequest('Nhà cung cấp không còn tồn tại trong danh mục.');
+    // [XÁC NHẬN 21/12/2026] Các ô đánh dấu * trên form không được để trống.
+    if (!input.buyerId) throw badRequest('Chọn NV mua hàng.');
+    if (input.type === 'stock' && !input.deliverer.trim()) throw badRequest('Nhập người giao hàng.');
+    if (!input.isPaid) {
+      if (!input.paymentTerm) throw badRequest('Chọn điều khoản thanh toán.');
+      if (input.creditDays === null) throw badRequest('Nhập số ngày được nợ.');
+      if (!input.dueDate) throw badRequest('Nhập hạn thanh toán.');
+    }
     if (input.buyerId && !(await trx.selectFrom('accountObject').select('isEmployee').where('accountObjectId', '=', input.buyerId).where('isEmployee', '=', true).executeTakeFirst())) {
       throw badRequest('NV mua hàng phải là nhân viên đang có trong danh mục.');
     }

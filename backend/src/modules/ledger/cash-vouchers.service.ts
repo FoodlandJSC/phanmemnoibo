@@ -13,6 +13,7 @@ import { auditActorOf, AuditService } from '../audit/audit.service';
 import { defaultFund } from '../inventory/funds';
 import { replaceGl, type GlEntry } from '../inventory/gl';
 import { DebtsService } from './debts.service';
+import { groupBy } from '@/common/group';
 
 type Trx = Transaction<DB>;
 type Conn = Db | Trx;
@@ -124,10 +125,11 @@ export class CashVouchersService {
     const heads = await db.selectFrom('cashVoucher as v').leftJoin('accountObject as c', 'c.accountObjectId', 'v.accountObjectId').selectAll('v').select('c.objectCode as partnerCode').where('v.cashVoucherId', 'in', ids).where('v.docType', '<>', 'INTERNAL_TRANSFER').execute();
     if (!heads.length) return [];
     const lines = await db.selectFrom('cashVoucherLine as l').leftJoin('accountObject as c', 'c.accountObjectId', 'l.accountObjectId').leftJoin('accountObject as vd', 'vd.accountObjectId', 'l.vendorId').selectAll('l').select(['c.objectCode as partnerCode', 'vd.objectCode as vendorCode']).where('l.cashVoucherId', 'in', ids).orderBy('l.sortOrder').execute();
+    const linesOf = groupBy(lines, (l) => l.cashVoucherId);
     return heads.map((v) => {
       const e = (v.extra ?? {}) as Record<string, any>;
       const kind: CashKind = v.docType.endsWith('RECEIPT') ? 'receipt' : 'payment';
-      const own = lines.filter((l) => l.cashVoucherId === v.cashVoucherId);
+      const own = linesOf.get(v.cashVoucherId) ?? [];
       const settlements: CashSettlement[] = [];
       const outLines = own.map((l): CashLine => {
         const x = (l.extra ?? {}) as Record<string, any>;
@@ -272,6 +274,8 @@ export class CashVouchersService {
 
   private async write(trx: Trx, input: CashVoucherInput, actor: Actor, id: string | null): Promise<string> {
     if (input.postingDate < input.voucherDate) throw badRequest('Ngày hạch toán không được trước ngày chứng từ.');
+    // [XÁC NHẬN 21/12/2026] Các ô đánh dấu * trên form không được để trống.
+    if (!input.reasonText.trim()) throw badRequest(input.kind === 'receipt' ? 'Nhập lý do thu.' : 'Nhập lý do chi.');
     const docType = docTypeOf(input.kind, input.method);
     await this.assertNumber(trx, input, docType, id);
     const fund = await this.fundOf(trx, input);
@@ -287,16 +291,18 @@ export class CashVouchersService {
     // Phần trừ vào hóa đơn không vượt số còn nợ (không tính chính phiếu này).
     if (input.settlements.length) {
       const prev = id ? await this.load(trx, [id]) : [];
+      // Khóa kèm loại: ID số dư đầu kỳ trùng được với ID chứng từ bán, mua.
+      const keyOf = (d: { docKind: string; docId: string }) => `${d.docKind}:${d.docId}`;
       const before = new Map<string, number>();
-      for (const s of prev[0]?.settlements ?? []) before.set(s.docId, (before.get(s.docId) ?? 0) + s.amount + s.discount);
+      for (const s of prev[0]?.settlements ?? []) before.set(keyOf(s), (before.get(keyOf(s)) ?? 0) + s.amount + s.discount);
       const debts = await this.debts.list(input.kind === 'receipt' ? 'receivable' : 'payable', input.postingDate);
-      const docs = new Map(debts.flatMap((d) => d.docs).map((d) => [d.docId, d]));
+      const docs = new Map(debts.flatMap((d) => d.docs).map((d) => [keyOf(d), d]));
       const used = new Map<string, number>();
       for (const s of input.settlements) {
-        const total = (used.get(s.docId) ?? 0) + s.amount + s.discount;
-        used.set(s.docId, total);
-        const doc = docs.get(s.docId);
-        const left = (doc?.outstanding ?? 0) + (before.get(s.docId) ?? 0);
+        const total = (used.get(keyOf(s)) ?? 0) + s.amount + s.discount;
+        used.set(keyOf(s), total);
+        const doc = docs.get(keyOf(s));
+        const left = (doc?.outstanding ?? 0) + (before.get(keyOf(s)) ?? 0);
         if (total > left + 1e-9) throw badRequest(`Hóa đơn ${doc?.voucherNo ?? ''} chỉ còn nợ ${left}.`);
       }
     }
@@ -465,8 +471,9 @@ export class CashVouchersService {
     if (!ids.length) return [];
     const heads = await db.selectFrom('cashVoucher').selectAll().where('cashVoucherId', 'in', ids).where('docType', '=', 'INTERNAL_TRANSFER').execute();
     const lines = heads.length ? await db.selectFrom('cashVoucherLine').selectAll().where('cashVoucherId', 'in', heads.map((h) => h.cashVoucherId)).orderBy('sortOrder').execute() : [];
+    const linesOf = groupBy(lines, (l) => l.cashVoucherId);
     return heads.map((h) => {
-      const own = lines.filter((l) => l.cashVoucherId === h.cashVoucherId);
+      const own = linesOf.get(h.cashVoucherId) ?? [];
       return { id: h.cashVoucherId, transferNo: h.docNo, postingDate: h.postingDate, voucherDate: h.docDate, fromAccountId: h.fundId, toAccountId: own[0]?.bankFundId ?? null, reason: h.description ?? '', referenceNote: h.referenceNote ?? '', currencyCode: h.currencyCode, exchangeRate: h.exchangeRate, lines: own.map((l) => ({ id: l.lineId, description: l.description ?? '', debitAccount: l.debitAccount, creditAccount: l.creditAccount, amount: l.amountOc, project: l.project ?? '' })) };
     });
   }
@@ -483,6 +490,8 @@ export class CashVouchersService {
 
   private async writeTransfer(trx: Trx, input: TransferInput, actor: Actor, id: string | null): Promise<string> {
     if (input.postingDate < input.voucherDate) throw badRequest('Ngày hạch toán không được trước ngày chứng từ.');
+    // [XÁC NHẬN 21/12/2026] Các ô đánh dấu * trên form không được để trống.
+    if (!input.reason.trim()) throw badRequest('Nhập lý do chuyển.');
     if (input.fromAccountId === input.toAccountId) throw badRequest('Tài khoản chuyển đi và chuyển đến phải khác nhau.');
     const funds = await trx.selectFrom('fundAccount').select(['fundId', 'accountNo']).where('fundId', 'in', [input.fromAccountId, input.toAccountId]).where('fundType', '=', 'BANK').execute();
     if (funds.length !== 2) throw badRequest('Tài khoản ngân hàng không còn tồn tại.');

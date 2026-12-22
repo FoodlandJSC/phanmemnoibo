@@ -1,3 +1,5 @@
+import type { Actor } from '@/common/auth-context';
+import { ownCustomersOf } from '@/common/ownership';
 import { Injectable } from '@nestjs/common';
 import { sql } from 'kysely';
 import type { DebtDoc, DebtKind, DebtRow } from '@foodland/shared';
@@ -5,6 +7,7 @@ import type { Db } from '@/db/client';
 import { openingDateOf } from '@/common/period';
 import { InjectDb } from '@/db/db.module';
 import { toObject } from '../objects/objects.mapper';
+import { firstBy, groupBy } from '@/common/group';
 
 type PartnerDoc = DebtDoc & { partnerId: string };
 interface Sources {
@@ -34,10 +37,11 @@ export class DebtsService {
     for (const row of rows) {
       const list = (row.invoices as unknown as { id: string; date: string; docNo: string; dueDate: string | null; amount: number; outstanding: number; prepaid: number; employeeId: string | null }[]) ?? [];
       const vendor = kind === 'vendor';
-      const docs: { id: string; docNo: string; date: string; invoiceNo: string; invoiceDate: string | null; dueDate: string | null; amount: number; owed: number; prepaid: number; employeeId: string | null }[] = list.map((v) => ({ id: v.id, docNo: v.docNo, date: v.date || openingDate, invoiceNo: v.docNo, invoiceDate: v.date || null, dueDate: v.dueDate, amount: Math.max(v.amount, v.outstanding), owed: v.outstanding, prepaid: v.prepaid, employeeId: v.employeeId }));
+      const docs: { id: string; docId?: string; docNo: string; date: string; invoiceNo: string; invoiceDate: string | null; dueDate: string | null; amount: number; owed: number; prepaid: number; employeeId: string | null }[] = list.map((v) => ({ id: v.id, docNo: v.docNo, date: v.date || openingDate, invoiceNo: v.docNo, invoiceDate: v.date || null, dueDate: v.dueDate, amount: Math.max(v.amount, v.outstanding), owed: v.outstanding, prepaid: v.prepaid, employeeId: v.employeeId }));
       const debit = num(row.debit);
       const credit = num(row.credit);
-      const rest = (owed: number, prepaid: number) => ({ id: row.id!, docNo: 'OPN', date: openingDate, invoiceNo: '', invoiceDate: null, dueDate: null, amount: owed, owed, prepaid, employeeId: null });
+      // ID của khoản này là số, trùng được với ID chứng từ bán, mua nên thêm tiền tố; `docId` vẫn là ID số dư đầu kỳ (phiếu thu, chi lưu ID này).
+      const rest = (owed: number, prepaid: number) => ({ id: `opn-${row.id}`, docId: row.id!, docNo: 'OPN', date: openingDate, invoiceNo: '', invoiceDate: null, dueDate: null, amount: owed, owed, prepaid, employeeId: null });
       if (list.length === 0) docs.push(rest(vendor ? credit : debit, vendor ? debit : credit));
       else {
         const net = vendor ? credit - debit : debit - credit;
@@ -46,7 +50,7 @@ export class DebtsService {
       }
       for (const doc of docs) {
         if (doc.date > asOf) continue;
-        const base = { partnerId: row.partner_id!, docKind: 'opening' as const, docId: doc.id, postingDate: doc.date, voucherDate: doc.date, voucherNo: doc.docNo, invoiceNo: doc.invoiceNo, invoiceDate: doc.invoiceDate, dueDate: doc.dueDate, status: 'normal' as const, description: 'Số dư đầu kỳ', employeeId: doc.employeeId };
+        const base = { partnerId: row.partner_id!, docKind: 'opening' as const, docId: doc.docId ?? doc.id, postingDate: doc.date, voucherDate: doc.date, voucherNo: doc.docNo, invoiceNo: doc.invoiceNo, invoiceDate: doc.invoiceDate, dueDate: doc.dueDate, status: 'normal' as const, description: 'Số dư đầu kỳ', employeeId: doc.employeeId };
         if (doc.owed > 0) invoices.set(doc.id, { ...base, id: doc.id, amount: doc.amount, settled: doc.amount - doc.owed, outstanding: doc.owed, other: 0, balance: doc.owed });
         if (doc.prepaid > 0) others.push({ ...base, id: `${doc.id}-prepaid`, amount: 0, settled: 0, outstanding: 0, other: doc.prepaid, balance: -doc.prepaid });
       }
@@ -75,7 +79,8 @@ export class DebtsService {
         const docId = receivable ? l.ssv : l.spv;
         const target = docId ?? l.opening_doc;
         if (target) {
-          const doc = invoices.get(target);
+          // Phần dư đầu kỳ nằm dưới khóa `opn-`, phải tìm trước vì ID số của nó trùng được với ID chứng từ.
+          const doc = docId ? invoices.get(docId) : (invoices.get(`opn-${target}`) ?? invoices.get(target));
           if (doc) {
             const value = num(l.amount) + num(l.discount);
             doc.settled += value;
@@ -103,9 +108,10 @@ export class DebtsService {
     const lines = receivable
       ? await this.raw(sql`SELECT sales_return_id::text AS rid, sales_voucher_line_id::text AS source_line, (SELECT sales_voucher_id::text FROM sales_voucher_line s WHERE s.line_id = l.sales_voucher_line_id) AS source_voucher, (amount - discount_amount + vat_amount)::text AS value FROM sales_return_line l`)
       : await this.raw(sql`SELECT purchase_return_id::text AS rid, purchase_voucher_line_id::text AS source_line, (SELECT purchase_voucher_id::text FROM purchase_voucher_line s WHERE s.line_id = l.purchase_voucher_line_id) AS source_voucher, (amount + vat_amount)::text AS value FROM purchase_return_line l`);
+    const linesOf = groupBy(lines, (x) => x.rid);
     for (const r of head) {
       let applied = 0;
-      for (const l of lines.filter((x) => x.rid === r.id)) {
+      for (const l of linesOf.get(r.id!) ?? []) {
         const doc = l.source_voucher ? invoices.get(l.source_voucher) : undefined;
         if (!doc) continue;
         const value = num(l.value);
@@ -118,6 +124,30 @@ export class DebtsService {
       if (rest !== 0) out.push({ ...blank, id: r.id!, partnerId: r.partner!, docKind: receivable ? 'salesReturn' : 'purchaseReturn', docId: r.id!, postingDate: r.posting_date!, voucherDate: r.doc_date!, voucherNo: r.no!, amount: 0, settled: 0, outstanding: 0, other: rest, balance: -rest, status: 'normal' });
     }
     return out;
+  }
+
+  /**
+   * Công nợ thay đổi ngoài hóa đơn, phiếu thu (chi) thông thường: chứng từ nghiệp vụ khác (nạp từ MISA), phiếu chi trả lại
+   * khách hàng, phiếu thu nhà cung cấp hoàn lại. Lấy từ sổ cái; `other` dương là giảm nợ, âm là tăng nợ.
+   */
+  private async adjustments(receivable: boolean, asOf: string): Promise<PartnerDoc[]> {
+    const account = receivable ? '131%' : '331%';
+    // Số giảm nợ của một bút toán: phải thu là bên Có trừ bên Nợ, phải trả ngược lại.
+    const reduces = receivable ? sql`g.credit_account` : sql`g.debit_account`;
+    const raises = receivable ? sql`g.debit_account` : sql`g.credit_account`;
+    const rows = await this.raw(sql`
+      SELECT g.ref_type, g.ref_id::text AS id, g.account_object_id::text AS partner, MIN(g.posting_date)::text AS posting_date, MIN(g.doc_date)::text AS doc_date, MIN(g.doc_no) AS doc_no, COALESCE(MIN(g.description), '') AS description,
+             SUM(CASE WHEN ${reduces} LIKE ${account} THEN g.amount ELSE 0 END - CASE WHEN ${raises} LIKE ${account} THEN g.amount ELSE 0 END)::text AS amount
+      FROM general_ledger g
+      WHERE g.account_object_id IS NOT NULL AND g.posting_date <= ${asOf}
+        AND ((g.ref_type = 'GL_VOUCHER' AND (g.debit_account LIKE ${account} OR g.credit_account LIKE ${account})) OR (g.ref_type = 'CASH_VOUCHER' AND ${raises} LIKE ${account}))
+      GROUP BY g.ref_type, g.ref_id, g.account_object_id`);
+    return rows.flatMap((r) => {
+      const other = num(r.amount);
+      if (other === 0) return [];
+      const docKind = r.ref_type === 'GL_VOUCHER' ? ('glVoucher' as const) : ('cashVoucher' as const);
+      return [{ ...blank, id: `${docKind}-${r.id}:${r.partner}`, partnerId: r.partner!, docKind, docId: r.id!, postingDate: r.posting_date!, voucherDate: r.doc_date!, voucherNo: r.doc_no!, description: r.description!, amount: 0, settled: 0, outstanding: 0, other, balance: -other, status: 'normal' as const }];
+    });
   }
 
   private async sources(kind: DebtKind, asOf: string): Promise<Sources> {
@@ -138,11 +168,13 @@ export class DebtsService {
     await this.opening(receivable ? 'customer' : 'vendor', invoices, others, asOf);
     others.push(...(await this.cash(receivable, invoices, asOf)));
     others.push(...(await this.returns(receivable, invoices, asOf)));
+    others.push(...(await this.adjustments(receivable, asOf)));
     // Đối trừ: phần thu (trả) trước trừ vào hóa đơn còn nợ của cùng đối tượng.
     const offsets = await this.raw(sql`SELECT l.payment_doc_id, l.debt_doc_id, l.amount::text FROM debt_offset_line l JOIN debt_offset o ON o.offset_id = l.offset_id WHERE o.kind = ${receivable ? 'RECEIVABLE' : 'PAYABLE'} AND o.offset_date <= ${asOf}`);
+    const paymentOf = firstBy(others, (o) => o.id);
     for (const l of offsets) {
       const doc = invoices.get(l.debt_doc_id!);
-      const payment = others.find((o) => o.id === l.payment_doc_id);
+      const payment = paymentOf.get(l.payment_doc_id!);
       if (!doc || !payment) continue;
       const a = num(l.amount);
       doc.settled += a; doc.outstanding -= a; doc.balance -= a; doc.offsetDone = (doc.offsetDone ?? 0) + a;
@@ -161,7 +193,8 @@ export class DebtsService {
   }
 
   /** Công nợ tính đến hết ngày `asOf`; chỉ liệt kê đối tượng còn số dư. */
-  async list(kind: DebtKind, asOf: string): Promise<DebtRow[]> {
+  /** Có `actor` thuộc tổ bán thì chỉ liệt kê công nợ của khách do người đó phụ trách. */
+  async list(kind: DebtKind, asOf: string, actor?: Actor): Promise<DebtRow[]> {
     const { invoices, others } = await this.sources(kind, asOf);
     const byPartner = new Map<string, DebtDoc[]>();
     for (const doc of [...invoices.values(), ...others]) {
@@ -169,7 +202,10 @@ export class DebtsService {
       byPartner.set(partnerId, [...(byPartner.get(partnerId) ?? []), rest]);
     }
     if (byPartner.size === 0) return [];
-    const partners = await this.db.selectFrom('accountObject').selectAll().where('accountObjectId', 'in', [...byPartner.keys()]).execute();
+    const own = actor && kind === 'receivable' ? ownCustomersOf(actor) : null;
+    let query = this.db.selectFrom('accountObject').selectAll().where('accountObjectId', 'in', [...byPartner.keys()]);
+    if (own !== null) query = query.where('salesPersonId', '=', own);
+    const partners = await query.execute();
     const rows: DebtRow[] = [];
     for (const p of partners) {
       const o = toObject(p, false);

@@ -40,7 +40,8 @@ export class AuthGuard implements CanActivate {
       return true;
     }
     const needed: 'view' | 'full' = meta.level ?? (request.method === 'GET' || request.method === 'HEAD' ? 'view' : 'full');
-    if (RANK[levelOf(actor.role, meta.fn)] < RANK[needed]) throw forbidden();
+    const fns = Array.isArray(meta.fn) ? meta.fn : [meta.fn];
+    if (!fns.some((fn) => RANK[levelOf(actor.role, fn)] >= RANK[needed])) throw forbidden();
     return true;
   }
 }

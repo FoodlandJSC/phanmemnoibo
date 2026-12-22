@@ -14,7 +14,7 @@ import {
   type PurchaseVoucher,
   type PurchaseVoucherListParams,
 } from '@foodland/shared';
-import { DataGrid, useListGrid } from '@/shared/grid';
+import { DataGrid, useListGrid, withCreator } from '@/shared/grid';
 import { useHotkey } from '@/shared/hooks/useHotkey';
 import { fmtDate, fmtNumber, ISO_DATE } from '@/shared/lib/format';
 import { getPeriodRange } from '@/shared/lib/period';
@@ -24,12 +24,15 @@ import { goodsColumns, voucherTotalRow, type VoucherLineRow } from '../config/li
 import { useDeletePurchaseVoucher, usePurchaseVoucher, usePurchaseVouchers } from '../hooks/usePurchaseVouchers';
 import { exportGrid } from '@/shared/grid/exportGrid';
 
-type Totals = { goods: number; discount: number; vat: number; stock: number; shipping: number; payable: number };
+type Totals = { goods: number; discount: number; vat: number; shipping: number; payable: number };
 type Row = PurchaseVoucher & { totalLabel?: string; totals?: Totals };
 
 const GRID_DEFAULT_COL_DEF: ColDef = {};
 const DETAIL_COL_DEF: ColDef = { filter: false, floatingFilter: false };
-const LINE_COLUMNS = goodsColumns({ type: 'stock', editable: false });
+// Lưới chi tiết của danh sách hiện Tiền hàng ở chỗ cột Giá trị nhập kho (yêu cầu 16/12/2026).
+const LINE_COLUMNS = goodsColumns({ type: 'stock', editable: false }).map((c) =>
+  'field' in c && c.field === 'stockValue' ? { ...c, field: 'amount' as const, headerName: 'Tiền hàng' } : c,
+);
 
 /** Tiền hàng − chiết khấu + thuế + phí vận chuyển = tổng thanh toán, cả khi phí trả riêng bên vận chuyển. */
 function totalsOf(v: Row): Totals {
@@ -39,7 +42,6 @@ function totalsOf(v: Row): Totals {
     goods: t.goodsAmount,
     discount: t.discountAmount,
     vat: t.vatAmount,
-    stock: t.stockValue,
     shipping: t.shippingAmount,
     payable: t.totalAmount,
   };
@@ -61,7 +63,8 @@ function amountColumn(key: keyof Totals, headerName: string, width: number): Col
 
 /**
  * [GIẢ ĐỊNH] Chưa có ảnh danh sách chứng từ mua của MISA.
- * Các cột tiền đứng liền nhau: Tiền hàng − Chiết khấu + Thuế = Giá trị nhập kho; Giá trị nhập kho + Phí vận chuyển = Tổng thanh toán.
+ * Các cột tiền đứng liền nhau: Tiền hàng − Chiết khấu + Thuế + Phí vận chuyển = Tổng thanh toán.
+ * Không có cột Giá trị nhập kho (bỏ theo yêu cầu 16/12/2026).
  */
 const columns: ColDef<Row>[] = [
   {
@@ -79,7 +82,6 @@ const columns: ColDef<Row>[] = [
   amountColumn('goods', 'Tiền hàng', 115),
   amountColumn('discount', 'Chiết khấu', 105),
   amountColumn('vat', 'Tiền thuế GTGT', 130),
-  amountColumn('stock', 'Giá trị nhập kho', 135),
   {
     colId: 'shipping',
     headerName: 'Phí vận chuyển',
@@ -101,8 +103,8 @@ const columns: ColDef<Row>[] = [
 ];
 
 function initialPeriod(): PeriodValue {
-  const [from, to] = getPeriodRange('thisMonth');
-  return { period: 'thisMonth', from, to };
+  const [from, to] = getPeriodRange('monthToDate');
+  return { period: 'monthToDate', from, to };
 }
 const toParams = (value: PeriodValue): PurchaseVoucherListParams => ({
   from: value.from.format(ISO_DATE),
@@ -168,7 +170,7 @@ export function PurchaseVouchersPage() {
 
   const totalRow = useMemo(() => {
     const ids = new Set(visibleIds());
-    const totals: Totals = { goods: 0, discount: 0, vat: 0, stock: 0, shipping: 0, payable: 0 };
+    const totals: Totals = { goods: 0, discount: 0, vat: 0, shipping: 0, payable: 0 };
     for (const voucher of list.data ?? []) {
       if (!ids.has(voucher.id)) continue;
       const row = totalsOf(voucher);
@@ -186,7 +188,7 @@ export function PurchaseVouchersPage() {
         <DataGrid<Row>
           {...gridProps}
           rowData={list.data ?? []}
-          columnDefs={columns}
+          columnDefs={withCreator(columns)}
           defaultColDef={GRID_DEFAULT_COL_DEF}
           pinnedBottomRowData={totalRow}
           loading={list.isFetching}

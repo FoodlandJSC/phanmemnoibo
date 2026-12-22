@@ -43,8 +43,8 @@ const detailColumns: ColDef<DetailRow>[] = [
 ];
 
 const initialPeriod = (): PeriodValue => {
-  const [from, to] = getPeriodRange('thisYear');
-  return { period: 'thisYear', from, to };
+  const [from, to] = getPeriodRange('monthToDate');
+  return { period: 'monthToDate', from, to };
 };
 const toRange = (value: PeriodValue) => ({ from: value.from.format(ISO_DATE), to: value.to.format(ISO_DATE) });
 

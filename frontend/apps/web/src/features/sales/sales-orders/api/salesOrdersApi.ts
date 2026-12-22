@@ -1,4 +1,4 @@
-import type { OpenSalesOrderLine, QuoteSourceLine, SalesOrder, SalesOrderInput, SalesOrderListParams } from '@foodland/shared';
+import type { AuditEntry, OpenSalesOrderLine, QuoteSourceLine, SalesOrder, SalesOrderInput, SalesOrderListParams } from '@foodland/shared';
 import { http, query } from '@/shared/api/http';
 
 interface SalesOrdersApi {
@@ -12,6 +12,8 @@ interface SalesOrdersApi {
   openLines: () => Promise<OpenSalesOrderLine[]>;
   /** Dòng báo giá để lập đơn hoặc chứng từ bán. */
   quoteLines: () => Promise<QuoteSourceLine[]>;
+  /** Ai lập, ai sửa đơn lúc nào, đổi gì. */
+  history: (id: string) => Promise<AuditEntry[]>;
 }
 
 export const salesOrdersApi: SalesOrdersApi = {
@@ -23,4 +25,5 @@ export const salesOrdersApi: SalesOrdersApi = {
       nextNo: async () => (await http.get<{ no: string }>('/sales-orders/next-no')).no,
       openLines: () => http.get<OpenSalesOrderLine[]>('/sales-orders/open-lines'),
       quoteLines: () => http.get<QuoteSourceLine[]>('/sales-orders/quote-lines'),
+      history: (id) => http.get<AuditEntry[]>(`/sales-orders/${id}/history`),
     };

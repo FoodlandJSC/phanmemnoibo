@@ -152,6 +152,9 @@ function invoices(): Invoice[] {
   return result.sort((a, b) => a.postingDate.localeCompare(b.postingDate) || a.voucherNo.localeCompare(b.voucherNo));
 }
 
+/** Khoản đầu kỳ và chứng từ mua có thể trùng ID số nên khóa kèm loại. */
+const settledKey = (kind: string, id: ID) => `${kind}:${id}`;
+
 /** Trả lại, chiết khấu thanh toán và số đã trả của từng hóa đơn đến hết ngày `to`. */
 function settledUpTo(to: ISODate) {
   const result = new Map<ID, { returned: number; reduced: number; paid: number }>();
@@ -165,15 +168,16 @@ function settledUpTo(to: ISODate) {
     if (r.settlement !== 'offsetDebt' || r.postingDate > to) continue;
     for (const line of r.lines) {
       const voucher = voucherOfLine.get(line.purchaseVoucherLineId ?? '');
-      if (voucher && !voucher.isPaid && voucher.postingDate <= to) of(voucher.id).returned += line.amount + line.vatAmount;
+      if (voucher && !voucher.isPaid && voucher.postingDate <= to) of(settledKey('purchaseVoucher', voucher.id)).returned += line.amount + line.vatAmount;
     }
   }
   for (const v of cashStore.vouchers) {
     if (v.kind !== 'payment' || v.postingDate > to) continue;
     for (const s of v.settlements) {
       if (s.docKind !== 'purchaseVoucher' && s.docKind !== 'opening') continue;
-      of(s.docId).paid += s.amount;
-      of(s.docId).reduced += s.discount;
+      const key = settledKey(s.docKind, s.docId);
+      of(key).paid += s.amount;
+      of(key).reduced += s.discount;
     }
   }
   return result;
@@ -209,7 +213,7 @@ async function invoiceReport(ctx: DebtContext): Promise<ReportResult> {
       const own = bySupplier.get(partner.id);
       if (!own) return [];
       const rows = own.map((i): ReportRow => {
-        const part = settled.get(i.id) ?? { returned: 0, reduced: 0, paid: 0 };
+        const part = settled.get(settledKey(i.doc.kind, i.id)) ?? { returned: 0, reduced: 0, paid: 0 };
         const paid = part.paid + i.paidBefore;
         return {
           id: i.id,

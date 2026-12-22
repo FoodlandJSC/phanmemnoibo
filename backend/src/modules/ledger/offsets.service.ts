@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { CollectionDrive, DebtDoc, DebtKind, DebtNetting, DebtNettingLine, DebtOffset, DebtOffsetLine, OffsetCandidates, OffsetPartnerRow, OffsetPreview } from '@foodland/shared';
 import type { Actor } from '@/common/auth-context';
 import { badRequest, notFound } from '@/common/errors';
+import { assertOwnCustomer } from '@/common/ownership';
 import { nextNumber } from '@/common/numbering';
 import type { Db } from '@/db/client';
 import { InjectDb } from '@/db/db.module';
@@ -70,13 +71,13 @@ export class OffsetsService {
     private readonly audit: AuditService,
   ) {}
 
-  async candidates(kind: DebtKind, partnerId: string, asOf: string): Promise<OffsetCandidates> {
-    const rows = await this.debts.list(kind, asOf);
+  async candidates(kind: DebtKind, partnerId: string, asOf: string, actor?: Actor): Promise<OffsetCandidates> {
+    const rows = await this.debts.list(kind, asOf, actor);
     return candidatesOf(rows.find((r) => r.partnerId === partnerId)?.docs ?? []);
   }
 
-  async partners(kind: DebtKind, asOf: string): Promise<OffsetPartnerRow[]> {
-    const rows = await this.debts.list(kind, asOf);
+  async partners(kind: DebtKind, asOf: string, actor?: Actor): Promise<OffsetPartnerRow[]> {
+    const rows = await this.debts.list(kind, asOf, actor);
     return rows.map((row) => {
       const c = candidatesOf(row.docs);
       return { partnerId: row.partnerId, code: row.code, name: row.name, groupCodes: row.groupCodes, taxCode: row.taxCode, address: row.address, paymentTotal: c.payments.reduce((s, d) => s + d.other, 0), debtTotal: c.debts.reduce((s, d) => s + d.outstanding, 0) };
@@ -137,7 +138,8 @@ export class OffsetsService {
     });
   }
 
-  async lines(kind: DebtKind, partnerId: string) {
+  async lines(kind: DebtKind, partnerId: string, actor?: Actor) {
+    if (actor && kind === 'receivable') await assertOwnCustomer(this.db, actor, partnerId);
     const rows = await sql<Record<string, string>>`
       SELECT l.line_id::text AS id, o.offset_id::text AS offset_id, o.offset_date::text AS offset_date, l.payment_doc_id, l.payment_kind, l.payment_date::text AS payment_date, l.payment_no, l.debt_doc_id, l.debt_kind, l.debt_date::text AS debt_date, l.debt_no, l.invoice_no, l.amount::text
       FROM debt_offset_line l JOIN debt_offset o ON o.offset_id = l.offset_id WHERE o.kind = ${kind === 'receivable' ? 'RECEIVABLE' : 'PAYABLE'} AND o.account_object_id = ${partnerId} ORDER BY o.offset_date DESC, l.line_id`.execute(this.db.withoutPlugins());
@@ -155,16 +157,16 @@ export class OffsetsService {
     });
   }
 
-  async nettingPartners(asOf: string) {
-    const [receivable, payable] = await Promise.all([this.debts.list('receivable', asOf), this.debts.list('payable', asOf)]);
+  async nettingPartners(asOf: string, actor?: Actor) {
+    const [receivable, payable] = await Promise.all([this.debts.list('receivable', asOf, actor), this.debts.list('payable', asOf)]);
     const map = new Map<string, { id: string; code: string; name: string; receivable: number; payable: number }>();
     for (const r of receivable) map.set(r.partnerId, { id: r.partnerId, code: r.code, name: r.name, receivable: r.invoiceOutstanding, payable: 0 });
     for (const r of payable) map.set(r.partnerId, { ...(map.get(r.partnerId) ?? { id: r.partnerId, code: r.code, name: r.name, receivable: 0 }), payable: r.invoiceOutstanding });
     return [...map.values()].sort((a, b) => a.code.localeCompare(b.code));
   }
 
-  async nettingDocs(partnerId: string, asOf: string) {
-    const [r, p] = await Promise.all([this.candidates('receivable', partnerId, asOf), this.candidates('payable', partnerId, asOf)]);
+  async nettingDocs(partnerId: string, asOf: string, actor?: Actor) {
+    const [r, p] = await Promise.all([this.candidates('receivable', partnerId, asOf, actor), this.candidates('payable', partnerId, asOf)]);
     return { receivables: r.debts, payables: p.debts };
   }
 
@@ -195,8 +197,8 @@ export class OffsetsService {
     });
   }
 
-  async totalReceivable(asOf: string): Promise<number> {
-    return (await this.debts.list('receivable', asOf)).reduce((s, r) => s + Math.max(r.balance, 0), 0);
+  async totalReceivable(asOf: string, actor?: Actor): Promise<number> {
+    return (await this.debts.list('receivable', asOf, actor)).reduce((s, r) => s + Math.max(r.balance, 0), 0);
   }
 
   async createDrive(input: DriveInput, actor: Actor): Promise<CollectionDrive> {

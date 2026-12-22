@@ -113,6 +113,8 @@ export function debtDocTypeLabel(doc: Pick<DebtDoc, 'docKind'>, kind: DebtKind):
       return receivable ? 'Phiếu thu tiền khách hàng' : 'Phiếu chi tiền nhà cung cấp';
     case 'netting':
       return 'Bù trừ công nợ';
+    case 'glVoucher':
+      return 'Chứng từ nghiệp vụ khác';
   }
 }
 

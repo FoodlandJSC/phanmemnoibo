@@ -43,8 +43,8 @@ const customerId = (c: { id: ID }) => c.id;
 const customerCode = (c: { code: string }) => c.code;
 
 function initialPeriod(): PeriodValue {
-  const [from, to] = getPeriodRange('thisMonth');
-  return { period: 'thisMonth', from, to };
+  const [from, to] = getPeriodRange('monthToDate');
+  return { period: 'monthToDate', from, to };
 }
 
 interface PickSalesVoucherModalProps {

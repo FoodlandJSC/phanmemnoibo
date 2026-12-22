@@ -7,6 +7,8 @@ export interface AuthUser {
   email: string;
   fullName: string;
   roleCode: string;
+  /** Nhân viên (danh mục đối tượng) gắn với tài khoản; null khi chưa gắn. */
+  employeeId: string | null;
 }
 
 /** Người đang thao tác, kèm nơi thao tác (để ghi nhật ký). */
@@ -25,7 +27,8 @@ export const IS_PUBLIC = 'foodland:public';
 export const Public = () => SetMetadata(IS_PUBLIC, true);
 
 export interface PermissionMeta {
-  fn: FunctionKey | 'admin';
+  /** Nhiều chức năng: có một trong các chức năng đủ mức là được. */
+  fn: FunctionKey | FunctionKey[] | 'admin';
   /** Mặc định: GET cần 'view', các phương thức khác cần 'full'. */
   level?: 'view' | 'full';
 }

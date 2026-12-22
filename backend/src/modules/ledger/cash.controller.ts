@@ -1,4 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
+import { WithCreator, type CreatorSource } from '@/common/creator';
 import { z } from 'zod';
 import { levelOf, type FunctionKey } from '@foodland/shared';
 import { CurrentActor, Permission, type Actor } from '@/common/auth-context';
@@ -27,12 +28,24 @@ const settleQuery = new ZodPipe(z.object({ kind, partnerId: z.string().optional(
 const ledgerQuery = new ZodPipe(z.object({ asOf: date, method: method.optional() }));
 const liabilityQuery = new ZodPipe(z.object({ kind: z.enum(['tax', 'insurance']) }));
 
+/** Danh sách thu chi gộp cả phiếu lập từ chứng từ bán, mua, trả lại: mỗi nguồn nằm ở một bảng riêng. */
+const CASH_SOURCES: Record<string, CreatorSource> = {
+  cash: { table: 'cash_voucher', idColumn: 'cash_voucher_id' },
+  bankTransfer: { table: 'cash_voucher', idColumn: 'cash_voucher_id' },
+  salesVoucher: { table: 'sales_voucher', idColumn: 'sales_voucher_id' },
+  purchaseVoucher: { table: 'purchase_voucher', idColumn: 'purchase_voucher_id' },
+  salesReturn: { table: 'sales_return', idColumn: 'sales_return_id' },
+  purchaseReturn: { table: 'purchase_return', idColumn: 'purchase_return_id' },
+};
+
 /** Phiếu thu, chi tiền mặt và tiền gửi; sổ quỹ. */
 @Controller('cash')
 export class CashController {
   constructor(private readonly cash: CashVouchersService) {}
 
-  @Get() list(@Query(listQuery) q: { from: string; to: string; method: 'cash' | 'bank'; bankAccountId?: string }, @CurrentActor() actor: Actor) { need(actor, q.method, 'view'); return this.cash.list(q); }
+  @Get()
+  @WithCreator((row) => CASH_SOURCES[String(row.source)] ?? null)
+  list(@Query(listQuery) q: { from: string; to: string; method: 'cash' | 'bank'; bankAccountId?: string }, @CurrentActor() actor: Actor) { need(actor, q.method, 'view'); return this.cash.list(q); }
   @Get('balance') async balance(@Query(balanceQuery) q: { method: 'cash' | 'bank'; asOf?: string; bankAccountId?: string }, @CurrentActor() actor: Actor) { need(actor, q.method, 'view'); return { balance: await this.cash.balance(q.method, q.asOf, q.bankAccountId) }; }
   @Get('ledger') ledger(@Query(ledgerQuery) q: { asOf: string; method?: 'cash' | 'bank' }, @CurrentActor() actor: Actor) { needAny(actor); return this.cash.ledger(q.asOf, q.method); }
   @Get('next-number') async nextNumber(@Query(numberQuery) q: { kind: 'receipt' | 'payment'; method: 'cash' | 'bank'; bankPayMethod?: 'transfer' | 'cheque' | 'chequeCash' }, @CurrentActor() actor: Actor) { need(actor, q.method, 'view'); return { no: await this.cash.nextNumber(q.kind, q.method, q.bankPayMethod ?? null) }; }
@@ -42,7 +55,7 @@ export class CashController {
   @Post('settle') settle(@Body(new ZodPipe(settleSchema)) b: SettleInput, @CurrentActor() actor: Actor) { need(actor, b.method, 'full'); return this.cash.settle(b, actor); }
   @Post('settle-batch') settleBatch(@Body(new ZodPipe(settleBatchSchema)) b: SettleBatchInput, @CurrentActor() actor: Actor) { need(actor, b.method, 'full'); return this.cash.settleBatch(b, actor); }
   @Post('pay-liabilities') payLiabilities(@Body(new ZodPipe(payLiabilitiesSchema)) b: PayLiabilitiesInput, @CurrentActor() actor: Actor) { need(actor, b.method, 'full'); return this.cash.payLiabilities(b, actor); }
-  @Get(':id') async get(@Param('id') id: string, @CurrentActor() actor: Actor) { const v = await this.cash.get(id); need(actor, v.method, 'view'); return v; }
+  @Get(':id') @WithCreator({ table: 'cash_voucher', idColumn: 'cash_voucher_id' }) async get(@Param('id') id: string, @CurrentActor() actor: Actor) { const v = await this.cash.get(id); need(actor, v.method, 'view'); return v; }
   @Post() create(@Body(new ZodPipe(cashVoucherSchema)) b: CashVoucherInput, @CurrentActor() actor: Actor) { need(actor, b.method, 'full'); return this.cash.create(b, actor); }
   @Put(':id') async update(@Param('id') id: string, @Body(new ZodPipe(cashVoucherSchema)) b: CashVoucherInput, @CurrentActor() actor: Actor) { need(actor, b.method, 'full'); need(actor, (await this.cash.get(id)).method, 'full'); return this.cash.update(id, b, actor); }
   @Delete(':id') @HttpCode(204) async remove(@Param('id') id: string, @CurrentActor() actor: Actor) { need(actor, (await this.cash.get(id)).method, 'full'); await this.cash.remove(id, actor); }

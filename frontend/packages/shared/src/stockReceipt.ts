@@ -1,4 +1,4 @@
-import type { ID, ISODate } from './common';
+import type { ID, ISODate, Authored } from './common';
 
 /** Phiếu nhập lập trực tiếp ở Kho. Phiếu nhập mua hàng sinh từ chứng từ mua, không nằm ở đây. */
 export type StockReceiptType = 'production' | 'salesReturn' | 'other';
@@ -91,7 +91,7 @@ export interface ReturnableIssue {
 }
 
 /** Một dòng của danh sách Nhập/xuất kho. */
-export interface StockVoucherRow {
+export interface StockVoucherRow extends Authored {
   id: ID;
   /** 'purchase', 'sales', 'purchaseReturn': phiếu sinh từ chứng từ mua, bán, trả lại; mở bằng form của chứng từ đó. */
   source: 'receipt' | 'issue' | 'purchase' | 'sales' | 'purchaseReturn' | 'salesReturn';

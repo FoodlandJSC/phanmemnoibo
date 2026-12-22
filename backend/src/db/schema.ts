@@ -95,6 +95,7 @@ export interface AppUser {
   profile: Generated<Json>;
   roleCode: Generated<string>;
   status: Generated<number>;
+  twoFactorEnabledAt: Timestamp | null;
   userCode: string;
   userId: Generated<Int8>;
 }
@@ -274,9 +275,21 @@ export interface DeliveryRecord {
   deliveredAt: Timestamp | null;
   deliverer: string;
   note: string | null;
+  pickedAt: Timestamp | null;
+  pickedBy: string | null;
   salesVoucherId: Int8;
   shippedAt: Timestamp | null;
   updatedAt: Generated<Timestamp>;
+  vehicle: string | null;
+}
+
+export interface DriverLocation {
+  accuracy: number | null;
+  latitude: number;
+  longitude: number;
+  recordedAt: Generated<Timestamp>;
+  userId: Int8;
+  vehicle: Generated<string>;
 }
 
 export interface ExchangeRate {
@@ -333,6 +346,14 @@ export interface GeneralLedger {
   salesContractNo: string | null;
   salesOrderId: Int8 | null;
   statCode: string | null;
+}
+
+export interface GeocodeCache {
+  createdAt: Generated<Timestamp>;
+  latitude: number | null;
+  longitude: number | null;
+  queryKey: string;
+  queryText: string;
 }
 
 export interface Invoice {
@@ -407,6 +428,20 @@ export interface ItemUnitConversion {
   unit: string;
 }
 
+export interface LoginChallenge {
+  attempts: Generated<number>;
+  challengeId: Generated<string>;
+  codeHash: string;
+  createdAt: Generated<Timestamp>;
+  expiresAt: Timestamp;
+  purpose: string;
+  remember: Generated<boolean>;
+  sends: Generated<number>;
+  sentAt: Generated<Timestamp>;
+  usedAt: Timestamp | null;
+  userId: Int8;
+}
+
 export interface OpeningBalance {
   accountNo: string;
   accountObjectId: Int8 | null;
@@ -474,6 +509,7 @@ export interface PurchaseOrderLine {
   note: string | null;
   purchaseOrderId: Int8;
   quantity: Numeric;
+  receivedBefore: Generated<Numeric>;
   sortOrder: number;
   specCode: string | null;
   unit: string;
@@ -744,6 +780,7 @@ export interface SalesOrder {
   employeeId: Int8 | null;
   exchangeRate: Generated<Numeric>;
   extra: Generated<Json>;
+  invoicedBefore: Generated<Numeric>;
   modifiedAt: Timestamp | null;
   modifiedBy: Int8 | null;
   orderDate: DateOnly;
@@ -766,6 +803,7 @@ export interface SalesOrder {
 export interface SalesOrderLine {
   amount: Generated<Numeric>;
   amountOc: Generated<Numeric>;
+  deliveredBefore: Generated<Numeric>;
   deliveryDate: DateOnly | null;
   discountAmount: Generated<Numeric>;
   discountAmountOc: Generated<Numeric>;
@@ -1102,7 +1140,7 @@ export interface StockReceiptLine {
   transferIssueLineId: Int8 | null;
   unit: string;
   unitCost: Generated<Numeric>;
-  vatAmount: Generated<number>;
+  vatAmount: Generated<Numeric>;
   warehouseId: Int8;
 }
 
@@ -1229,6 +1267,16 @@ export interface ToolDecreaseLine {
   quantityInUse: Generated<Numeric>;
   remainingValue: Generated<Numeric>;
   toolId: Int8;
+}
+
+export interface TrustedDevice {
+  createdAt: Generated<Timestamp>;
+  deviceId: Generated<string>;
+  expiresAt: Timestamp;
+  label: string | null;
+  lastUsedAt: Timestamp | null;
+  tokenHash: string;
+  userId: Int8;
 }
 
 export interface UserSession {
@@ -1422,13 +1470,16 @@ export interface DB {
   debtOffset: DebtOffset;
   debtOffsetLine: DebtOffsetLine;
   deliveryRecord: DeliveryRecord;
+  driverLocation: DriverLocation;
   exchangeRate: ExchangeRate;
   fundAccount: FundAccount;
   generalLedger: GeneralLedger;
+  geocodeCache: GeocodeCache;
   invoice: Invoice;
   item: Item;
   itemPrice: ItemPrice;
   itemUnitConversion: ItemUnitConversion;
+  loginChallenge: LoginChallenge;
   openingBalance: OpeningBalance;
   purchaseCostLink: PurchaseCostLink;
   purchaseOrder: PurchaseOrder;
@@ -1459,6 +1510,7 @@ export interface DB {
   toolAllocationVoucher: ToolAllocationVoucher;
   toolDecrease: ToolDecrease;
   toolDecreaseLine: ToolDecreaseLine;
+  trustedDevice: TrustedDevice;
   userSession: UserSession;
   vCustomerDebt: VCustomerDebt;
   vDebtLedger: VDebtLedger;

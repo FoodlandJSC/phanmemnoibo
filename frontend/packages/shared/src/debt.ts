@@ -2,7 +2,7 @@
 import type { ID, ISODate } from './common';
 
 export type DebtKind = 'receivable' | 'payable';
-export type DebtDocKind = 'salesVoucher' | 'purchaseVoucher' | 'salesReturn' | 'purchaseReturn' | 'cashVoucher' | 'opening' | 'netting';
+export type DebtDocKind = 'salesVoucher' | 'purchaseVoucher' | 'salesReturn' | 'purchaseReturn' | 'cashVoucher' | 'opening' | 'netting' | 'glVoucher';
 export type DebtStatus = 'normal' | 'doubtful' | 'bad';
 
 export const DEBT_STATUS_LABEL: Record<DebtStatus, string> = {
@@ -101,6 +101,50 @@ export function debtAging(docs: DebtDoc[], asOf: ISODate, ranges: number[] = AGI
     else before[bucket(daysBetween(asOf, doc.dueDate))]! += doc.outstanding;
   }
   return { noDue, before, overdue, status };
+}
+
+/**
+ * Mức độ quá hạn của một đối tượng, để biết đòi nợ (hoặc trả nợ) ai trước: đỏ khi có hóa đơn quá hạn trên `DEBT_LATE_DAYS` ngày,
+ * vàng khi có hóa đơn quá hạn từ 1 đến `DEBT_LATE_DAYS` ngày, xanh khi chưa có hóa đơn nào quá hạn (kể cả hóa đơn không có hạn nợ).
+ * `[ĐỀ XUẤT]` ngưỡng 30 ngày, chưa được người dùng duyệt.
+ */
+export type DebtLevel = 'late' | 'warn' | 'ok';
+export const DEBT_LATE_DAYS = 30;
+export const DEBT_LEVEL_ORDER: DebtLevel[] = ['late', 'warn', 'ok'];
+export const DEBT_LEVEL_LABELS: Record<DebtLevel, string> = {
+  late: `Quá hạn trên ${DEBT_LATE_DAYS} ngày`,
+  warn: `Quá hạn 1–${DEBT_LATE_DAYS} ngày`,
+  ok: 'Chưa quá hạn',
+};
+
+/** Số ngày đã quá hạn của một hóa đơn còn nợ; 0 nếu chưa quá hạn, không còn nợ hoặc không có hạn nợ. */
+export function overdueDaysOf(doc: Pick<DebtDoc, 'dueDate' | 'outstanding'>, asOf: ISODate): number {
+  if (doc.outstanding <= 0 || doc.dueDate === null) return 0;
+  return Math.max(0, daysBetween(doc.dueDate, asOf));
+}
+
+export const levelOfDays = (days: number): DebtLevel => (days > DEBT_LATE_DAYS ? 'late' : days > 0 ? 'warn' : 'ok');
+
+export interface DebtLevelInfo {
+  level: DebtLevel;
+  /** Số ngày quá hạn của hóa đơn quá hạn lâu nhất. */
+  maxDays: number;
+  /** Tổng tiền các hóa đơn đã quá hạn, không vượt quá số còn phải thu (trả) của đối tượng. */
+  overdueAmount: number;
+}
+
+/** Mức độ quá hạn của một đối tượng tính đến `asOf`. Đối tượng không còn nợ ròng thì luôn là xanh. */
+export function debtLevelOf(row: Pick<DebtRow, 'balance' | 'docs'>, asOf: ISODate): DebtLevelInfo {
+  if (row.balance <= 0) return { level: 'ok', maxDays: 0, overdueAmount: 0 };
+  let maxDays = 0;
+  let overdueAmount = 0;
+  for (const doc of row.docs) {
+    const days = overdueDaysOf(doc, asOf);
+    if (days <= 0) continue;
+    maxDays = Math.max(maxDays, days);
+    overdueAmount += doc.outstanding;
+  }
+  return { level: levelOfDays(maxDays), maxDays, overdueAmount: Math.min(overdueAmount, row.balance) };
 }
 
 /** Bộ lọc "PT theo tuổi nợ": mọi hóa đơn, chưa đến hạn hoặc quá hạn (cả hai chia theo số ngày). */

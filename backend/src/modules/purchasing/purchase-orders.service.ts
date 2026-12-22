@@ -9,6 +9,7 @@ import type { Db } from '@/db/client';
 import { InjectDb } from '@/db/db.module';
 import type { DB } from '@/db/schema';
 import { auditActorOf, AuditService } from '../audit/audit.service';
+import { anyId } from '@/common/group';
 
 type Trx = Transaction<DB>;
 
@@ -47,19 +48,21 @@ export const purchaseOrderSchema = z.object({
   deliveryPlace: z.string().trim().max(500).default(''),
   otherTerms: z.string().trim().max(1000).default(''),
   cukcukNo: z.string().trim().max(50).default(''),
-  manualStatus: z.enum(['inProgress', 'cancelled']).nullable().default(null),
+  manualStatus: z.enum(['inProgress', 'completed', 'cancelled']).nullable().default(null),
   lines: z.array(lineSchema).min(1, 'Nhập ít nhất một dòng hàng.'),
 });
 export type PurchaseOrderInput = z.infer<typeof purchaseOrderSchema>;
 
-const STATUS_TO_NUM = { inProgress: 1, cancelled: 3 } as const;
-const NUM_TO_MANUAL = (n: number): PurchaseOrderManualStatus | null => (n === 1 ? 'inProgress' : n === 3 ? 'cancelled' : null);
+const STATUS_TO_NUM = { inProgress: 1, completed: 2, cancelled: 3 } as const;
+const NUM_TO_MANUAL = (n: number): PurchaseOrderManualStatus | null => (n === 1 ? 'inProgress' : n === 2 ? 'completed' : n === 3 ? 'cancelled' : null);
 
 export interface OrderListParams {
   from: string;
   to: string;
   status?: string;
 }
+
+type Carried = Map<string, { itemId: string; receivedBefore: number }>;
 
 @Injectable()
 export class PurchaseOrdersService {
@@ -107,14 +110,20 @@ export class PurchaseOrdersService {
       .leftJoin('warehouse as w', 'w.warehouseId', 'l.warehouseId')
       .selectAll('l')
       .select(['i.itemCode as itemCode', 'w.warehouseCode as warehouseCode'])
-      .where('l.purchaseOrderId', 'in', ids)
+      .where('l.purchaseOrderId', '=', anyId(ids))
       .orderBy('l.sortOrder')
       .execute();
     const received = await this.received(db, ids);
+    // Gom dòng theo đơn một lần: dò cả bảng dòng cho từng đơn không chịu nổi vài chục nghìn đơn.
+    const linesOf = new Map<string, typeof lines>();
+    for (const l of lines) {
+      const group = linesOf.get(l.purchaseOrderId);
+      if (group) group.push(l);
+      else linesOf.set(l.purchaseOrderId, [l]);
+    }
     return orders.map((o) => {
       const voucherNos = new Set<string>();
-      const orderLines = lines
-        .filter((l) => l.purchaseOrderId === o.purchaseOrderId)
+      const orderLines = (linesOf.get(o.purchaseOrderId) ?? [])
         .map((l): PurchaseOrderLine => {
           const r = received.get(l.lineId);
           r?.vouchers.forEach((v) => voucherNos.add(v));
@@ -125,7 +134,8 @@ export class PurchaseOrdersService {
             specCode: l.specCode ?? '',
             unit: l.unit,
             quantity: l.quantity,
-            receivedQuantity: r?.qty ?? 0,
+            receivedQuantity: l.receivedBefore + (r?.qty ?? 0),
+            receivedBefore: l.receivedBefore,
             unitPriceAfterTax: 0,
             unitPrice: l.unitPriceOc,
             amount: 0,
@@ -205,6 +215,12 @@ export class PurchaseOrdersService {
   private async resolve(trx: Trx, input: PurchaseOrderInput) {
     const supplier = await trx.selectFrom('accountObject').select(['accountObjectId', 'isVendor']).where('accountObjectId', '=', input.supplierId).executeTakeFirst();
     if (!supplier?.isVendor) throw badRequest('Nhà cung cấp không còn tồn tại trong danh mục.');
+    // [XÁC NHẬN 21/12/2026] Các ô đánh dấu * trên form không được để trống.
+    if (!input.buyerId) throw badRequest('Chọn NV mua hàng.');
+    if (!input.paymentTerm) throw badRequest('Chọn điều khoản thanh toán.');
+    if (input.creditDays === null) throw badRequest('Nhập số ngày được nợ.');
+    if (!input.supplierAddress.trim()) throw badRequest('Nhập địa chỉ nhà cung cấp.');
+    if (!input.supplierTaxCode.trim()) throw badRequest('Nhập mã số thuế nhà cung cấp.');
     if (input.buyerId) {
       const buyer = await trx.selectFrom('accountObject').select('isEmployee').where('accountObjectId', '=', input.buyerId).executeTakeFirst();
       if (!buyer?.isEmployee) throw badRequest('NV mua hàng phải là nhân viên đang có trong danh mục.');
@@ -270,7 +286,13 @@ export class PurchaseOrdersService {
     return orderId!;
   }
 
-  private async insertLines(trx: Trx, orderId: string, lines: PurchaseOrderLine[], itemId: Map<string, string>, warehouseId: Map<string, string>) {
+  private async insertLines(trx: Trx, orderId: string, lines: PurchaseOrderLine[], itemId: Map<string, string>, warehouseId: Map<string, string>, carried: Carried = new Map()) {
+    if (lines.length === 0) return;
+    // Số đã nhận từ trước (MISA) đi theo dòng cũ, trừ khi dòng đổi sang mặt hàng khác.
+    const receivedBefore = (l: PurchaseOrderLine) => {
+      const old = carried.get(l.id);
+      return old && old.itemId === itemId.get(l.itemCode) ? old.receivedBefore : 0;
+    };
     await trx
       .insertInto('purchaseOrderLine')
       .values(
@@ -293,6 +315,7 @@ export class PurchaseOrdersService {
           vatAmountOc: l.vatAmount,
           vatAmount: l.vatAmount,
           expectedDate: l.expectedDate,
+          receivedBefore: receivedBefore(l),
         })),
       )
       .execute();
@@ -301,9 +324,11 @@ export class PurchaseOrdersService {
   /** Sửa đơn: giữ nguyên dòng đã có chứng từ nhận hàng tham chiếu (khóa ngoại), chỉ thay các dòng còn lại. */
   private async replaceLines(trx: Trx, orderId: string, lines: PurchaseOrderLine[], itemId: Map<string, string>, warehouseId: Map<string, string>) {
     const referenced = await sql<{ line_id: string }>`SELECT DISTINCT purchase_order_line_id::text AS line_id FROM purchase_voucher_line WHERE purchase_order_line_id IN (SELECT line_id FROM purchase_order_line WHERE purchase_order_id = ${orderId})`.execute(trx.withoutPlugins()).then((r) => r.rows);
+    const before = await trx.selectFrom('purchaseOrderLine').select(['lineId', 'itemId', 'receivedBefore']).where('purchaseOrderId', '=', orderId).where('receivedBefore', '>', 0).execute();
+    const carried: Carried = new Map(before.map((r) => [r.lineId, r]));
     if (referenced.length === 0) {
       await trx.deleteFrom('purchaseOrderLine').where('purchaseOrderId', '=', orderId).execute();
-      await this.insertLines(trx, orderId, lines, itemId, warehouseId);
+      await this.insertLines(trx, orderId, lines, itemId, warehouseId, carried);
       return;
     }
     // Có dòng đã nhận hàng: chỉ cho sửa các dòng đó tại chỗ (cùng mã hàng), không xóa, không đổi mã hàng.
@@ -314,7 +339,7 @@ export class PurchaseOrdersService {
       await trx.updateTable('purchaseOrderLine').set({ quantity: l.quantity, unitPriceOc: l.unitPrice, amountOc: l.amount, amount: l.amount, discountRate: l.discountRate, discountAmountOc: l.discountAmount, discountAmount: l.discountAmount, vatRate: l.vatRate, vatAmountOc: l.vatAmount, vatAmount: l.vatAmount, expectedDate: l.expectedDate }).where('lineId', '=', l.id).execute();
     }
     await trx.deleteFrom('purchaseOrderLine').where('purchaseOrderId', '=', orderId).where('lineId', 'not in', [...keep]).execute();
-    await this.insertLines(trx, orderId, lines.filter((l) => !keep.has(l.id)), itemId, warehouseId);
+    await this.insertLines(trx, orderId, lines.filter((l) => !keep.has(l.id)), itemId, warehouseId, carried);
   }
 
   async create(input: PurchaseOrderInput, actor: Actor) {

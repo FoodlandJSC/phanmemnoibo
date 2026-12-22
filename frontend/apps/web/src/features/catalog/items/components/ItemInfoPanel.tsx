@@ -3,6 +3,7 @@ import { DetailGrid } from '@/shared/grid';
 import { fmtNumber } from '@/shared/lib/format';
 import { Tabs } from '@/shared/ui';
 import { conversionViewColumns } from '../config/columns';
+import { useItemImage } from '../hooks/useItems';
 
 const NO_CONVERSIONS: UnitConversion[] = [];
 const VIEW_COL_DEF = { filter: false, floatingFilter: false };
@@ -23,6 +24,7 @@ function Pairs({ rows }: { rows: [string, string][] }) {
 /** Khung dưới danh sách: thông tin ngầm định và đơn vị chuyển đổi của dòng đang chọn. */
 export function ItemInfoPanel({ item }: { item?: ItemRow }) {
   const num = (value: number | null | undefined) => (item ? fmtNumber(value) : '');
+  const image = useItemImage(item?.hasImage ? item.id : undefined).data;
 
   const defaults = (
     <div className="item-info">
@@ -54,7 +56,7 @@ export function ItemInfoPanel({ item }: { item?: ItemRow }) {
       />
       <div className="item-info-image">
         <span>Hình ảnh</span>
-        <div className="image-box">{item?.image && <img src={item.image} alt={item.name} />}</div>
+        <div className="image-box">{item && image && <img src={image} alt={item.name} />}</div>
       </div>
     </div>
   );

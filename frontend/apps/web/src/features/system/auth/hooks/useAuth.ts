@@ -1,4 +1,4 @@
-import type { LoginInput } from '@foodland/shared';
+import type { LoginCodeInput, LoginInput } from '@foodland/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { authApi } from '../api/authApi';
 
@@ -18,8 +18,16 @@ function useSwitchSession() {
 // `always`: đăng nhập, đăng xuất không phụ thuộc quyền của trang đang đứng.
 export function useLogin() {
   const switchSession = useSwitchSession();
-  return useMutation({ mutationFn: (input: LoginInput) => authApi.login(input), onSuccess: switchSession, meta: { always: true } });
+  // Tài khoản bật 2 yếu tố: chưa có phiên, kết quả là lần chờ nhập mã (đọc ở `login.data`).
+  return useMutation({ mutationFn: (input: LoginInput) => authApi.login(input), onSuccess: (result) => (result ? undefined : switchSession()), meta: { always: true } });
 }
+
+export function useVerifyLogin() {
+  const switchSession = useSwitchSession();
+  return useMutation({ mutationFn: (input: LoginCodeInput) => authApi.verify(input), onSuccess: switchSession, meta: { always: true } });
+}
+
+export const useResendLoginCode = () => useMutation({ mutationFn: (challenge: string) => authApi.resend(challenge), meta: { always: true } });
 
 export function useLogout() {
   const switchSession = useSwitchSession();

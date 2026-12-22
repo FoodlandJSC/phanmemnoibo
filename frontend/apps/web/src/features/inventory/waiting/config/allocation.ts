@@ -1,4 +1,10 @@
-import { allocateLots, type ID, type LotAllocation, type WaitingLine, type WaitingLot } from '@foodland/shared';
+import {
+  allocateLots,
+  type ID,
+  type LotAllocation,
+  type WaitingLine,
+  type WaitingLot,
+} from '@foodland/shared';
 
 export interface PlannedLine {
   line: WaitingLine;
@@ -26,7 +32,11 @@ export function planGroup(lines: WaitingLine[], lots: WaitingLot[], typed: Recor
       const lot = remaining.find((l) => l.id === pick.lot.id)!;
       lot.remaining = round(lot.remaining - pick.quantity);
     }
-    return { line, quantity, picks: picks.map((p) => ({ lot: p.lot as WaitingLot, quantity: p.quantity })) };
+    return {
+      line,
+      quantity,
+      picks: picks.map((p) => ({ lot: p.lot as WaitingLot, quantity: p.quantity })),
+    };
   });
 
   const allocated = round(planned.reduce((sum, p) => sum + p.quantity, 0));
@@ -35,7 +45,13 @@ export function planGroup(lines: WaitingLine[], lots: WaitingLot[], typed: Recor
 
 export const toAllocations = (planned: PlannedLine[]): LotAllocation[] =>
   planned.flatMap(({ line, picks }) =>
-    picks.map(({ lot, quantity }) => ({ voucherId: line.voucherId, lineId: line.id, lotId: lot.id, quantity })),
+    picks.map(({ lot, quantity }) => ({
+      voucherId: line.voucherId,
+      lineId: line.id,
+      lotId: lot.id,
+      quantity,
+    })),
   );
 
-export const groupKey = (x: { itemId: ID; warehouseCode: string }) => `${x.itemId}|${x.warehouseCode}`;
+export const groupKey = (x: { itemId: ID; warehouseCode: string }) =>
+  `${x.itemId}|${x.warehouseCode}`;

@@ -13,7 +13,7 @@ import type { PurchaseVoucherListParams, StockVoucherRow } from '@foodland/share
 import { usePurchaseVoucher, VoucherFormModal, type VoucherFormMode } from '@/features/purchasing/purchase-vouchers';
 import { ReturnFormModal, type ReturnFormMode } from '@/features/purchasing/purchase-returns';
 import { SalesReturnFormModal, type SalesReturnFormMode } from '@/features/sales/sales-returns';
-import { DataGrid, useListGrid } from '@/shared/grid';
+import { DataGrid, useListGrid, withCreator } from '@/shared/grid';
 import { useHotkey } from '@/shared/hooks/useHotkey';
 import { fmtDate, fmtNumber, ISO_DATE } from '@/shared/lib/format';
 import { getPeriodRange } from '@/shared/lib/period';
@@ -61,9 +61,10 @@ const columns: ColDef<Row>[] = [
   { field: 'totalAmount', headerName: 'Tổng tiền', width: 140, filter: 'agNumberColumnFilter', ...money },
   { field: 'person', headerName: 'Người giao/Người nhận', width: 200 },
   { field: 'objectName', headerName: 'Đối tượng', width: 220 },
-  // Chỉ có ý nghĩa với phiếu xuất. Chưa có "Ghi sổ" nên cột ngày ghi sổ kho để trống.
+  // Chỉ có ý nghĩa với phiếu xuất.
   { colId: 'salesVoucher', headerName: 'Đã lập CT bán hàng', width: 160, valueGetter: (p) => (p.data?.source === 'sales' ? 'Đã lập' : '') },
-  { colId: 'stockPosting', headerName: 'Ngày ghi sổ kho', width: 140, valueGetter: () => '' },
+  // [GIẢ ĐỊNH] Phiếu vào sổ kho ngay khi lưu (chưa có thao tác "Ghi sổ" riêng) nên ngày ghi sổ kho = ngày hạch toán.
+  { colId: 'stockPosting', headerName: 'Ngày ghi sổ kho', ...dateColumn, valueGetter: (p) => p.data?.postingDate },
   { field: 'typeName', headerName: 'Loại chứng từ', width: 240 },
 ];
 
@@ -80,8 +81,8 @@ const lineColumns: ColDef<Line>[] = [
 ];
 
 function initialPeriod(): PeriodValue {
-  const [from, to] = getPeriodRange('thisMonth');
-  return { period: 'thisMonth', from, to };
+  const [from, to] = getPeriodRange('monthToDate');
+  return { period: 'monthToDate', from, to };
 }
 const toParams = (value: PeriodValue): PurchaseVoucherListParams => ({
   from: value.from.format(ISO_DATE),
@@ -240,7 +241,7 @@ export function StockVouchersPage() {
         <DataGrid<Row>
           {...gridProps}
           rowData={rows}
-          columnDefs={columns}
+          columnDefs={withCreator(columns)}
           defaultColDef={GRID_DEFAULT_COL_DEF}
           pinnedBottomRowData={totalRow}
           loading={list.isFetching}

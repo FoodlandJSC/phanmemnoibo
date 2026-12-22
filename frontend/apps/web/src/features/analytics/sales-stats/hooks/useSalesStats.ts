@@ -8,14 +8,17 @@ const FRESH = { staleTime: 0, refetchOnMount: 'always' } as const;
 export const useSalesOverview = (params: SalesAnalyticsParams) =>
   useQuery({ queryKey: ['sales-analytics', 'overview', params], queryFn: () => salesStatsApi.overview(params), ...FRESH });
 
-export const useItemStats = (params: SalesAnalyticsParams) =>
-  useQuery({ queryKey: ['sales-analytics', 'items', params], queryFn: () => salesStatsApi.items(params), ...FRESH });
+export const useItemStats = (params: SalesAnalyticsParams, options: { enabled?: boolean } = {}) =>
+  useQuery({ queryKey: ['sales-analytics', 'items', params], queryFn: () => salesStatsApi.items(params), enabled: options.enabled ?? true, ...FRESH });
 
-export const useCustomerStats = (params: SalesAnalyticsParams) =>
-  useQuery({ queryKey: ['sales-analytics', 'customers', params], queryFn: () => salesStatsApi.customers(params), ...FRESH });
+export const useCustomerStats = (params: SalesAnalyticsParams, options: { enabled?: boolean } = {}) =>
+  useQuery({ queryKey: ['sales-analytics', 'customers', params], queryFn: () => salesStatsApi.customers(params), enabled: options.enabled ?? true, ...FRESH });
 
 export const useBreakdown = (params: SalesAnalyticsParams, by: BreakdownBy) =>
   useQuery({ queryKey: ['sales-analytics', 'breakdown', by, params], queryFn: () => salesStatsApi.breakdown(params, by), ...FRESH });
+
+export const useSalesMatrix = (params: SalesAnalyticsParams, by: BreakdownBy) =>
+  useQuery({ queryKey: ['sales-analytics', 'matrix', by, params], queryFn: () => salesStatsApi.matrix(params, by), ...FRESH });
 
 export const useStaffStats = (params: SalesAnalyticsParams) =>
   useQuery({ queryKey: ['sales-analytics', 'staff', params], queryFn: () => salesStatsApi.staff(params), ...FRESH });

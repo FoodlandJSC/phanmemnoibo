@@ -5,6 +5,7 @@ import { computeSalesReturnLine, computeSalesReturnTotals, salesNumberOf, salesR
 import type { Actor } from '@/common/auth-context';
 import { badRequest, conflict, notFound } from '@/common/errors';
 import { nextNumber } from '@/common/numbering';
+import { assertOwnCustomer, ownDocsOf } from '@/common/ownership';
 import type { Db } from '@/db/client';
 import { InjectDb } from '@/db/db.module';
 import type { DB } from '@/db/schema';
@@ -13,6 +14,7 @@ import { defaultFund } from '../inventory/funds';
 import { replaceGl, type GlEntry } from '../inventory/gl';
 import { assertReceiptNotUsed, averageVatShare, insertReceipt, issueVat, vatIn } from '../inventory/stock';
 import { SalesVouchersService } from './sales-vouchers.service';
+import { firstBy, groupBy } from '@/common/group';
 
 type Trx = Transaction<DB>;
 type Conn = Db | Trx;
@@ -94,10 +96,11 @@ export class SalesReturnsService {
     private readonly sales: SalesVouchersService,
   ) {}
 
-  private async load(db: Conn, where: { ids?: string[]; from?: string; to?: string }): Promise<SalesReturn[]> {
+  private async load(db: Conn, where: { ids?: string[]; from?: string; to?: string; owner?: string | null }): Promise<SalesReturn[]> {
     let q = db.selectFrom('salesReturn as r').leftJoin('accountObject as c', 'c.accountObjectId', 'r.accountObjectId').selectAll('r').select('c.objectCode as customerCode');
     const date = sql<string>`coalesce(r.posting_date, (r.extra->>'postingDate')::date)`;
     if (where.ids) q = q.where('r.salesReturnId', 'in', where.ids);
+    if (where.owner) q = q.where('r.createdBy', '=', where.owner);
     if (where.from) q = q.where(date, '>=', where.from);
     if (where.to) q = q.where(date, '<=', where.to);
     const rows = await q.orderBy(date, 'desc').orderBy('r.salesReturnId', 'desc').execute();
@@ -108,12 +111,15 @@ export class SalesReturnsService {
     const receiptLines = receipts.length
       ? await db.selectFrom('stockReceiptLine as rl').innerJoin('warehouse as w', 'w.warehouseId', 'rl.warehouseId').select(['rl.salesReturnLineId', 'rl.debitAccount', 'rl.creditAccount', 'rl.unitCost', 'rl.amount', 'rl.lotNo', 'rl.expiryDate', 'rl.specCode', 'w.warehouseCode']).where('rl.stockReceiptId', 'in', receipts.map((x) => x.stockReceiptId)).execute()
       : [];
+    const receiptOf = firstBy(receipts, (x) => x.salesReturnId);
+    const linesOf = groupBy(lines, (l) => l.salesReturnId);
+    const receiptLineOf = firstBy(receiptLines, (y) => y.salesReturnLineId);
     return rows.map((r) => {
       const e = (r.extra ?? {}) as Record<string, any>;
-      const receipt = receipts.find((x) => x.salesReturnId === r.salesReturnId);
-      const own = lines.filter((l) => l.salesReturnId === r.salesReturnId).map((l): SalesReturnLine => {
+      const receipt = receiptOf.get(r.salesReturnId);
+      const own = (linesOf.get(r.salesReturnId) ?? []).map((l): SalesReturnLine => {
         const x = (l.extra ?? {}) as Record<string, any>;
-        const rl = receiptLines.find((y) => y.salesReturnLineId === l.lineId);
+        const rl = receiptLineOf.get(l.lineId);
         return {
           ...(x as object),
           id: l.lineId, itemId: l.itemId, itemCode: l.itemCode, itemName: l.itemName, specCode: rl?.specCode ?? x.specCode ?? '', unit: l.unit, quantity: l.quantity, unitPrice: l.unitPriceOc,
@@ -134,12 +140,12 @@ export class SalesReturnsService {
     });
   }
 
-  list(params: { from: string; to: string }) {
-    return this.load(this.db, params);
+  list(params: { from: string; to: string }, owner: string | null = null) {
+    return this.load(this.db, { ...params, owner });
   }
 
-  async get(id: string) {
-    const [r] = /^\d+$/.test(id) ? await this.load(this.db, { ids: [id] }) : [];
+  async get(id: string, owner: string | null = null) {
+    const [r] = /^\d+$/.test(id) ? await this.load(this.db, { ids: [id], owner }) : [];
     if (!r) throw notFound('Không tìm thấy chứng từ hàng bán bị trả lại.');
     return r;
   }
@@ -159,8 +165,8 @@ export class SalesReturnsService {
   }
 
   /** Dòng chứng từ bán còn nhận lại được, để chọn vào chứng từ trả lại. */
-  async sources(type: SalesReturn['type'], exceptId?: string): Promise<SalesReturnSource[]> {
-    const vouchers = (await this.sales.list({ from: '1900-01-01', to: '2999-12-31' })).filter((v) => v.type === SALES_TYPE_OF_RETURN[type]);
+  async sources(type: SalesReturn['type'], exceptId?: string, owner: string | null = null): Promise<SalesReturnSource[]> {
+    const vouchers = (await this.sales.list({ from: '1900-01-01', to: '2999-12-31' }, owner)).filter((v) => v.type === SALES_TYPE_OF_RETURN[type]);
     const returned = await this.returned(this.db, exceptId ?? null);
     const out: SalesReturnSource[] = [];
     for (const v of vouchers) {
@@ -184,17 +190,25 @@ export class SalesReturnsService {
   }
 
   /** Các lần xuất bán có lô, để chọn "Số phiếu xuất". */
-  async soldIssues(): Promise<SoldIssue[]> {
+  async soldIssues(owner: string | null = null): Promise<SoldIssue[]> {
     const rows = await sql<{ doc_no: string; item_id: string; item_code: string; customer_id: string | null; warehouse_code: string; unit_cost: string; lot_no: string | null; expiry_date: string | null }>`
       SELECT DISTINCT ON (si.doc_no, il.item_id, a.stock_receipt_line_id) si.doc_no, il.item_id::text, i.item_code, si.account_object_id::text AS customer_id, w.warehouse_code, a.unit_cost::text, r.lot_no, r.expiry_date::text
       FROM stock_issue_allocation a JOIN stock_issue_line il ON il.line_id = a.stock_issue_line_id JOIN stock_issue si ON si.stock_issue_id = il.stock_issue_id
       JOIN stock_receipt_line r ON r.line_id = a.stock_receipt_line_id JOIN item i ON i.item_id = il.item_id JOIN warehouse w ON w.warehouse_id = il.warehouse_id
-      WHERE si.issue_type = 1 ORDER BY si.doc_no, il.item_id, a.stock_receipt_line_id`.execute(this.db.withoutPlugins());
+      WHERE si.issue_type = 1 ${owner ? sql`AND EXISTS (SELECT 1 FROM sales_voucher v WHERE v.sales_voucher_id = si.sales_voucher_id AND v.created_by = ${owner})` : sql``}
+      ORDER BY si.doc_no, il.item_id, a.stock_receipt_line_id`.execute(this.db.withoutPlugins());
     return rows.rows.map((r) => ({ docNo: r.doc_no, itemId: r.item_id, itemCode: r.item_code, customerId: r.customer_id ?? '', warehouseCode: r.warehouse_code, unitCost: Number(r.unit_cost), lotNo: r.lot_no ?? '', expiryDate: r.expiry_date }));
   }
 
   private async write(trx: Trx, input: SalesReturnInput, actor: Actor, returnId: string | null): Promise<string> {
     if (input.postingDate < input.voucherDate) throw badRequest('Ngày hạch toán không được trước ngày chứng từ.');
+    const owner = ownDocsOf(actor);
+    const soldLines = input.lines.map((l) => l.salesVoucherLineId).filter((v): v is string => !!v).map(root);
+    if (owner && soldLines.length) {
+      const other = await sql`SELECT 1 FROM sales_voucher_line l JOIN sales_voucher v ON v.sales_voucher_id = l.sales_voucher_id
+        WHERE l.line_id = ANY(${soldLines}::bigint[]) AND v.created_by IS DISTINCT FROM ${owner} LIMIT 1`.execute(trx.withoutPlugins());
+      if (other.rows.length) throw badRequest('Chỉ nhận trả lại theo chứng từ bán do bạn lập.');
+    }
     const cash = input.settlement === 'cash';
     const docNo = cash ? input.cashNo : input.debitNo;
     if (!docNo) throw badRequest(cash ? 'Nhập số phiếu chi.' : 'Nhập số chứng từ.');
@@ -209,6 +223,9 @@ export class SalesReturnsService {
     }
     const customer = await trx.selectFrom('accountObject').select('isCustomer').where('accountObjectId', '=', input.customerId).executeTakeFirst();
     if (!customer?.isCustomer) throw badRequest('Khách hàng không còn tồn tại trong danh mục.');
+    await assertOwnCustomer(trx, actor, input.customerId);
+    // [XÁC NHẬN 21/12/2026] Các ô đánh dấu * trên form không được để trống.
+    if (!input.salesPersonId) throw badRequest('Chọn NV bán hàng.');
     if (input.salesPersonId && !(await trx.selectFrom('accountObject').select('isEmployee').where('accountObjectId', '=', input.salesPersonId).where('isEmployee', '=', true).executeTakeFirst())) throw badRequest('NV bán hàng phải là nhân viên đang có trong danh mục.');
     const items = await trx.selectFrom('item').select(['itemId', 'itemCode', 'itemType', 'inventoryAccount', 'salesReturnAccount']).where('itemCode', 'in', [...new Set(input.lines.map((l) => l.itemCode))]).execute();
     const itemBy = new Map(items.map((i) => [i.itemCode, i]));
@@ -347,7 +364,7 @@ export class SalesReturnsService {
 
   async update(id: string, input: SalesReturnInput, actor: Actor) {
     return this.db.transaction().execute(async (trx) => {
-      const [before] = /^\d+$/.test(id) ? await this.load(trx, { ids: [id] }) : [];
+      const [before] = /^\d+$/.test(id) ? await this.load(trx, { ids: [id], owner: ownDocsOf(actor) }) : [];
       if (!before) throw notFound('Không tìm thấy chứng từ hàng bán bị trả lại.');
       await this.write(trx, input, actor, id);
       const [after] = await this.load(trx, { ids: [id] });
@@ -361,7 +378,7 @@ export class SalesReturnsService {
 
   async remove(id: string, actor: Actor) {
     await this.db.transaction().execute(async (trx) => {
-      const [r] = /^\d+$/.test(id) ? await this.load(trx, { ids: [id] }) : [];
+      const [r] = /^\d+$/.test(id) ? await this.load(trx, { ids: [id], owner: ownDocsOf(actor) }) : [];
       if (!r) throw notFound('Không tìm thấy chứng từ hàng bán bị trả lại.');
       await assertReceiptNotUsed(trx, { salesReturnId: id }, 'Hàng nhập lại theo chứng từ này đã được xuất, không sửa hoặc xóa được.');
       await trx.deleteFrom('generalLedger').where('refType', '=', 'SALES_RETURN').where('refId', '=', id).execute();

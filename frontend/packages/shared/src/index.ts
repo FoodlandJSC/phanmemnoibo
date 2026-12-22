@@ -30,3 +30,4 @@ export * from './dashboard';
 export * from './report';
 export * from './importExcel';
 export * from './period';
+export * from './provinces';

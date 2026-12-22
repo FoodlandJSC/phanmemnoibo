@@ -18,7 +18,7 @@ import {
   type SalesVoucherListParams,
 } from '@foodland/shared';
 import { useEmployees } from '@/features/catalog/employees';
-import { DataGrid, useListGrid } from '@/shared/grid';
+import { DataGrid, useListGrid, withCreator } from '@/shared/grid';
 import { useHotkey } from '@/shared/hooks/useHotkey';
 import { fmtDate, fmtNumber, ISO_DATE } from '@/shared/lib/format';
 import { getPeriodRange } from '@/shared/lib/period';
@@ -98,14 +98,12 @@ const columns: ColDef<Row>[] = [
   },
   { field: 'employeeCode', headerName: 'Mã nhân viên', width: 130 },
   { field: 'employeeName', headerName: 'Nhân viên', width: 180 },
-  // Chưa có đăng nhập nên chưa biết người tạo.
-  { colId: 'creator', headerName: 'Người tạo', width: 130, valueGetter: () => '' },
   { colId: 'type', headerName: 'Loại chứng từ', width: 260, valueGetter: (p) => (p.data?.type ? SALES_TYPE_LABEL[p.data.type].slice(3) : '') },
 ];
 
 function initialPeriod(): PeriodValue {
-  const [from, to] = getPeriodRange('thisMonth');
-  return { period: 'thisMonth', from, to };
+  const [from, to] = getPeriodRange('monthToDate');
+  return { period: 'monthToDate', from, to };
 }
 const toParams = (value: PeriodValue): SalesVoucherListParams => ({
   from: value.from.format(ISO_DATE),
@@ -150,7 +148,15 @@ export function SalesVouchersPage() {
   }, [list.data, employees.data, applied]);
   const selected = rows.find((v) => v.id === selectedId);
 
-  const open = (mode: SalesFormMode, id: string | null = null, draft?: SalesVoucher) => setForm({ mode, id, draft });
+  /** Chứng từ đã giao xong và qua ngày thì không sửa (quy định tổ bán): báo lý do thay vì mở form sửa. */
+  const blocked = (mode: SalesFormMode, id: string | null) => {
+    const why = mode === 'edit' ? rows.find((v) => v.id === id)?.lockedReason : '';
+    if (why) message.warning(why);
+    return Boolean(why);
+  };
+  const open = (mode: SalesFormMode, id: string | null = null, draft?: SalesVoucher) => {
+    if (!blocked(mode, id)) setForm({ mode, id, draft });
+  };
   useHotkey('f9', () => open('create'), form === null);
 
   const handleFetch = () => {
@@ -161,6 +167,10 @@ export function SalesVouchersPage() {
 
   const handleDelete = () => {
     if (!selected) return;
+    if (selected.lockedReason) {
+      message.warning(selected.lockedReason);
+      return;
+    }
     modal.confirm({
       title: 'Xóa chứng từ bán hàng',
       content: `Bạn có chắc muốn xóa chứng từ ${salesNumberOf(selected)} không?${selected.isIssueStock ? ' Hàng đã xuất sẽ được trả lại tồn.' : ''}`,
@@ -223,7 +233,7 @@ export function SalesVouchersPage() {
         <DataGrid<Row>
           {...gridProps}
           rowData={rows}
-          columnDefs={columns}
+          columnDefs={withCreator(columns)}
           defaultColDef={GRID_DEFAULT_COL_DEF}
           pinnedBottomRowData={totalRow}
           loading={list.isFetching}
@@ -252,7 +262,7 @@ export function SalesVouchersPage() {
             setSelectedId(id);
             setForm((current) => current && { mode: current.mode, id });
           }}
-          onModeChange={(mode) => setForm((current) => current && { mode, id: mode === 'create' ? null : current.id })}
+          onModeChange={(mode) => setForm((current) => (current && !blocked(mode, current.id) ? { mode, id: mode === 'create' ? null : current.id } : current))}
           onClose={() => setForm(null)}
         />
       )}

@@ -11,7 +11,7 @@ beforeAll(async () => {
   app = await createApp();
   const api = await login();
   await api.post('/catalog/units', { name: 'kg', description: '', isActive: true });
-  customerId = (await api.post('/objects', { code: 'KH001', name: 'Khách A', isCustomer: true })).body.id;
+  customerId = (await api.post('/objects', { code: 'KH001', name: 'Khách A', isCustomer: true, province: 'Hà Nội' })).body.id;
   await api.post('/items', { code: 'VT1', name: 'Hàng 1', unit: 'kg' });
 });
 afterAll(async () => {

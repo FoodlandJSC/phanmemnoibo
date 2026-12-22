@@ -59,6 +59,19 @@ export class AuditService {
     return Number(row.n);
   }
 
+  /** Các lần thao tác trên một chứng từ (cùng đối tượng, cùng tham chiếu), mới nhất trước. */
+  async forReference(object: string, reference: string): Promise<AuditEntry[]> {
+    const rows = await this.db
+      .selectFrom('auditLog')
+      .selectAll()
+      .where('object', '=', object)
+      .where('reference', '=', reference)
+      .orderBy('occurredAt', 'desc')
+      .limit(200)
+      .execute();
+    return rows.map(toEntry);
+  }
+
   /** Nhật ký trong khoảng ngày (theo giờ máy chủ), mới nhất trước. */
   async list({ from, to }: AuditQuery, limit = 5000): Promise<AuditEntry[]> {
     const rows = await this.db
@@ -69,16 +82,18 @@ export class AuditService {
       .orderBy('occurredAt', 'desc')
       .limit(limit)
       .execute();
-    return rows.map((r) => ({
-      id: r.auditId,
-      userName: r.userName,
-      at: r.occurredAt.toISOString(),
-      object: r.object,
-      action: r.action as AuditAction,
-      reference: r.reference ?? '',
-      detail: r.detail ?? '',
-      computer: r.computer ?? '',
-      ip: r.ip ?? '',
-    }));
+    return rows.map(toEntry);
   }
 }
+
+const toEntry = (r: { auditId: string | number; userName: string; occurredAt: Date; object: string; action: string; reference: string | null; detail: string | null; computer: string | null; ip: string | null }): AuditEntry => ({
+  id: r.auditId as AuditEntry['id'],
+  userName: r.userName,
+  at: r.occurredAt.toISOString(),
+  object: r.object,
+  action: r.action as AuditAction,
+  reference: r.reference ?? '',
+  detail: r.detail ?? '',
+  computer: r.computer ?? '',
+  ip: r.ip ?? '',
+});

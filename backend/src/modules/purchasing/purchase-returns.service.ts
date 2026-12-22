@@ -12,6 +12,7 @@ import { auditActorOf, AuditService } from '../audit/audit.service';
 import { defaultFund } from '../inventory/funds';
 import { replaceGl, type GlEntry } from '../inventory/gl';
 import { allocateFifo, round4, toMain, unitInfo, vatIn, vatShare } from '../inventory/stock';
+import { firstBy, groupBy } from '@/common/group';
 
 type Trx = Transaction<DB>;
 type Conn = Db | Trx;
@@ -94,13 +95,17 @@ export class PurchaseReturnsService {
       ? await db.selectFrom('stockIssueAllocation as a').innerJoin('stockReceiptLine as r', 'r.lineId', 'a.stockReceiptLineId').innerJoin('stockReceipt as sr', 'sr.stockReceiptId', 'r.stockReceiptId')
           .select(['a.stockIssueLineId', 'a.stockReceiptLineId', 'a.unitCost', 'r.lotNo', 'r.expiryDate', 'sr.docNo as receiptNo']).where('a.stockIssueLineId', 'in', issueLines.map((l) => l.lineId)).orderBy('a.allocationId').execute()
       : [];
+    const issueOf = firstBy(issues, (x) => x.purchaseReturnId);
+    const linesOf = groupBy(lines, (l) => l.purchaseReturnId);
+    const issueLineOf = firstBy(issueLines, (y) => y.purchaseReturnLineId);
+    const allocationOf = firstBy(allocations, (a) => a.stockIssueLineId);
     return rows.map((r) => {
       const e = (r.extra ?? {}) as Record<string, any>;
-      const issue = issues.find((x) => x.purchaseReturnId === r.purchaseReturnId);
-      const own = lines.filter((l) => l.purchaseReturnId === r.purchaseReturnId).map((l): PurchaseReturnLine => {
+      const issue = issueOf.get(r.purchaseReturnId);
+      const own = (linesOf.get(r.purchaseReturnId) ?? []).map((l): PurchaseReturnLine => {
         const x = (l.extra ?? {}) as Record<string, any>;
-        const il = issueLines.find((y) => y.purchaseReturnLineId === l.lineId);
-        const alloc = il ? allocations.find((a) => a.stockIssueLineId === il.lineId) : undefined;
+        const il = issueLineOf.get(l.lineId);
+        const alloc = il ? allocationOf.get(il.lineId) : undefined;
         const factor = il && il.mainQuantity > 0 ? il.quantity / il.mainQuantity : 1;
         return {
           ...(x as object),
@@ -197,6 +202,9 @@ export class PurchaseReturnsService {
     }
     const supplier = await trx.selectFrom('accountObject').select('isVendor').where('accountObjectId', '=', input.supplierId).executeTakeFirst();
     if (!supplier?.isVendor) throw badRequest('Nhà cung cấp không còn tồn tại trong danh mục.');
+    // [XÁC NHẬN 21/12/2026] Các ô đánh dấu * trên form không được để trống.
+    if (!input.buyerId) throw badRequest('Chọn NV mua hàng.');
+    for (const l of input.lines) if (!l.purchaseVoucherLineId) throw badRequest(`${l.itemCode}: bắt buộc chọn từ chứng từ mua gốc.`);
     if (input.buyerId && !(await trx.selectFrom('accountObject').select('isEmployee').where('accountObjectId', '=', input.buyerId).where('isEmployee', '=', true).executeTakeFirst())) throw badRequest('NV mua hàng phải là nhân viên đang có trong danh mục.');
     const items = await trx.selectFrom('item').select(['itemId', 'itemCode', 'itemType', 'inventoryAccount']).where('itemCode', 'in', [...new Set(input.lines.map((l) => l.itemCode))]).execute();
     const itemBy = new Map(items.map((i) => [i.itemCode, i]));

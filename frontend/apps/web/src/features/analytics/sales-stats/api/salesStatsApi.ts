@@ -8,6 +8,7 @@ import type {
   PurchaseLine,
   SalesAnalyticsParams,
   SalesDrill,
+  SalesMatrix,
   SalesOverview,
   StaffStat,
 } from '@foodland/shared';
@@ -20,6 +21,7 @@ export const salesStatsApi = {
   items: (params: SalesAnalyticsParams) => stats<ItemStat[]>('items', { params }),
   customers: (params: SalesAnalyticsParams) => stats<CustomerStat[]>('customers', { params }),
   breakdown: (params: SalesAnalyticsParams, by: BreakdownBy) => stats<BreakdownRow[]>('breakdown', { params, by }),
+  matrix: (params: SalesAnalyticsParams, by: BreakdownBy) => stats<SalesMatrix>('matrix', { params, by }),
   staff: (params: SalesAnalyticsParams) => stats<StaffStat[]>('staff', { params }),
   detail: (params: SalesAnalyticsParams, includeAssigned: boolean) => stats<SalesDrill>('detail', { params, includeAssigned }),
   orderLines: (voucherId: string) => stats<OrderLine[]>(`order-lines/${voucherId}`, {}),

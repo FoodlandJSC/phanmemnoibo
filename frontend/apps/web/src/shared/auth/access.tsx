@@ -10,9 +10,11 @@ export interface Permissions {
   viewPersonal: boolean;
   canPost: boolean;
   isAdmin: boolean;
+  /** Mã vai trò của người đang đăng nhập (để ẩn chức năng dành cho vai trò khác; backend vẫn kiểm tra). */
+  roleCode: string;
 }
 
-export const PermissionsContext = createContext<Permissions>({ levelOf: () => 'full', viewPersonal: true, canPost: true, isAdmin: true });
+export const PermissionsContext = createContext<Permissions>({ levelOf: () => 'full', viewPersonal: true, canPost: true, isAdmin: true, roleCode: 'ADMIN' });
 export const usePermissions = () => useContext(PermissionsContext);
 
 export function useCanEdit() {

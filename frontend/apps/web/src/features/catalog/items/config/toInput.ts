@@ -4,6 +4,7 @@ import type { ItemInput, ItemRow } from '@foodland/shared';
 export function toInput(row: ItemRow): ItemInput {
   const input: Partial<ItemRow> = { ...row };
   delete input.id;
+  delete input.hasImage;
   delete input.stockQuantity;
   delete input.stockValue;
   delete input.lastPurchasePrice;

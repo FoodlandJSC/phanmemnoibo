@@ -13,6 +13,8 @@ import type {
   ToolType,
 } from '@foodland/shared';
 import type { Actor } from '@/common/auth-context';
+import { dataVersion } from '@/common/data-version';
+import { ownCustomersOf, ownDocsOf } from '@/common/ownership';
 import type { Db } from '@/db/client';
 import { InjectDb } from '@/db/db.module';
 import { CatalogService } from '../catalog/catalog.service';
@@ -45,6 +47,13 @@ const s = (v: unknown) => (v == null ? '' : String(v));
 const id = (v: unknown) => (v == null ? null : String(v));
 
 type Raw = Record<string, unknown>;
+
+/** Khoảng ngày chứng từ cần nạp, và ngày cuối để tìm lần bán gần nhất của khách. */
+export interface SalesWindow {
+  from: string;
+  to: string;
+  lastTo: string;
+}
 
 /**
  * Nạp toàn bộ dữ liệu cho một yêu cầu báo cáo. [GIẢ ĐỊNH] Quy mô nội bộ (khoảng 20 người dùng) nên tính trong bộ nhớ;
@@ -184,7 +193,90 @@ export class ReportsLoader {
     return new Map(rows.map((r): [string, DeliveryRecord] => [s(r.id), { shippedAt: id(r.shipped_at), deliveredAt: id(r.delivered_at), deliverer: s(r.deliverer), note: s(r.note), confirmedBy: s(r.confirmed_by) }]));
   }
 
-  async load(actor: Actor): Promise<Snapshot> {
+  /**
+   * Nạp dữ liệu mất vài giây nên dùng chung cho các yêu cầu: nhiều yêu cầu cùng lúc (một trang thống kê gọi 5 API) chỉ nạp một lần,
+   * và bản đã nạp dùng lại tới khi có yêu cầu ghi dữ liệu nào xong (hoặc quá 60 giây, phòng khi dữ liệu đổi ngoài API).
+   * Công thức chỉ đọc bản sao (`structuredClone` ở các "kho" trong `engine/source.ts`) nên dùng chung an toàn.
+   */
+  private readonly cache = new Map<string, { version: number; at: number; snapshot: Promise<Snapshot> }>();
+
+  private cached(kind: string, actor: Actor, build: () => Promise<Snapshot>): Promise<Snapshot> {
+    const key = [kind, ownDocsOf(actor) ?? '*', ownCustomersOf(actor) ?? '*', actor.role.viewPersonal, actor.user.fullName].join('|');
+    const now = Date.now();
+    const hit = this.cache.get(key);
+    if (hit && hit.version === dataVersion() && now - hit.at < 60_000) return hit.snapshot;
+    for (const [k, v] of this.cache) if (now - v.at >= 60_000 || v.version !== dataVersion()) this.cache.delete(k);
+    // Mỗi kỳ xem là một bản riêng nên giới hạn số bản giữ lại, bỏ bản cũ nhất.
+    while (this.cache.size >= 12) this.cache.delete(this.cache.keys().next().value as string);
+    const entry = { version: dataVersion(), at: now, snapshot: build() };
+    // Nạp lỗi thì không giữ lại để lần sau thử lại.
+    entry.snapshot.catch(() => this.cache.delete(key));
+    this.cache.set(key, entry);
+    return entry.snapshot;
+  }
+
+  load(actor: Actor): Promise<Snapshot> {
+    return this.cached('all', actor, () => this.loadAll(actor));
+  }
+
+  /**
+   * Bản nạp nhẹ cho Thống kê bán hàng: chỉ danh mục khách, hàng, nhóm và chứng từ bán, trả lại, giao nhận
+   * (công thức trong `salesAnalyticsDb.ts` không dùng gì khác). Chứng từ chỉ nạp trong `window` (kỳ xem và kỳ so sánh), nên dữ liệu
+   * nhiều năm không làm chậm thêm; ngày bán đầu, cuối của từng khách lấy bằng một truy vấn tổng hợp.
+   */
+  loadSales(actor: Actor, window: SalesWindow): Promise<Snapshot> {
+    return this.cached(`sales|${window.from}|${window.to}|${window.lastTo}`, actor, () => this.salesPart(actor, window));
+  }
+
+  /** Ngày hạch toán của một chứng từ bán, để mở các dòng hàng của đúng chứng từ mà không nạp cả lịch sử. */
+  async voucherDay(voucherId: string): Promise<string | null> {
+    if (!/^\d+$/.test(voucherId)) return null;
+    const rows = await this.query(sql`SELECT COALESCE(posting_date, (extra->>'postingDate')::date)::text AS d FROM sales_voucher WHERE sales_voucher_id = ${voucherId}`);
+    return rows[0] ? s(rows[0].d) : null;
+  }
+
+  private async salesDates(own: string | null, lastTo: string) {
+    const rows = await this.query(sql`
+      SELECT v.account_object_id::text AS id, MIN(v.d)::text AS first, MAX(v.d) FILTER (WHERE v.d <= ${lastTo}::date)::text AS last
+      FROM (SELECT account_object_id, COALESCE(posting_date, (extra->>'postingDate')::date) AS d FROM sales_voucher sv
+            WHERE account_object_id IS NOT NULL ${own ? sql`AND created_by = ${own}` : sql``}
+              AND EXISTS (SELECT 1 FROM sales_voucher_line l WHERE l.sales_voucher_id = sv.sales_voucher_id)) v
+      JOIN account_object c ON c.account_object_id = v.account_object_id AND c.is_customer
+      GROUP BY v.account_object_id`);
+    const first = new Map<string, string>();
+    const last = new Map<string, string>();
+    for (const r of rows) {
+      first.set(s(r.id), s(r.first));
+      if (r.last) last.set(s(r.id), s(r.last));
+    }
+    return { first, last };
+  }
+
+  private async salesPart(actor: Actor, window: SalesWindow): Promise<Snapshot> {
+    const own = ownDocsOf(actor);
+    const range = { from: window.from, to: window.to };
+    const [objects, items, itemCategories, partnerGroups, salesVouchers, salesReturns, deliveries, salesDates] = await Promise.all([
+      this.objects.list(actor), this.items.list(), this.catalog.list('item-categories'), this.catalog.list('partner-groups'),
+      this.salesVouchers.list(range, own), this.salesReturns.list(range, own), this.deliveries(), this.salesDates(own, window.lastTo),
+    ]);
+    return { objects, items, itemCategories, partnerGroups, salesVouchers, salesReturns, deliveries, salesDates } as unknown as Snapshot;
+  }
+
+  /** Bản nạp cho Bàn làm việc: số liệu bán hàng, dòng tiền quỹ và ngân hàng, công nợ, tồn kho (không cần sổ cái và các chứng từ khác). */
+  loadDashboard(actor: Actor, window: SalesWindow): Promise<Snapshot> {
+    return this.cached(`dashboard|${window.from}|${window.to}|${window.lastTo}`, actor, async () => {
+      const [sales, cashRows] = await Promise.all([this.salesPart(actor, window), this.cash.ledger(ALL.to)]);
+      return {
+        ...sales,
+        cashRows,
+        debts: (kind: DebtKind, asOf: string) => this.debtsService.list(kind, asOf),
+        cashBalance: (method: CashMethod, asOf?: string, bankAccountId?: string | null) => this.cash.balance(method, asOf, bankAccountId),
+        stockOverview: (codes: string[], from: string, to: string) => this.stockQuery.overview(codes, from, to),
+      } as unknown as Snapshot;
+    });
+  }
+
+  private async loadAll(actor: Actor): Promise<Snapshot> {
     const list = async <T>(slug: string) => (await this.catalog.list(slug)) as unknown as T[];
     const cashIds = await this.ids(sql`SELECT cash_voucher_id::text AS id FROM cash_voucher WHERE doc_type <> 'INTERNAL_TRANSFER' AND is_posted`);
     const transferIds = await this.ids(sql`SELECT cash_voucher_id::text AS id FROM cash_voucher WHERE doc_type = 'INTERNAL_TRANSFER' AND is_posted`);
@@ -204,7 +296,7 @@ export class ReportsLoader {
       this.opening.overview(), this.cash['load'](this.db, cashIds), this.cash.ledger(ALL.to), this.cash['loadTransfers'](this.db, transferIds),
     ]);
     const [salesVouchers, salesReturns, salesOrders, purchaseOrders, purchaseVouchers, purchaseReturns] = await Promise.all([
-      this.salesVouchers.list(ALL), this.salesReturns.list(ALL), this.salesOrders.list(ALL), this.purchaseOrders['load'](this.db, ALL), this.purchaseVouchers.list(ALL), this.purchaseReturns.list(ALL),
+      this.salesVouchers.list(ALL, ownDocsOf(actor)), this.salesReturns.list(ALL, ownDocsOf(actor)), this.salesOrders.list(ALL, ownDocsOf(actor)), this.purchaseOrders['load'](this.db, ALL), this.purchaseVouchers.list(ALL), this.purchaseReturns.list(ALL),
     ]);
     const [receipts, issueDocs, transfers, lots, issues] = await Promise.all([
       this.stockVouchers['loadReceipts'](this.db, receiptIds), this.stockVouchers['loadIssues'](this.db, issueIds), this.stockTransfers['load'](this.db, ALL), this.stockQuery.lots(null), this.issues(stockRecords),

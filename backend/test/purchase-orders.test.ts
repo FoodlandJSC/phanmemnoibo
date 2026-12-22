@@ -38,6 +38,22 @@ const order = (over: Record<string, unknown> = {}) => ({
 });
 
 describe('đơn mua hàng', () => {
+  it('các ô đánh dấu * không được để trống: NV mua hàng, điều khoản, số ngày nợ, địa chỉ và MST nhà cung cấp', async () => {
+    const api = await login();
+    const cases: [Record<string, unknown>, string][] = [
+      [{ buyerId: null }, 'NV mua hàng'],
+      [{ paymentTerm: null }, 'điều khoản'],
+      [{ creditDays: null }, 'số ngày'],
+      [{ supplierAddress: '  ' }, 'địa chỉ'],
+      [{ supplierTaxCode: '' }, 'mã số thuế'],
+    ];
+    for (const [over, word] of cases) {
+      const res = await api.postRaw('/purchase-orders', order({ orderNo: 'DMH19999', ...over }));
+      expect(res.status, word).toBe(400);
+      expect(JSON.stringify(res.body).toLowerCase(), word).toContain(word.toLowerCase());
+    }
+  });
+
   it('thêm đơn: tính lại tiền theo công thức chung, trạng thái chưa thực hiện', async () => {
     const api = await login();
     expect((await api.get('/purchase-orders/next-no')).body.orderNo).toBe('DMH10001');

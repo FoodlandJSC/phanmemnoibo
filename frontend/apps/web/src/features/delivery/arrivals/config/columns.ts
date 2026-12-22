@@ -4,8 +4,17 @@ import { fmtDate, fmtNumber } from '@/shared/lib/format';
 
 export type ArrivalRow = Arrival & { totalLabel?: string };
 
-const date = { width: 115, cellDataType: 'dateString', valueFormatter: (p: { value: unknown }) => fmtDate(p.value as string | null) };
-const quantity = { width: 90, type: 'rightAligned', filter: 'agNumberColumnFilter', valueFormatter: (p: { value: unknown }) => fmtNumber(p.value as number) };
+const date = {
+  width: 115,
+  cellDataType: 'dateString',
+  valueFormatter: (p: { value: unknown }) => fmtDate(p.value as string | null),
+};
+const quantity = {
+  width: 90,
+  type: 'rightAligned',
+  filter: 'agNumberColumnFilter',
+  valueFormatter: (p: { value: unknown }) => fmtNumber(p.value as number),
+};
 
 export const arrivalColumns: ColDef<ArrivalRow>[] = [
   {
@@ -16,7 +25,8 @@ export const arrivalColumns: ColDef<ArrivalRow>[] = [
       if (!p.data || p.data.totalLabel) return p.data?.totalLabel;
       return `${ARRIVAL_STATUS_LABELS[p.data.status]}${p.data.overdue ? ' (quá hẹn)' : ''}`;
     },
-    cellClass: (p) => (p.node.rowPinned ? '' : p.data?.overdue ? 'stock-danger' : `arrival-${p.data?.status}`),
+    cellClass: (p) =>
+      p.node.rowPinned ? '' : p.data?.overdue ? 'stock-danger' : `arrival-${p.data?.status}`,
   },
   { field: 'expectedDate', headerName: 'Ngày dự kiến', ...date },
   { field: 'itemCode', headerName: 'Mã hàng', width: 130 },
@@ -28,7 +38,10 @@ export const arrivalColumns: ColDef<ArrivalRow>[] = [
     colId: 'remaining',
     headerName: 'Còn thiếu',
     ...quantity,
-    valueGetter: (p) => (p.data && !p.data.totalLabel && p.data.quantity !== null ? Math.max(p.data.quantity - p.data.receivedQuantity, 0) : null),
+    valueGetter: (p) =>
+      p.data && !p.data.totalLabel && p.data.quantity !== null
+        ? Math.max(p.data.quantity - p.data.receivedQuantity, 0)
+        : null,
   },
   { field: 'arrivedDate', headerName: 'Ngày về', ...date },
   { field: 'confirmedBy', headerName: 'Người xác nhận', width: 135 },

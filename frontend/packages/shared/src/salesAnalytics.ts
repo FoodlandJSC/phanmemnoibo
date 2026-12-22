@@ -136,10 +136,41 @@ export interface ItemStat {
   prevRevenue: number;
   /** Lợi nhuận; null khi chưa dòng nào có giá nhập. */
   profit: number | null;
+  /** Lợi nhuận kỳ so sánh; null khi kỳ đó chưa dòng nào có giá nhập. */
+  prevProfit: number | null;
+  /** Tổng giá nhập (giá vốn) của hàng đã bán; chỉ dòng đã xuất kho đúng lô. null khi chưa dòng nào có. */
+  cost: number | null;
+  prevCost: number | null;
+  /** Giá bán bình quân = doanh thu / số lượng; giá nhập bình quân = giá nhập / số lượng của dòng đã có giá nhập. */
+  avgPrice: number | null;
+  prevAvgPrice: number | null;
+  avgCost: number | null;
+  prevAvgCost: number | null;
+  /** Doanh thu của các dòng chưa có giá nhập (không nằm trong lợi nhuận). */
+  uncostedRevenue: number;
+  /** Phân loại theo lợi nhuận (ma trận BCG); null khi chưa có giá nhập để tính. */
+  bcg: ItemBcg | null;
   orders: number;
   customers: number;
   lastDate: ISODate;
 }
+
+/** Bốn loại theo ma trận BCG: lãi cao (ngôi sao), bán đều (bò sữa), đang tăng trưởng (dấu hỏi), không bán được / lãi thấp / bán ít (chó mực). */
+export type ItemBcg = 'star' | 'cow' | 'question' | 'dog';
+export const ITEM_BCG_LABELS: Record<ItemBcg, string> = {
+  star: 'Sản phẩm lãi cao',
+  cow: 'Sản phẩm bán đều',
+  question: 'Sản phẩm đang tăng trưởng',
+  dog: 'Sản phẩm không bán được / lãi thấp / bán ít',
+};
+export const ITEM_BCG_ORDER: ItemBcg[] = ['star', 'cow', 'question', 'dog'];
+/** Ý nghĩa và việc nên làm với từng loại. */
+export const ITEM_BCG_HINTS: Record<ItemBcg, { rule: string; advice: string }> = {
+  star: { rule: 'Lãi cao, đang tăng', advice: '' },
+  cow: { rule: 'Lãi cao, không tăng', advice: '' },
+  question: { rule: 'Lãi thấp, đang tăng', advice: '' },
+  dog: { rule: 'Lãi thấp, không tăng', advice: '' },
+};
 
 export interface CustomerStat {
   customerId: ID;
@@ -154,6 +185,8 @@ export interface CustomerStat {
   prevRevenue: number;
   /** Lợi nhuận; null khi chưa dòng nào có giá nhập. */
   profit: number | null;
+  /** Tổng giá nhập (chi phí) của hàng đã bán, chỉ dòng đã xuất kho đúng lô; null khi chưa dòng nào có. */
+  cost: number | null;
   itemKinds: number;
   /** Ngày khách được thêm vào phần mềm. */
   createdDate: ISODate;
@@ -182,8 +215,20 @@ export interface BreakdownRow {
   prevRevenue: number;
   /** Lợi nhuận; null khi chưa dòng nào có giá nhập. */
   profit: number | null;
+  /** Tổng giá nhập (chi phí) của hàng đã bán, chỉ dòng đã xuất kho đúng lô; null khi chưa dòng nào có. */
+  cost: number | null;
   /** Mặt hàng doanh thu cao nhất của nhóm. */
   topItem: string;
+}
+
+/**
+ * Ma trận doanh thu: dòng là vùng miền (hoặc kênh), cột là nhóm hàng, để biết vùng nào tiêu thụ nhóm hàng nào.
+ * Chỉ giữ 12 dòng và 10 cột doanh thu cao nhất, phần còn lại gộp vào "Khác".
+ */
+export interface SalesMatrix {
+  rows: { key: string; label: string; revenue: number }[];
+  cols: { key: string; label: string; revenue: number }[];
+  cells: { row: string; col: string; revenue: number; quantity: number; customers: number; orders: number }[];
 }
 
 export interface StaffStat {

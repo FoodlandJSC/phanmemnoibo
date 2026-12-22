@@ -1,5 +1,11 @@
 import { useMemo, useRef, useState } from 'react';
-import { CheckSquareOutlined, EyeOutlined, FileExcelOutlined, FilterOutlined, ReloadOutlined } from '@ant-design/icons';
+import {
+  CheckSquareOutlined,
+  EyeOutlined,
+  FileExcelOutlined,
+  FilterOutlined,
+  ReloadOutlined,
+} from '@ant-design/icons';
 import type { ColDef, GridApi, RowSelectionOptions } from 'ag-grid-community';
 import type { ID, WaitingLine } from '@foodland/shared';
 import { useEmployees } from '@/features/catalog/employees';
@@ -14,7 +20,11 @@ import { exportGrid } from '@/shared/grid/exportGrid';
 
 type Row = WaitingLine & { available: number; employeeName: string };
 
-const SELECTION: RowSelectionOptions = { mode: 'multiRow', selectAll: 'filtered', enableClickSelection: true };
+const SELECTION: RowSelectionOptions = {
+  mode: 'multiRow',
+  selectAll: 'filtered',
+  enableClickSelection: true,
+};
 const DEFAULT_COL_DEF: ColDef = {};
 
 const quantity = {
@@ -58,7 +68,9 @@ export function WaitingPage() {
     const names = new Map((employees.data ?? []).map((e) => [e.id, e.name]));
     return data.lines.map((line) => ({
       ...line,
-      available: data.lots.filter((l) => groupKey(l) === groupKey(line)).reduce((sum, l) => sum + l.remaining, 0),
+      available: data.lots
+        .filter((l) => groupKey(l) === groupKey(line))
+        .reduce((sum, l) => sum + l.remaining, 0),
       employeeName: names.get(line.salesPersonId ?? '') ?? '',
     }));
   }, [waiting.data, employees.data]);
@@ -73,16 +85,33 @@ export function WaitingPage() {
       disabled: !selected.some((r) => r.available > 0),
       onClick: () => setAllocating(selected.map((r) => r.id)),
     },
-    { key: 'view', label: 'Chi tiết', icon: <EyeOutlined />, disabled: !one, onClick: () => one && setVoucher({ mode: 'view', id: one.voucherId }) },
-    { key: 'reload', label: 'Nạp', icon: <ReloadOutlined />, onClick: () => void waiting.refetch() },
+    {
+      key: 'view',
+      label: 'Chi tiết',
+      icon: <EyeOutlined />,
+      disabled: !one,
+      onClick: () => one && setVoucher({ mode: 'view', id: one.voucherId }),
+    },
+    {
+      key: 'reload',
+      label: 'Nạp',
+      icon: <ReloadOutlined />,
+      onClick: () => void waiting.refetch(),
+    },
     {
       key: 'export',
       label: 'Xuất excel',
       icon: <FileExcelOutlined />,
       title: 'Xuất bảng đang hiện ra file Excel',
-      onClick: () => apiRef.current && exportGrid(apiRef.current, 'cho-hang-ve', 'Danh sách chờ hàng về'),
+      onClick: () =>
+        apiRef.current && exportGrid(apiRef.current, 'cho-hang-ve', 'Danh sách chờ hàng về'),
     },
-    { key: 'clear-filter', label: 'Bỏ lọc cột', icon: <FilterOutlined />, onClick: () => apiRef.current?.setFilterModel(null) },
+    {
+      key: 'clear-filter',
+      label: 'Bỏ lọc cột',
+      icon: <FilterOutlined />,
+      onClick: () => apiRef.current?.setFilterModel(null),
+    },
   ];
 
   return (
@@ -105,7 +134,9 @@ export function WaitingPage() {
               if (!node.displayed && node.isSelected()) node.setSelected(false);
             })
           }
-          onRowDoubleClicked={(event) => event.data && setVoucher({ mode: 'view', id: event.data.voucherId })}
+          onRowDoubleClicked={(event) =>
+            event.data && setVoucher({ mode: 'view', id: event.data.voucherId })
+          }
         />
       </div>
 
@@ -115,7 +146,9 @@ export function WaitingPage() {
           mode={voucher.mode}
           id={voucher.id}
           onNavigate={(id) => setVoucher((current) => current && { ...current, id })}
-          onModeChange={(mode) => setVoucher((current) => current && { mode, id: mode === 'create' ? null : current.id })}
+          onModeChange={(mode) =>
+            setVoucher((current) => current && { mode, id: mode === 'create' ? null : current.id })
+          }
           onClose={() => setVoucher(null)}
         />
       )}

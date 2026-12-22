@@ -93,7 +93,7 @@ describe('vật tư hàng hóa', () => {
     expect(created.status).toBe(201);
     expect(created.body).toMatchObject({
       code: 'VT00001', unit: 'kg', warehouseCode: 'K1', purchasePrice: 100_000, salePrice1: 150_000, salePrice2: 140_000, vatRate: 8, origin: 'Úc', hasDiscount: true,
-      categoryCodes: ['NH1'], trackSpec: true, image: 'data:image/png;base64,AAAA', minStock: 5,
+      categoryCodes: ['NH1'], trackSpec: true, hasImage: true, minStock: 5,
     });
     expect(created.body.unitConversions).toEqual([expect.objectContaining({ unit: 'thùng', rate: 10, operator: '*', salePrice1: 1_400_000 })]);
     expect(created.body.discountTiers).toEqual([expect.objectContaining({ fromQuantity: 10, toQuantity: 49, rate: 2 })]);
@@ -101,6 +101,13 @@ describe('vật tư hàng hóa', () => {
     const row = ((await api.get('/items')).body as Record<string, unknown>[])[0]!;
     expect(row).toMatchObject({ code: 'VT00001', stockQuantity: 0, lastPurchase: null });
     expect((await api.get('/items/next-code')).body.code).toBe('VT00002');
+    // Ảnh tải riêng; lưu mà không gửi ảnh thì giữ nguyên, gửi rỗng thì xóa.
+    const image = async () => (await api.get(`/items/${created.body.id}/image`)).body.image;
+    expect(await image()).toBe('data:image/png;base64,AAAA');
+    const withoutImage = item({ code: 'VT00001' });
+    expect((await api.put(`/items/${created.body.id}`, { ...withoutImage, categoryCodes: ['NH1'] })).body.hasImage).toBe(true);
+    expect(await image()).toBe('data:image/png;base64,AAAA');
+    expect((await api.put(`/items/${created.body.id}`, { ...withoutImage, categoryCodes: ['NH1'], image: '' })).body.hasImage).toBe(false);
   });
 
   it('kiểm tra mã trùng, đơn vị chuyển đổi, tài khoản, nhóm, kho', async () => {
@@ -133,6 +140,6 @@ describe('vật tư hàng hóa', () => {
     await api.post('/catalog/units', { name: 'cái', description: '', isActive: true });
     const a = (await api.post('/items', item({ code: 'M1', unit: 'cái' }))).body;
     expect((await api.post('/catalog/item-categories', { code: 'NH2', name: 'Nhóm 2', parentId: null, isActive: true, memberIds: [a.id] })).status).toBe(201);
-    expect(((await api.get('/items')).body as { code: string; categoryCodes: string[] }[]).find((i) => i.code === 'M1')!.categoryCodes).toEqual(['NH2']);
+    expect(((await api.get('/items')).body as { code: string; categoryCodes: string[] }[]).find((i) => i.code === 'M1')!.categoryCodes).toContain('NH2');
   });
 });

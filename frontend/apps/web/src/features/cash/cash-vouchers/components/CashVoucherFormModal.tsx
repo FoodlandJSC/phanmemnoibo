@@ -65,6 +65,7 @@ import { cashLineColumns, cashTotalRow, type CashLineRow } from '../config/lineC
 import { cashTaxColumns, cashTaxTotalRow } from '../config/taxColumns';
 import { useCashVoucher, useDeleteCash, useSaveCash } from '../hooks/useCash';
 import { withAccess } from '@/shared/ui';
+import { LinkedDocs } from '@/features/vouchers/linked-docs';
 
 export type CashFormMode = 'view' | 'edit' | 'create';
 
@@ -100,7 +101,7 @@ function CashVoucherFormModalView(props: CashVoucherFormModalProps) {
   const record = useCashVoucher(creating ? null : props.id);
   const waiting = !creating && (record.isFetching || !record.data);
   return (
-    <Modal open width="min(1220px, 97vw)" footer={null} closable={false} maskClosable={false} style={{ top: 8 }}>
+    <Modal open width="min(1500px, 97vw)" footer={null} closable={false} maskClosable={false} style={{ top: 8 }}>
       {waiting ? (
         <Spin />
       ) : (
@@ -297,6 +298,10 @@ function CashVoucherForm({
     const filled = lines.filter((l) => Number(l.amount) > 0 || l.description.trim());
     if (filled.length === 0) {
       message.error('Phiếu cần có ít nhất một dòng hạch toán.');
+      return;
+    }
+    if (!(values.reasonText ?? '').trim()) {
+      message.error(receipt ? 'Nhập lý do thu.' : 'Nhập lý do chi.');
       return;
     }
     if (method === 'bank' && !values.bankAccountId) {
@@ -507,7 +512,7 @@ function CashVoucherForm({
                 </div>
               </Form.Item>
             )}
-            <Form.Item label={method === 'bank' ? (receipt ? 'Lý do thu' : 'Nội dung TT') : receipt ? 'Lý do nộp' : 'Lý do chi'}>
+            <Form.Item label={method === 'bank' ? (receipt ? 'Lý do thu' : 'Nội dung TT') : receipt ? 'Lý do nộp' : 'Lý do chi'} required>
               <div className="po-row">
                 <Form.Item name="reason" noStyle>
                   <Select style={{ width: 280 }} options={reasons.map((r) => ({ value: r.value, label: r.label }))} />
@@ -530,6 +535,7 @@ function CashVoucherForm({
             <Form.Item label="Tham chiếu">
               <span className="po-refs">{references.join(', ')}</span>
               <Button size="small" icon={<SearchOutlined />} title="Chọn chứng từ tham chiếu" disabled={readOnly} onClick={() => setPickingReference(true)} />
+              <span className="po-refs-linked"><LinkedDocs kind="cashVoucher" id={record?.id} /></span>
             </Form.Item>
           </fieldset>
           <fieldset className="po-box">

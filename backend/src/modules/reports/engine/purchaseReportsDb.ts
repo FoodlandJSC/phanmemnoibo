@@ -335,9 +335,12 @@ function orderProgress(params: ReportParams, pass: Filters): ReportResult {
         .filter((l) => pass.item(pass.itemIdOfCode.get(l.itemCode) ?? ''))
         .map((line): ReportRow => {
           const own = received.get(line.id) ?? [];
-          const done = Math.round(sum(own, (l) => l.quantity) * 1000) / 1000;
+          const before = line.receivedBefore ?? 0;
+          const done = Math.round((before + sum(own, (l) => l.quantity)) * 1000) / 1000;
           const value = line.amount - line.discountAmount + line.vatAmount;
-          const doneValue = sum(own, (l) => l.amount - l.discountAmount + l.vatAmount);
+          // Phần nhận từ trước không có chứng từ: giá trị tính theo tỷ lệ số lượng trên dòng đơn.
+          const beforeValue = line.quantity ? Math.round((value * Math.min(before, line.quantity)) / line.quantity) : 0;
+          const doneValue = beforeValue + sum(own, (l) => l.amount - l.discountAmount + l.vatAmount);
           return {
             id: line.id,
             doc: { kind: 'purchaseOrder', id: order.id },

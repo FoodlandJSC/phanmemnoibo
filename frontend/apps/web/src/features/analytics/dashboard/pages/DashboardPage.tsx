@@ -7,6 +7,7 @@ import { GroupedBars, HBars } from '@/shared/charts';
 import { fmtDate, fmtNumber, ISO_DATE } from '@/shared/lib/format';
 import { getPeriodRange } from '@/shared/lib/period';
 import { PeriodFilterBar, type PeriodValue } from '@/shared/ui';
+import { BcgCard } from '../components/BcgCard';
 import { DashCard } from '../components/DashCard';
 import { useDashboard } from '../hooks/useDashboard';
 
@@ -144,7 +145,7 @@ function DashboardBody({ data }: { data: Dashboard }) {
         )}
 
         {sales && (
-          <DashCard title="Mặt hàng doanh thu cao nhất" to="/ban-lam-viec/thong-ke-ban-hang">
+          <DashCard title="Mặt hàng doanh thu cao nhất" to="/ban-lam-viec/thong-ke-ban-hang?tab=items">
             <HBars
               format={money}
               total={data.revenue}
@@ -155,6 +156,8 @@ function DashboardBody({ data }: { data: Dashboard }) {
             />
           </DashCard>
         )}
+
+        {sales && <BcgCard />}
 
         {money_ && (
           <DashCard

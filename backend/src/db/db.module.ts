@@ -1,5 +1,6 @@
 import { Global, Inject, Injectable, Module, type OnApplicationShutdown } from '@nestjs/common';
 import { loadEnv } from '../config/env';
+import { MonitorStore } from '../modules/monitor/monitor.store';
 import { createDb, type Db } from './client';
 
 export const DB = Symbol('DB');
@@ -15,7 +16,7 @@ class DbShutdown implements OnApplicationShutdown {
 
 @Global()
 @Module({
-  providers: [{ provide: DB, useFactory: (): Db => createDb(loadEnv().DATABASE_URL) }, DbShutdown],
+  providers: [{ provide: DB, inject: [MonitorStore], useFactory: (monitor: MonitorStore): Db => createDb(loadEnv().DATABASE_URL, loadEnv().MONITOR_TOKEN ? (ms, sql, failed) => monitor.query(ms, sql, failed) : undefined) }, DbShutdown],
   exports: [DB],
 })
 export class DbModule {}

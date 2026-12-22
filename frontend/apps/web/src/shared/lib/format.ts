@@ -21,3 +21,8 @@ export function fmtFixed(value: number, digits: number): string {
 export function fmtDate(iso: string | null | undefined): string {
   return iso ? dayjs(iso).format(DISPLAY_DATE) : '';
 }
+
+/** '2026-12-17T03:10:00Z' -> '17/12/2026 10:10' (giờ máy đang dùng) */
+export function fmtDateTime(iso: string | null | undefined): string {
+  return iso ? dayjs(iso).format(`${DISPLAY_DATE} HH:mm`) : '';
+}

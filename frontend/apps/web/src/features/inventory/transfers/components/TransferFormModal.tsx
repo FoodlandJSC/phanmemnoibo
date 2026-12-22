@@ -79,7 +79,7 @@ function TransferFormModalView(props: TransferFormModalProps) {
   const items = useItems();
   const waiting = !items.data || (!creating && (transfer.isFetching || !transfer.data));
   return (
-    <Modal open width="min(1220px, 97vw)" footer={null} closable={false} maskClosable={false} style={{ top: 8 }}>
+    <Modal open width="min(1500px, 97vw)" footer={null} closable={false} maskClosable={false} style={{ top: 8 }}>
       {waiting ? (
         <Spin />
       ) : (
@@ -249,6 +249,7 @@ function TransferForm({
     if (filled.some((l) => !l.lotId)) return void message.error('Có dòng chưa chọn phiếu nhập để chuyển.');
     if (filled.some((l) => !l.toWarehouse)) return void message.error('Có dòng chưa chọn kho nhập.');
     if (!values.transferNo.trim()) return void message.error('Nhập số chứng từ.');
+    if (!values.description.trim()) return void message.error('Nhập diễn giải.');
     const employee = employees.data?.find((e) => e.id === values.transporterId);
     const input: StockTransferInput = {
       ...values,
@@ -364,7 +365,7 @@ function TransferForm({
                 </Form.Item>
               </div>
             </Form.Item>
-            <Form.Item name="description" label="Diễn giải">
+            <Form.Item name="description" label="Diễn giải" required>
               <Input />
             </Form.Item>
             <Form.Item name="referenceNote" label="Tham chiếu">

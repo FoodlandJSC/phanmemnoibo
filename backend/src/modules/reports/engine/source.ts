@@ -151,6 +151,8 @@ export interface Snapshot {
   toolDecreases: ToolDecreaseVoucher[];
   toolStocktakes: ToolStocktake[];
   deliveries: Map<ID, DeliveryRecord>;
+  /** Ngày bán đầu tiên và gần nhất (đến cuối kỳ đang xem) của từng khách, tính sẵn bằng SQL để không phải nạp cả lịch sử bán. */
+  salesDates?: { first: Map<ID, ISODate>; last: Map<ID, ISODate> };
   /** Người lập chứng từ mua (`purchase_voucher.created_by`). */
   receivers: Map<ID, string>;
   gl: GlRow[];
@@ -184,6 +186,7 @@ export const statCodesDb = listOf('statCodes');
 export const currenciesDb = listOf('currencies');
 
 export const cashStore = { get vouchers() { return data().cashVouchers; } };
+export const salesDatesDb = { get: () => data().salesDates ?? { first: new Map<ID, ISODate>(), last: new Map<ID, ISODate>() } };
 export const salesStore = { get vouchers() { return data().salesVouchers; } };
 export const salesReturnStore = { get returns() { return data().salesReturns; } };
 export const salesOrderStore = { get orders() { return data().salesOrders; } };

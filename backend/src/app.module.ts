@@ -10,6 +10,7 @@ import { ToolsModule } from './modules/tools/tools.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { DeliveryModule } from './modules/delivery/delivery.module';
 import { ImportModule } from './modules/import/import.module';
+import { MonitorModule } from './modules/monitor/monitor.module';
 import { LedgerModule } from './modules/ledger/ledger.module';
 import { OpeningModule } from './modules/opening/opening.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
@@ -22,7 +23,7 @@ import { RolesModule } from './modules/roles/roles.module';
 import { UsersModule } from './modules/users/users.module';
 
 @Module({
-  imports: [DbModule, AuditModule, AuthModule, RolesModule, UsersModule, CatalogModule, ObjectsModule, MasterdataModule, InventoryModule, PurchasingModule, SalesModule, OpeningModule, LedgerModule, AccountModule, DeliveryModule, ToolsModule, ReportsModule, ReferencesModule, SettingsModule, ImportModule],
+  imports: [MonitorModule, DbModule, AuditModule, AuthModule, RolesModule, UsersModule, CatalogModule, ObjectsModule, MasterdataModule, InventoryModule, PurchasingModule, SalesModule, OpeningModule, LedgerModule, AccountModule, DeliveryModule, ToolsModule, ReportsModule, ReferencesModule, SettingsModule, ImportModule],
   controllers: [HealthController],
 })
 export class AppModule {}

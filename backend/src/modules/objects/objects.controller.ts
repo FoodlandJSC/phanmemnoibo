@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query } from
 import { z } from 'zod';
 import { CurrentActor, type Actor } from '@/common/auth-context';
 import { ZodPipe } from '@/common/zod.pipe';
-import { objectSchema, type ObjectInput } from './objects.mapper';
+import { assignCustomersSchema, objectSchema, type AssignCustomersInput, type ObjectInput } from './objects.mapper';
 import { ObjectsService, type ObjectRole } from './objects.service';
 
 const roleQuery = new ZodPipe(z.enum(['customer', 'vendor', 'employee'], { error: 'Vai trò không hợp lệ.' }));
@@ -18,8 +18,8 @@ export class ObjectsController {
   }
 
   @Get('partners')
-  partners() {
-    return this.objects.listPartners();
+  partners(@CurrentActor() actor: Actor) {
+    return this.objects.listPartners(actor);
   }
 
   @Get('next-code')
@@ -30,6 +30,13 @@ export class ObjectsController {
   @Post()
   create(@Body(new ZodPipe(objectSchema)) body: ObjectInput, @CurrentActor() actor: Actor) {
     return this.objects.create(body, actor);
+  }
+
+  /** Nhân viên nhận thêm khách chưa có người chăm, hoặc thôi chăm một số khách (quản lý; tổ bán không dùng được). */
+  @Post(':id/customers')
+  @HttpCode(200)
+  assignCustomers(@Param('id') id: string, @Body(new ZodPipe(assignCustomersSchema)) body: AssignCustomersInput, @CurrentActor() actor: Actor) {
+    return this.objects.assignCustomers(id, body, actor);
   }
 
   @Put(':id')

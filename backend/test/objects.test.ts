@@ -31,7 +31,7 @@ async function sql(text: string, params: unknown[] = []) {
   }
 }
 
-const body = (over: Record<string, unknown> = {}) => ({ code: 'KH001', name: 'Công ty A', isCustomer: true, ...over });
+const body = (over: Record<string, unknown> = {}) => ({ code: 'KH001', name: 'Công ty A', isCustomer: true, province: 'Hà Nội', ...over });
 
 describe('đối tượng', () => {
   it('thêm khách hàng: trả đủ trường, ngày tạo tự ghi, mã sinh tiếp theo', async () => {
@@ -84,7 +84,7 @@ describe('đối tượng', () => {
     const del = await api.del(`/objects/${sup.body.id}?role=vendor`);
     expect(del.status).toBe(409);
     expect(del.body.message).toContain('đã phát sinh chứng từ');
-    const unvendor = await api.put(`/objects/${sup.body.id}`, { code: 'NCC900', name: 'NCC có đơn', isVendor: false, isCustomer: true });
+    const unvendor = await api.put(`/objects/${sup.body.id}`, { code: 'NCC900', name: 'NCC có đơn', isVendor: false, isCustomer: true, province: 'Hà Nội' });
     expect(unvendor.status).toBe(400);
   });
 

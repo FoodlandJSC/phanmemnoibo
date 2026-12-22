@@ -1,6 +1,7 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
-import { Permission } from '@/common/auth-context';
+import { CurrentActor, Permission, type Actor } from '@/common/auth-context';
 import { todayIso } from '@/common/today';
+import { ownDocsOf } from '@/common/ownership';
 import { StockQueryService } from './stock-query.service';
 
 const codes = (value?: string) => (value ? value.split(',').filter(Boolean) : []);
@@ -22,7 +23,7 @@ export class StockController {
   }
 
   @Get('detail/:itemId')
-  detail(@Param('itemId') itemId: string, @Query('warehouses') warehouses?: string) {
-    return this.stock.detail(itemId, codes(warehouses));
+  detail(@CurrentActor() actor: Actor, @Param('itemId') itemId: string, @Query('warehouses') warehouses?: string) {
+    return this.stock.detail(itemId, codes(warehouses), ownDocsOf(actor));
   }
 }

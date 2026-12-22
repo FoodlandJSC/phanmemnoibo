@@ -12,7 +12,7 @@ beforeAll(async () => {
   const api = await login();
   await api.post('/catalog/units', { name: 'kg', description: '', isActive: true });
   supplierId = (await api.post('/objects', { code: 'NCC001', name: 'NCC A', isVendor: true })).body.id;
-  customerId = (await api.post('/objects', { code: 'KH001', name: 'Khách A', isCustomer: true })).body.id;
+  customerId = (await api.post('/objects', { code: 'KH001', name: 'Khách A', isCustomer: true, province: 'Hà Nội' })).body.id;
   await api.post('/warehouses', { code: 'K1', name: 'Kho 1' });
   for (const code of ['VT1', 'DV1']) await api.post('/items', { code, name: `Hàng ${code}`, unit: 'kg', type: code === 'DV1' ? 'service' : 'goods' });
 });
@@ -119,17 +119,51 @@ describe('chứng từ bán hàng', () => {
     const made = await api.post('/sales-vouchers', sale({ voucherNo: 'B063900', issueNo: 'XK065900', postingDate: '2026-12-08', voucherDate: '2026-12-08', issuePostingDate: '2026-12-08', issueDate: '2026-12-08', lines: [sline({ lotId: lot.id, quantity: 1 })] }));
     expect(made.body.message ?? made.status).toBe(201);
     const find = async () => ((await api.get('/delivery/shipments')).body as { id: string; status: string; lines: unknown[] }[]).find((s) => s.id === made.body.id)!;
-    expect(await find()).toMatchObject({ status: 'ready' });
+    // Lập xong là "Chờ xuất kho" dù đã kiêm phiếu xuất kho; kho chưa lấy hàng thì chưa lên xe được.
+    expect(await find()).toMatchObject({ status: 'pending', issued: true, pickedAt: null });
+    expect((await api.post('/delivery/confirm', { ids: [made.body.id], status: 'shipping', at: '2026-12-08T08:00', deliverer: 'Tài xế' })).status).toBe(409);
+    expect((await api.post('/delivery/confirm', { ids: [made.body.id], status: 'ready', at: '2026-12-07T07:00' })).status).toBe(400);
+    expect((await api.post('/delivery/confirm', { ids: [made.body.id], status: 'ready', at: '2026-12-08T07:30' })).status).toBe(204);
+    expect(await find()).toMatchObject({ status: 'ready', pickedAt: '2026-12-08T07:30', pickedBy: 'ADMIN' });
+    expect((await api.post('/delivery/confirm', { ids: [made.body.id], status: 'shipping', at: '2026-12-08T07:00', deliverer: 'Tài xế' })).status).toBe(400);
+    expect((await api.post('/delivery/confirm', { ids: [made.body.id], status: 'shipping', at: '2026-12-08T08:00', deliverer: '' })).status).toBe(400);
     expect((await api.post('/delivery/confirm', { ids: [made.body.id], status: 'shipping', at: '2026-12-07T08:00', deliverer: 'Tài xế' })).status).toBe(400);
-    expect((await api.post('/delivery/confirm', { ids: [made.body.id], status: 'shipping', at: '2026-12-08T08:00', deliverer: 'Tài xế' })).status).toBe(204);
-    expect(await find()).toMatchObject({ status: 'shipping', shippedAt: '2026-12-08T08:00', deliverer: 'Tài xế' });
-    expect((await api.post('/delivery/confirm', { ids: [made.body.id], status: 'delivered', at: '2026-12-08T11:00', deliverer: 'Tài xế' })).status).toBe(204);
-    expect(await find()).toMatchObject({ status: 'delivered', confirmedBy: 'ADMIN' });
+    expect((await api.post('/delivery/confirm', { ids: [made.body.id], status: 'shipping', at: '2026-12-08T08:00', deliverer: 'Tài xế', vehicle: 'tau' })).status).toBe(400);
+    expect((await api.post('/delivery/confirm', { ids: [made.body.id], status: 'shipping', at: '2026-12-08T08:00', deliverer: 'Tài xế', vehicle: 'car' })).status).toBe(204);
+    expect(await find()).toMatchObject({ status: 'shipping', shippedAt: '2026-12-08T08:00', deliverer: 'Tài xế', vehicle: 'car' });
+    // Vai trò Vận chuyển: chỉ thấy đơn gán cho mình, chỉ được bấm giao xong, không vào được phần khác.
+    await createUser('taixe@example.com', 'Foodland@123', 'DELIVERY', { userCode: 'TAIXE', fullName: 'Tài xế' });
+    await createUser('taixe2@example.com', 'Foodland@123', 'DELIVERY', { userCode: 'TAIXE2', fullName: 'Tài xế Hai' });
+    const one = client(app);
+    const two = client(app);
+    expect((await one.login('taixe@example.com', 'Foodland@123')).status).toBe(204);
+    expect((await two.login('taixe2@example.com', 'Foodland@123')).status).toBe(204);
+    const mine = (await one.get('/delivery/shipments')).body as { id: string; deliverer: string }[];
+    expect(mine.map((x) => x.id)).toEqual([made.body.id]);
+    expect(((await two.get('/delivery/shipments')).body as unknown[]).length).toBe(0);
+    expect((await one.get('/delivery/arrivals')).status).toBe(403);
+    expect((await one.get('/sales-vouchers')).status).toBe(403);
+    expect((await one.post(`/delivery/${made.body.id}/revert`)).status).toBe(403);
+    expect((await one.post('/delivery/confirm', { ids: [made.body.id], status: 'ready', at: '2026-12-08T11:00' })).status).toBe(403);
+    expect((await two.post('/delivery/confirm', { ids: [made.body.id], status: 'delivered', at: '2026-12-08T11:00', deliverer: 'Tài xế' })).status).toBe(403);
+    expect((await one.post('/delivery/location', { latitude: 21, longitude: 105 })).status).toBe(204);
+    expect((await two.post('/delivery/location', { latitude: 22, longitude: 106 })).status).toBe(204);
+    expect(((await one.get('/delivery/drivers')).body as { name: string }[]).map((d) => d.name)).toEqual(['Tài xế']);
+    expect(((await api.get('/delivery/drivers')).body as unknown[]).length).toBe(2);
+    expect((await one.post('/delivery/confirm', { ids: [made.body.id], status: 'delivered', at: '2026-12-08T11:00', deliverer: 'Tài xế' })).status).toBe(204);
+    // Giao xong vẫn nhớ phương tiện đã chọn lúc bắt đầu giao.
+    expect(await find()).toMatchObject({ status: 'delivered', confirmedBy: 'TAIXE', vehicle: 'car', deliverer: 'Tài xế' });
     expect((await api.del(`/sales-vouchers/${made.body.id}`)).status).toBe(409);
-    expect((await api.post(`/delivery/${made.body.id}/revert`)).status).toBe(204);
-    expect(await find()).toMatchObject({ status: 'shipping' });
-    expect((await api.post(`/delivery/${made.body.id}/revert`)).status).toBe(204);
-    expect(await find()).toMatchObject({ status: 'ready' });
+    // Giao xong là chốt: không hủy xác nhận được.
+    expect((await api.post(`/delivery/${made.body.id}/revert`)).status).toBe(409);
+    expect(await find()).toMatchObject({ status: 'delivered' });
+    // Chưa xuất kho thì hiện ở cột "Chờ xuất kho", chưa giao được.
+    const notIssued = await api.post('/sales-vouchers', sale({ voucherNo: 'B063901', isIssueStock: false, issueNo: '', lines: [sline({ lotId: null, quantity: 1 })] }));
+    expect(notIssued.status).toBe(201);
+    const pending = ((await api.get('/delivery/shipments')).body as { id: string; status: string }[]).find((x) => x.id === notIssued.body.id);
+    expect(pending).toMatchObject({ status: 'pending', issued: false });
+    expect((await api.post('/delivery/confirm', { ids: [notIssued.body.id], status: 'ready', at: '2026-12-08T09:00' })).status).toBe(400);
+    expect((await api.post('/delivery/confirm', { ids: [notIssued.body.id], status: 'shipping', at: '2026-12-08T09:00', deliverer: 'Tài xế' })).status).toBe(400);
     const arrivals = (await api.get('/delivery/arrivals')).body as { receiptNos: string; status: string; confirmedBy: string }[];
     expect(arrivals.find((a) => a.receiptNos === 'NK021900')).toMatchObject({ status: 'done', confirmedBy: 'ADMIN' });
   });

@@ -1,6 +1,8 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
+import { WithCreator } from '@/common/creator';
 import { z } from 'zod';
 import { CurrentActor, Permission, type Actor } from '@/common/auth-context';
+import { ownDocsOf } from '@/common/ownership';
 import { ZodPipe } from '@/common/zod.pipe';
 import { SalesReturnsService, salesReturnSchema, type SalesReturnInput } from './sales-returns.service';
 
@@ -13,11 +15,11 @@ const sourceQuery = new ZodPipe(z.object({ type: z.coerce.number().pipe(z.union(
 @Permission('salesReturns')
 export class SalesReturnsController {
   constructor(private readonly returns: SalesReturnsService) {}
-  @Get() list(@Query(range) q: { from: string; to: string }) { return this.returns.list(q); }
+  @WithCreator({ table: 'sales_return', idColumn: 'sales_return_id' }) @Get() list(@Query(range) q: { from: string; to: string }, @CurrentActor() actor: Actor) { return this.returns.list(q, ownDocsOf(actor)); }
   @Get('next-numbers') nextNumbers() { return this.returns.nextNumbers(); }
-  @Get('sources') sources(@Query(sourceQuery) q: { type: 1 | 2 | 3; exceptId?: string }) { return this.returns.sources(q.type, q.exceptId); }
-  @Get('sold-issues') soldIssues() { return this.returns.soldIssues(); }
-  @Get(':id') get(@Param('id') id: string) { return this.returns.get(id); }
+  @Get('sources') sources(@Query(sourceQuery) q: { type: 1 | 2 | 3; exceptId?: string }, @CurrentActor() actor: Actor) { return this.returns.sources(q.type, q.exceptId, ownDocsOf(actor)); }
+  @Get('sold-issues') soldIssues(@CurrentActor() actor: Actor) { return this.returns.soldIssues(ownDocsOf(actor)); }
+  @WithCreator({ table: 'sales_return', idColumn: 'sales_return_id' }) @Get(':id') get(@Param('id') id: string, @CurrentActor() actor: Actor) { return this.returns.get(id, ownDocsOf(actor)); }
   @Post() create(@Body(new ZodPipe(salesReturnSchema)) body: SalesReturnInput, @CurrentActor() actor: Actor) { return this.returns.create(body, actor); }
   @Put(':id') update(@Param('id') id: string, @Body(new ZodPipe(salesReturnSchema)) body: SalesReturnInput, @CurrentActor() actor: Actor) { return this.returns.update(id, body, actor); }
   @Delete(':id') @HttpCode(204) async remove(@Param('id') id: string, @CurrentActor() actor: Actor) { await this.returns.remove(id, actor); }

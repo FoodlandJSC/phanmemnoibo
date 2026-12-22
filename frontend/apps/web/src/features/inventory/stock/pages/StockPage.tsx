@@ -12,8 +12,10 @@ import type { ColDef } from 'ag-grid-community';
 import {
   buildGroupTree,
   codesInGroup,
+  compareStockAlert,
   EXPIRY_WARNING_MONTHS,
   flattenGroupTree,
+  stockAlertOf,
   type StockWarning,
 } from '@foodland/shared';
 import { useItemCategories } from '@/features/catalog/item-categories';
@@ -78,15 +80,23 @@ export function StockPage() {
   );
 
   // Số trên các ô cảnh báo tính theo bộ lọc kho, nhóm, từ khóa.
+  // Hàng cần xử lý nhất lên đầu: đỏ, vàng, bình thường, cuối cùng là hàng hết, chưa có mức tối thiểu; cùng mức thì hàng nặng hơn đứng trước.
+  const scored = useMemo<StockGridRow[]>(
+    () =>
+      (list.data ?? [])
+        .map((row) => ({ ...row, alert: stockAlertOf(row) }))
+        .sort((a, b) => compareStockAlert(a.alert, b.alert) || b.value - a.value || a.code.localeCompare(b.code)),
+    [list.data],
+  );
   const scoped = useMemo(() => {
     const codes = categoryCode ? codesInGroup(categories.data ?? [], categoryCode) : null;
     const search = toSlug(keyword);
-    return (list.data ?? []).filter(
+    return scored.filter(
       (row) =>
         (!codes || row.categoryCodes.some((c) => codes.has(c))) &&
         (!search || toSlug(`${row.code} ${row.name}`).includes(search)),
     );
-  }, [list.data, categories.data, categoryCode, keyword]);
+  }, [scored, categories.data, categoryCode, keyword]);
   const rows = useMemo(
     () => (warning ? scoped.filter((r) => r.warnings.includes(warning)) : scoped),
     [scoped, warning],

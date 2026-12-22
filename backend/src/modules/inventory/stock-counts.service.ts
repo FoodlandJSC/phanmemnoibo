@@ -8,6 +8,7 @@ import { nextNumber } from '@/common/numbering';
 import type { Db } from '@/db/client';
 import { InjectDb } from '@/db/db.module';
 import { auditActorOf, AuditService } from '../audit/audit.service';
+import { groupBy } from '@/common/group';
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Ngày không đúng định dạng.');
 const str = (max = 255) => z.string().trim().max(max).default('');
@@ -54,10 +55,11 @@ export class StockCountsService {
     const lines = await db.selectFrom('stocktakeLine as l').innerJoin('item as i', 'i.itemId', 'l.itemId').leftJoin('warehouse as w', 'w.warehouseId', 'l.warehouseId')
       .select(['l.lineId', 'l.stocktakeId', 'i.itemCode', 'i.itemName', 'w.warehouseCode', 'l.unit', 'l.bookQuantity', 'l.countedQuantity', 'l.goodQuantity', 'l.poorQuantity', 'l.lostQuantity', 'l.note'])
       .where('l.stocktakeId', 'in', rows.map((r) => r.stocktakeId)).orderBy('l.sortOrder').execute();
+    const linesOf = groupBy(lines, (l) => l.stocktakeId);
     return rows.map((r) => ({
       id: r.stocktakeId, countNo: r.docNo, countDate: r.countDate, countTime: r.countTime ?? '00:00:00', toDate: r.countToDate, warehouseCode: r.warehouseCode ?? '', purpose: r.purpose ?? '', conclusion: r.conclusion ?? '',
       isProcessed: r.isResolved, members: (r.members ?? []) as unknown as StockCount['members'],
-      lines: lines.filter((l) => l.stocktakeId === r.stocktakeId).map((l) => ({ id: l.lineId, itemCode: l.itemCode, itemName: l.itemName, warehouseCode: l.warehouseCode ?? '', unit: l.unit, bookQuantity: l.bookQuantity, countedQuantity: l.countedQuantity, goodQuantity: l.goodQuantity, poorQuantity: l.poorQuantity, lostQuantity: l.lostQuantity })),
+      lines: (linesOf.get(r.stocktakeId) ?? []).map((l) => ({ id: l.lineId, itemCode: l.itemCode, itemName: l.itemName, warehouseCode: l.warehouseCode ?? '', unit: l.unit, bookQuantity: l.bookQuantity, countedQuantity: l.countedQuantity, goodQuantity: l.goodQuantity, poorQuantity: l.poorQuantity, lostQuantity: l.lostQuantity })),
     }));
   }
 

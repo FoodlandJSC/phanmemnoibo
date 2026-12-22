@@ -57,6 +57,7 @@ import { purchaseOrdersApi } from '../api/purchaseOrdersApi';
 import { buildLineColumns, buildLineTotalRow } from '../config/lineColumns';
 import { useDeletePurchaseOrder, usePurchaseOrder, useSavePurchaseOrder } from '../hooks/usePurchaseOrders';
 import { withAccess } from '@/shared/ui';
+import { LinkedDocs } from '@/features/vouchers/linked-docs';
 
 export type FormMode = 'create' | 'edit' | 'view';
 
@@ -131,7 +132,7 @@ function PurchaseOrderFormModalView({ formKey, ...props }: PurchaseOrderFormModa
     <Modal
       open
       title={TITLE[props.mode]}
-      width="min(1200px, 96vw)"
+      width="min(1500px, 97vw)"
       footer={null}
       maskClosable={false}
       onCancel={props.onClose}
@@ -326,6 +327,28 @@ function PurchaseOrderForm({
       return null;
     }
 
+    // Các ô đánh dấu * không được để trống.
+    if (!values.buyerId) {
+      message.error('Chọn NV mua hàng.');
+      return null;
+    }
+    if (!values.paymentTerm) {
+      message.error('Chọn điều khoản thanh toán.');
+      return null;
+    }
+    if (values.creditDays === null || values.creditDays === undefined) {
+      message.error('Nhập số ngày được nợ.');
+      return null;
+    }
+    if (!(values.supplierAddress ?? '').trim()) {
+      message.error('Nhập địa chỉ nhà cung cấp.');
+      return null;
+    }
+    if (!(values.supplierTaxCode ?? '').trim()) {
+      message.error('Nhập mã số thuế nhà cung cấp.');
+      return null;
+    }
+
     // Bỏ các dòng trống (chưa nhập mã hàng, tên hàng và số lượng).
     const filled = lines.filter((l) => l.itemCode || l.itemName || l.quantity > 0);
     if (filled.length === 0) {
@@ -504,32 +527,33 @@ function PurchaseOrderForm({
                 {() => <div className="po-error">{form.getFieldError('supplierId')[0]}</div>}
               </Form.Item>
             </Form.Item>
-            <Form.Item name="supplierAddress" label="Địa chỉ">
+            <Form.Item name="supplierAddress" label="Địa chỉ" required>
               <Input />
             </Form.Item>
-            <Form.Item name="supplierTaxCode" label="Mã số thuế">
+            <Form.Item name="supplierTaxCode" label="Mã số thuế" required>
               <Input />
             </Form.Item>
-            <Form.Item name="description" label="Diễn giải">
+            <Form.Item name="description" label="Diễn giải" >
               <Input />
             </Form.Item>
             <div className="po-row po-row-terms">
-              <Form.Item name="buyerId" label="NV mua hàng" className="po-buyer">
+              <Form.Item name="buyerId" label="NV mua hàng" className="po-buyer" required>
                 <EmployeeSelect disabled={readOnly} />
               </Form.Item>
-              <Form.Item name="paymentTerm" label="Điều khoản TT" labelCol={{ flex: '96px' }} className="po-term">
+              <Form.Item name="paymentTerm" label="Điều khoản TT" labelCol={{ flex: '96px' }} className="po-term" required>
                 <PaymentTermSelect
                   disabled={readOnly}
                   onPicked={(term) => form.setFieldsValue({ creditDays: term?.creditDays ?? null })}
                 />
               </Form.Item>
-              <Form.Item name="creditDays" label="Số ngày được nợ" labelCol={{ flex: '112px' }} className="po-days">
+              <Form.Item name="creditDays" label="Số ngày được nợ" labelCol={{ flex: '112px' }} className="po-days" required>
                 <InputNumber min={0} precision={0} style={{ width: '100%' }} />
               </Form.Item>
             </div>
             {/* Các chứng từ mua tham chiếu tới đơn; lập tham chiếu từ phía chứng từ mua. */}
             <Form.Item label="Tham chiếu">
               <span className="po-refs">{voucherNos.join(', ')}</span>
+              <span className="po-refs-linked"><LinkedDocs kind="purchaseOrder" id={mode === 'create' ? null : loadedOrder?.id} /></span>
             </Form.Item>
           </fieldset>
 

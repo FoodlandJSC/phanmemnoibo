@@ -121,15 +121,15 @@ export class StockQueryService {
       WHERE (remaining_quantity <> 0 OR remaining_amount <> 0) ${whSql('warehouse_id')}`.execute(this.db.withoutPlugins());
     const pending = await sql<{ item_id: string; qty: string }>`SELECT item_id::text, SUM(pending_quantity)::text AS qty FROM v_issue_pending_allocation WHERE true ${whSql('warehouse_id')} GROUP BY item_id`.execute(this.db.withoutPlugins());
     const ordered = await sql<{ item_id: string; qty: string }>`
-      SELECT sol.item_id::text, SUM(sol.quantity - COALESCE(d.delivered, 0))::text AS qty
+      SELECT sol.item_id::text, SUM(sol.quantity - sol.delivered_before - COALESCE(d.delivered, 0))::text AS qty
       FROM sales_order_line sol JOIN sales_order so ON so.sales_order_id = sol.sales_order_id AND so.status IN (0, 1)
       LEFT JOIN (SELECT sales_order_line_id, SUM(quantity) AS delivered FROM sales_voucher_line WHERE sales_order_line_id IS NOT NULL GROUP BY sales_order_line_id) d ON d.sales_order_line_id = sol.line_id
-      WHERE sol.quantity > COALESCE(d.delivered, 0) ${whSql('sol.warehouse_id')} GROUP BY sol.item_id`.execute(this.db.withoutPlugins());
+      WHERE sol.quantity > sol.delivered_before + COALESCE(d.delivered, 0) ${whSql('sol.warehouse_id')} GROUP BY sol.item_id`.execute(this.db.withoutPlugins());
     const incoming = await sql<{ item_id: string; qty: string }>`
-      SELECT pol.item_id::text, SUM(pol.quantity - COALESCE(r.received, 0))::text AS qty
+      SELECT pol.item_id::text, SUM(pol.quantity - pol.received_before - COALESCE(r.received, 0))::text AS qty
       FROM purchase_order_line pol JOIN purchase_order po ON po.purchase_order_id = pol.purchase_order_id AND po.status IN (0, 1)
       LEFT JOIN (SELECT purchase_order_line_id, SUM(quantity) AS received FROM purchase_voucher_line WHERE purchase_order_line_id IS NOT NULL GROUP BY purchase_order_line_id) r ON r.purchase_order_line_id = pol.line_id
-      WHERE pol.quantity > COALESCE(r.received, 0) ${whSql('pol.warehouse_id')} GROUP BY pol.item_id`.execute(this.db.withoutPlugins());
+      WHERE pol.quantity > pol.received_before + COALESCE(r.received, 0) ${whSql('pol.warehouse_id')} GROUP BY pol.item_id`.execute(this.db.withoutPlugins());
     const last = await sql<{ item_id: string; before_tax: string; tax: string; shipping: string }>`
       SELECT DISTINCT ON (pvl.item_id) pvl.item_id::text, ROUND((pvl.amount - pvl.discount_amount) / pvl.quantity)::text AS before_tax, ROUND(pvl.vat_amount / pvl.quantity)::text AS tax,
              ROUND((pvl.shipping_amount + pvl.purchase_cost_amount) / pvl.quantity)::text AS shipping
@@ -210,7 +210,8 @@ export class StockQueryService {
       .filter((row) => row.quantity !== 0 || items.rows.some((i) => i.id === row.id && i.is_active));
   }
 
-  async detail(itemId: string, warehouseCodes: string[]): Promise<StockDetail> {
+  /** `owner`: tổ bán chỉ thấy lịch sử báo giá, bán, đơn đặt của chính mình. */
+  async detail(itemId: string, warehouseCodes: string[], owner: string | null = null): Promise<StockDetail> {
     const item = await this.resolveItem(itemId);
     if (!item) throw notFound('Không tìm thấy mặt hàng.');
     const wh = await this.warehouseIds(warehouseCodes);
@@ -258,22 +259,24 @@ export class StockQueryService {
       ORDER BY pv.voucher_date DESC, pv.voucher_no DESC`.execute(this.db.withoutPlugins());
     const quotes = await sql<{ id: string; date: string; no: string; customer: string | null; unit: string; price: string; valid: string | null }>`
       SELECT q.quotation_id::text || '|' || l.line_id::text AS id, q.quotation_date AS date, q.quotation_no AS no, q.customer_name AS customer, l.unit, l.unit_price_oc::text AS price, q.valid_until AS valid
-      FROM quotation_line l JOIN quotation q ON q.quotation_id = l.quotation_id WHERE l.item_id = ${item.itemId} AND NOT l.is_promotion
+      FROM quotation_line l JOIN quotation q ON q.quotation_id = l.quotation_id WHERE l.item_id = ${item.itemId} AND NOT l.is_promotion ${owner ? sql`AND q.created_by = ${owner}` : sql``}
       ORDER BY q.quotation_date DESC, q.quotation_no DESC`.execute(this.db.withoutPlugins());
     const sales = await sql<{ id: string; date: string; doc_no: string; customer: string | null; qty: string; price: string }>`
       SELECT sil.line_id::text AS id, si.posting_date AS date, si.doc_no, si.object_name AS customer, sil.main_quantity::text AS qty, COALESCE(sil.sale_unit_price, 0)::text AS price
       FROM stock_issue_line sil JOIN stock_issue si ON si.stock_issue_id = sil.stock_issue_id
-      WHERE si.issue_type = 1 AND sil.item_id = ${item.itemId} ${wh ? sql`AND sil.warehouse_id = ANY(${wh}::bigint[])` : sql``} ORDER BY si.posting_date DESC`.execute(this.db.withoutPlugins());
+      WHERE si.issue_type = 1 AND sil.item_id = ${item.itemId} ${wh ? sql`AND sil.warehouse_id = ANY(${wh}::bigint[])` : sql``}
+        ${owner ? sql`AND EXISTS (SELECT 1 FROM sales_voucher v WHERE v.sales_voucher_id = si.sales_voucher_id AND v.created_by = ${owner})` : sql``}
+      ORDER BY si.posting_date DESC`.execute(this.db.withoutPlugins());
     const incoming = await sql<{ id: string; no: string; date: string; supplier: string | null; qty: string }>`
-      SELECT pol.line_id::text AS id, po.order_no AS no, po.order_date AS date, po.vendor_name AS supplier, (pol.quantity - COALESCE(r.received, 0))::text AS qty
+      SELECT pol.line_id::text AS id, po.order_no AS no, po.order_date AS date, po.vendor_name AS supplier, (pol.quantity - pol.received_before - COALESCE(r.received, 0))::text AS qty
       FROM purchase_order_line pol JOIN purchase_order po ON po.purchase_order_id = pol.purchase_order_id AND po.status IN (0, 1)
       LEFT JOIN (SELECT purchase_order_line_id, SUM(quantity) AS received FROM purchase_voucher_line WHERE purchase_order_line_id IS NOT NULL GROUP BY purchase_order_line_id) r ON r.purchase_order_line_id = pol.line_id
-      WHERE pol.item_id = ${item.itemId} AND pol.quantity > COALESCE(r.received, 0) ${wh ? sql`AND pol.warehouse_id = ANY(${wh}::bigint[])` : sql``}`.execute(this.db.withoutPlugins());
+      WHERE pol.item_id = ${item.itemId} AND pol.quantity > pol.received_before + COALESCE(r.received, 0) ${wh ? sql`AND pol.warehouse_id = ANY(${wh}::bigint[])` : sql``}`.execute(this.db.withoutPlugins());
     const customerOrders = await sql<{ id: string; no: string; date: string; customer: string | null; qty: string }>`
-      SELECT sol.line_id::text AS id, so.order_no AS no, so.order_date AS date, so.customer_name AS customer, (sol.quantity - COALESCE(d.delivered, 0))::text AS qty
+      SELECT sol.line_id::text AS id, so.order_no AS no, so.order_date AS date, so.customer_name AS customer, (sol.quantity - sol.delivered_before - COALESCE(d.delivered, 0))::text AS qty
       FROM sales_order_line sol JOIN sales_order so ON so.sales_order_id = sol.sales_order_id AND so.status IN (0, 1)
       LEFT JOIN (SELECT sales_order_line_id, SUM(quantity) AS delivered FROM sales_voucher_line WHERE sales_order_line_id IS NOT NULL GROUP BY sales_order_line_id) d ON d.sales_order_line_id = sol.line_id
-      WHERE sol.item_id = ${item.itemId} AND sol.quantity > COALESCE(d.delivered, 0) ${wh ? sql`AND sol.warehouse_id = ANY(${wh}::bigint[])` : sql``}`.execute(this.db.withoutPlugins());
+      WHERE sol.item_id = ${item.itemId} ${owner ? sql`AND so.created_by = ${owner}` : sql``} AND sol.quantity > sol.delivered_before + COALESCE(d.delivered, 0) ${wh ? sql`AND sol.warehouse_id = ANY(${wh}::bigint[])` : sql``}`.execute(this.db.withoutPlugins());
 
     return {
       purchases: purchases.rows.map((r) => ({ id: r.id, date: r.date, docNo: r.doc_no, supplierName: r.supplier ?? '', quantity: n(r.qty), amount: n(r.amount), costBeforeTax: n(r.before_tax), costTax: n(r.tax), costShipping: n(r.shipping), cost: n(r.before_tax) + n(r.tax) + n(r.shipping) })),

@@ -19,6 +19,7 @@ import { useConfirmToggleActive } from '@/shared/hooks/useConfirmToggleActive';
 import { useHotkey } from '@/shared/hooks/useHotkey';
 import { Toolbar, useAppApi, type ToolbarAction } from '@/shared/ui';
 import { EmployeeFormModal, type EmployeeFormMode } from '../components/EmployeeFormModal';
+import { EmployeeCustomersPanel } from '../components/EmployeeCustomersPanel';
 import { buildEmployeeColumns, type EmployeeRow } from '../config/columns';
 import { useDeleteEmployee, useEmployees, useSaveEmployee } from '../hooks/useEmployees';
 import { usePermissions } from '@/shared/auth/access';
@@ -49,7 +50,9 @@ export function EmployeesPage() {
       ),
     [confirmToggle, save],
   );
-  const { viewPersonal } = usePermissions();
+  const { viewPersonal, roleCode, levelOf } = usePermissions();
+  // Gán khách cho nhân viên bán hàng: quản lý mới làm được, tổ bán chỉ có khách của mình.
+  const canAssignCustomers = roleCode !== 'SALES' && levelOf('customers') === 'full';
   const columns = useMemo(
     () => buildEmployeeColumns({ departmentName, onToggleActive: toggleActive, viewPersonal }),
     [departmentName, toggleActive, viewPersonal],
@@ -123,6 +126,8 @@ export function EmployeesPage() {
           }
         />
       </div>
+
+      {canAssignCustomers && selected && <EmployeeCustomersPanel employee={selected} />}
 
       {form && <EmployeeFormModal mode={form.mode} source={form.source} onClose={() => setForm(null)} />}
     </div>

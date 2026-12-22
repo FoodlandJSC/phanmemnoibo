@@ -37,6 +37,8 @@ export const logQuerySchema = z.object({
 
 type Extra = Partial<Pick<UserProfile, 'avatar' | 'birthDate' | 'gender' | 'otherPhone' | 'otherEmail' | 'address' | 'postalCode' | 'phoneVerified' | 'emailVerified'>>;
 
+/** Nhật ký ghi hành động là `edit` kèm câu mô tả; câu mô tả cho biết đó là việc gì của tài khoản. */
+const ACCOUNT_DETAILS = new Map<string, ActivityAction>((['password', 'two-factor-on', 'two-factor-off'] as const).map((a) => [ACTIVITY_LABELS[a], a]));
 const PASSWORD_DETAIL = ACTIVITY_LABELS.password;
 
 /** Hồ sơ, thiết bị, nhật ký đăng nhập của chính người đang đăng nhập. */
@@ -61,6 +63,7 @@ export class AccountService {
       avatar: e.avatar ?? '', birthDate: e.birthDate ?? null, gender: (e.gender ?? 'other') as ProfileGender,
       phone: u.phone ?? '', phoneVerified: e.phoneVerified ?? false, email: u.email, emailVerified: e.emailVerified ?? false,
       otherPhone: e.otherPhone ?? '', otherEmail: e.otherEmail ?? '', address: e.address ?? '', postalCode: e.postalCode ?? '',
+      twoFactorEnabled: !!u.twoFactorEnabledAt,
     };
   }
 
@@ -84,6 +87,8 @@ export class AccountService {
     const next = field === 'email' ? value.toLowerCase() : value;
     if (next === (field === 'email' ? u.email : (u.phone ?? ''))) return;
     if (field === 'email') {
+      // Mã 2 yếu tố gửi về email này: đổi email khi đang bật thì người chiếm được phiên sẽ nhận mã thay chủ tài khoản.
+      if (u.twoFactorEnabledAt) throw badRequest('Hãy tắt xác thực 2 yếu tố trước khi đổi email đăng nhập.');
       if (!z.email().safeParse(next).success) throw badRequest('Email không đúng định dạng.');
       const clash = await this.db.selectFrom('appUser').select('userId').where((eb) => eb(eb.fn('lower', ['email']), '=', next)).where('userId', '<>', actor.user.id).executeTakeFirst();
       if (clash) throw conflict('Email này đã có người dùng.');
@@ -101,6 +106,8 @@ export class AccountService {
     const passwordHash = await argon2.hash(next);
     await this.db.transaction().execute(async (trx) => {
       await trx.updateTable('appUser').set({ passwordHash }).where('userId', '=', actor.user.id).execute();
+      // Đổi mật khẩu thì các máy đã được nhớ phải nhập mã lại.
+      await trx.deleteFrom('trustedDevice').where('userId', '=', actor.user.id).execute();
       // Các thiết bị khác phải đăng nhập lại bằng mật khẩu mới.
       await trx.updateTable('userSession').set({ revokedAt: new Date() }).where('userId', '=', actor.user.id).where('sessionId', '<>', actor.sessionId).where('revokedAt', 'is', null).execute();
       await this.audit.record(auditActorOf(actor), { object: 'Hệ thống', action: 'edit', detail: PASSWORD_DETAIL }, trx);
@@ -127,7 +134,7 @@ export class AccountService {
     const rows = await this.db.selectFrom('auditLog').selectAll().where('userId', '=', actor.user.id).where('object', '=', 'Hệ thống').orderBy('occurredAt', 'desc').orderBy('auditId', 'desc').limit(2000).execute();
     const all: ActivityEntry[] = rows.map((r) => {
       const [software = '', os = ''] = (r.computer ?? '').split(' · ');
-      const action: ActivityAction = r.detail === PASSWORD_DETAIL ? 'password' : (r.action as ActivityAction);
+      const action: ActivityAction = ACCOUNT_DETAILS.get(r.detail ?? '') ?? (r.action as ActivityAction);
       return { id: r.auditId, at: r.occurredAt.toISOString(), action, software, os, computer: software, ip: r.ip ?? '' };
     });
     return page(all, q, (a) => a.at, (a) => `${a.os} ${a.computer} ${a.ip} ${ACTIVITY_LABELS[a.action]}`);

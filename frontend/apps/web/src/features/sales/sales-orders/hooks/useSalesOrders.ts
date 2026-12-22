@@ -15,6 +15,10 @@ export function useSalesOrder(id: string | null) {
   });
 }
 
+export function useSalesOrderHistory(id: string | null) {
+  return useQuery({ queryKey: ['sales-order-history', id], queryFn: () => salesOrdersApi.history(id as string), enabled: id !== null, staleTime: 0 });
+}
+
 export function useOpenOrderLines(enabled = true) {
   return useQuery({ queryKey: ['sales-order-open-lines'], queryFn: salesOrdersApi.openLines, enabled, staleTime: 0 });
 }
@@ -27,7 +31,7 @@ export function useQuoteLines(enabled = true) {
 function useInvalidate() {
   const queryClient = useQueryClient();
   return () => {
-    for (const key of ['sales-orders', 'sales-order', 'sales-order-open-lines', 'stock', 'reference-docs']) {
+    for (const key of ['sales-orders', 'sales-order', 'sales-order-history', 'sales-order-open-lines', 'stock', 'reference-docs']) {
       void queryClient.invalidateQueries({ queryKey: [key] });
     }
   };

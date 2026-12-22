@@ -27,7 +27,12 @@ export function ModuleSidebar() {
             <div className="sidebar-title">{current.label}</div>
             {actions.map((action) =>
               action.dialog ? (
-                <button key={action.path} type="button" className="nav-item nav-button" onClick={() => action.dialog && openDialog(action.dialog, action.method)}>
+                <button
+                  key={action.path}
+                  type="button"
+                  className="nav-item nav-button"
+                  onClick={() => action.dialog && openDialog(action.dialog, action.method)}
+                >
                   {action.label}
                 </button>
               ) : (
@@ -48,7 +53,9 @@ export function ModuleSidebar() {
           >
             {module.icon}
             <span>{module.label}</span>
-            {module.key === 'kho' && <Badge count={waiting} size="small" title={`${waiting} đơn đang chờ hàng`} />}
+            {module.key === 'kho' && (
+              <Badge count={waiting} size="small" title={`${waiting} đơn đang chờ hàng`} />
+            )}
           </NavLink>
         ))}
       </nav>

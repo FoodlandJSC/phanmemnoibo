@@ -1,13 +1,14 @@
 import type { ToolDecreaseCandidate, ToolDecreaseVoucher, ToolDecreaseVoucherInput } from '@foodland/shared';
-import { toolDecreasesDb } from '@/mocks/toolDecreasesDb';
+import { http, query } from '@/shared/api/http';
 
-/** Hiện trỏ vào dữ liệu giả; khi có backend thì thay bằng http client cùng chữ ký. */
+const base = '/tool-decreases';
+
 export const toolDecreasesApi = {
-  list: (): Promise<ToolDecreaseVoucher[]> => toolDecreasesDb.list(),
-  get: (id: string): Promise<ToolDecreaseVoucher> => toolDecreasesDb.get(id),
-  candidates: (exceptId?: string): Promise<ToolDecreaseCandidate[]> => toolDecreasesDb.candidates(exceptId),
-  create: (input: ToolDecreaseVoucherInput): Promise<ToolDecreaseVoucher> => toolDecreasesDb.create(input),
-  update: (id: string, input: ToolDecreaseVoucherInput): Promise<ToolDecreaseVoucher> => toolDecreasesDb.update(id, input),
-  remove: (id: string): Promise<void> => toolDecreasesDb.remove(id),
-  nextNo: (): Promise<string> => toolDecreasesDb.nextNo(),
+  list: () => http.get<ToolDecreaseVoucher[]>(base),
+  get: (id: string) => http.get<ToolDecreaseVoucher>(`${base}/${id}`),
+  candidates: (exceptId?: string) => http.get<ToolDecreaseCandidate[]>(`${base}/candidates${query({ exceptId })}`),
+  create: (input: ToolDecreaseVoucherInput) => http.post<ToolDecreaseVoucher>(base, input),
+  update: (id: string, input: ToolDecreaseVoucherInput) => http.put<ToolDecreaseVoucher>(`${base}/${id}`, input),
+  remove: (id: string) => http.delete(`${base}/${id}`),
+  nextNo: () => http.get<{ no: string }>(`${base}/next-no`).then((r) => r.no),
 };

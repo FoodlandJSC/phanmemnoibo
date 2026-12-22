@@ -16,9 +16,8 @@ import {
   type PurchaseOrderListParams,
   type PurchaseOrderStatus,
 } from '@foodland/shared';
-import { DataGrid, useListGrid } from '@/shared/grid';
+import { DataGrid, useListGrid, withCreator } from '@/shared/grid';
 import { useHotkey } from '@/shared/hooks/useHotkey';
-import { downloadCsv } from '@/shared/lib/download';
 import { ISO_DATE } from '@/shared/lib/format';
 import { getPeriodRange } from '@/shared/lib/period';
 import { PeriodFilterBar, Select, Toolbar, useAppApi, type PeriodValue, type ToolbarAction } from '@/shared/ui';
@@ -27,6 +26,7 @@ import { PurchaseOrderFormModal, type FormMode } from '../components/PurchaseOrd
 import { purchaseOrderColumns, type PurchaseOrderGridRow } from '../config/columns';
 import { buildLineColumns, buildLineTotalRow } from '../config/lineColumns';
 import { useDeletePurchaseOrder, usePurchaseOrder, usePurchaseOrders } from '../hooks/usePurchaseOrders';
+import { exportGrid } from '@/shared/grid/exportGrid';
 
 type StatusFilter = PurchaseOrderStatus | 'all';
 
@@ -44,8 +44,8 @@ const LINE_COLUMNS = buildLineColumns({ editable: false });
 const sumAmount = (row: PurchaseOrderGridRow) => row.totalAmount;
 
 function createInitialFilter(): PeriodValue {
-  const [from, to] = getPeriodRange('thisMonth');
-  return { period: 'thisMonth', from, to };
+  const [from, to] = getPeriodRange('monthToDate');
+  return { period: 'monthToDate', from, to };
 }
 
 function toParams(filter: PeriodValue, status: StatusFilter): PurchaseOrderListParams {
@@ -125,7 +125,7 @@ export function PurchaseOrdersPage() {
   const handleExport = () => {
     const api = apiRef.current;
     if (!api) return;
-    downloadCsv('don-mua-hang', api.getDataAsCsv({ skipPinnedBottom: true }) ?? '');
+    exportGrid(api, 'don-mua-hang', 'Danh sách đơn mua hàng');
   };
 
   const notReady = () => message.info('Chức năng này chưa làm ở bước đầu.');
@@ -137,7 +137,7 @@ export function PurchaseOrdersPage() {
     { key: 'edit', label: 'Sửa', icon: <EditOutlined />, disabled: !hasSelection, onClick: () => openForm('edit', selectedId) },
     { key: 'duplicate', label: 'Nhân bản', icon: <CopyOutlined />, disabled: !hasSelection, onClick: () => openForm('create', selectedId) },
     { key: 'delete', label: 'Xóa', icon: <DeleteOutlined />, danger: true, disabled: !hasSelection, onClick: handleDelete },
-    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất file CSV (mở được bằng Excel)', onClick: handleExport },
+    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất bảng đang hiện ra file Excel', onClick: handleExport },
     { key: 'email', label: 'Gửi email', icon: <MailOutlined />, disabled: !hasSelection, onClick: notReady },
     { key: 'zalo', label: 'Gửi Zalo', icon: <MessageOutlined />, disabled: !hasSelection, onClick: notReady },
     {
@@ -167,7 +167,7 @@ export function PurchaseOrdersPage() {
         <DataGrid<PurchaseOrderGridRow>
           {...gridProps}
           rowData={list.data ?? []}
-          columnDefs={purchaseOrderColumns}
+          columnDefs={withCreator(purchaseOrderColumns)}
           defaultColDef={GRID_DEFAULT_COL_DEF}
           pinnedBottomRowData={totalRow}
           loading={list.isFetching}

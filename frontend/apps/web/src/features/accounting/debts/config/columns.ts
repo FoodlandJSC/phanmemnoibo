@@ -1,9 +1,16 @@
 import type { ColDef, ICellRendererParams } from 'ag-grid-community';
 import { createElement } from 'react';
-import { DEBT_STATUS_LABEL, type DebtDoc, type DebtKind, type DebtRow } from '@foodland/shared';
+import { DEBT_LEVEL_ORDER, DEBT_STATUS_LABEL, levelOfDays, overdueDaysOf, type DebtDoc, type DebtKind, type DebtLevel, type DebtRow } from '@foodland/shared';
 import { fmtDate, fmtNumber } from '@/shared/lib/format';
 
-export type DebtGridRow = DebtRow & { id: string; totalLabel?: string; groupNames: string };
+export type DebtGridRow = DebtRow & {
+  id: string;
+  totalLabel?: string;
+  groupNames: string;
+  level: DebtLevel;
+  maxOverdueDays: number;
+  overdueAmount: number;
+};
 export type DebtDocRow = DebtDoc & { totalLabel?: string };
 
 /** Số âm hiện trong ngoặc như MISA, ví dụ (1.500.000). */
@@ -21,6 +28,26 @@ function money<T>(field: keyof T & string, headerName: string, width = 170): Col
   } as unknown as ColDef<T>;
 }
 
+/** Nhãn màu mức độ quá hạn (xanh, vàng, đỏ); luôn kèm chữ để không chỉ dựa vào màu. */
+export function levelTag(level: DebtLevel, days: number) {
+  const text = level === 'ok' ? 'Chưa quá hạn' : `Quá hạn ${fmtNumber(days)} ngày`;
+  return createElement('span', { className: `debt-tag debt-tag-${level}` }, text);
+}
+
+const levelColumn: ColDef<DebtGridRow> = {
+  colId: 'level',
+  headerName: 'Mức độ',
+  width: 160,
+  pinned: 'left',
+  cellClass: (p) => (p.data && !p.node?.rowPinned ? `debt-cell-${p.data.level}` : ''),
+  valueGetter: (p) => (p.data && !p.node?.rowPinned ? (p.data.level === 'ok' ? 'Chưa quá hạn' : `Quá hạn ${p.data.maxOverdueDays} ngày`) : ''),
+  // Sắp xếp theo mức đỏ, vàng, xanh rồi tới số ngày quá hạn.
+  comparator: (_a, _b, nodeA, nodeB) =>
+    DEBT_LEVEL_ORDER.indexOf(nodeA.data?.level ?? 'ok') - DEBT_LEVEL_ORDER.indexOf(nodeB.data?.level ?? 'ok') ||
+    (nodeB.data?.maxOverdueDays ?? 0) - (nodeA.data?.maxOverdueDays ?? 0),
+  cellRenderer: (p: ICellRendererParams<DebtGridRow>) => (p.data && !p.node.rowPinned ? levelTag(p.data.level, p.data.maxOverdueDays) : null),
+};
+
 /** Cột của lưới danh sách đối tượng còn nợ, theo MISA. Quận/Huyện chưa có trong hồ sơ đối tượng nên bỏ. */
 export function partnerColumns(kind: DebtKind): ColDef<DebtGridRow>[] {
   const receivable = kind === 'receivable';
@@ -32,10 +59,12 @@ export function partnerColumns(kind: DebtKind): ColDef<DebtGridRow>[] {
     valueFormatter: (p) => p.data?.totalLabel ?? (p.value as string),
   };
   return [
+    levelColumn,
     ...(receivable ? [code, name] : [name, code]),
     money<DebtGridRow>('invoiceOutstanding', receivable ? 'Số còn phải thu theo HĐ' : 'Số còn phải trả theo HĐ'),
     money<DebtGridRow>('other', receivable ? 'Số thu trước/Giảm trừ khác' : 'Số trả trước/Giảm trừ khác'),
     money<DebtGridRow>('balance', receivable ? 'Số còn phải thu' : 'Số còn phải trả'),
+    money<DebtGridRow>('overdueAmount', receivable ? 'Số nợ đã quá hạn' : 'Số nợ đã quá hạn phải trả'),
     { field: 'address', headerName: 'Địa chỉ', width: 260 },
     { field: 'taxCode', headerName: 'Mã số thuế', width: 140 },
     { field: 'phone', headerName: 'Điện thoại', width: 150 },
@@ -69,7 +98,7 @@ const date = (field: string, headerName: string): ColDef<DebtDocRow> => ({
 });
 
 /** Cột lưới "Chi tiết"; `openDoc` mở chứng từ khi bấm vào số chứng từ. */
-export function docColumns(kind: DebtKind, openDoc: (doc: DebtDoc) => void): ColDef<DebtDocRow>[] {
+export function docColumns(kind: DebtKind, openDoc: (doc: DebtDoc) => void, asOf: string): ColDef<DebtDocRow>[] {
   const receivable = kind === 'receivable';
   const amount = (field: keyof DebtDocRow & string, headerName: string) => money<DebtDocRow>(field, headerName, 160);
   return [
@@ -86,6 +115,17 @@ export function docColumns(kind: DebtKind, openDoc: (doc: DebtDoc) => void): Col
     },
     ...(receivable ? [] : [date('invoiceDate', 'Ngày hóa đơn'), { field: 'invoiceNo', headerName: 'Số hóa đơn', width: 140 } as ColDef<DebtDocRow>]),
     date('dueDate', 'Hạn thanh toán'),
+    {
+      colId: 'overdue',
+      headerName: 'Mức độ quá hạn',
+      width: 160,
+      valueGetter: (p) => (p.data && !p.data.totalLabel ? overdueDaysOf(p.data, asOf) : null),
+      cellRenderer: (p: ICellRendererParams<DebtDocRow>) => {
+        if (!p.data || p.data.totalLabel || p.data.outstanding <= 0) return null;
+        const days = overdueDaysOf(p.data, asOf);
+        return levelTag(levelOfDays(days), days);
+      },
+    },
     amount('amount', receivable ? 'Phải thu theo HĐ' : 'Phải trả theo HĐ'),
     amount('settled', receivable ? 'Số đã thu/Giảm trừ HĐ' : 'Số đã trả/Giảm trừ HĐ'),
     amount('outstanding', receivable ? 'Số còn phải thu theo HĐ' : 'Số còn phải trả theo HĐ'),

@@ -1,12 +1,16 @@
 import type { OpeningStockLine, StockDetail, StockRow } from '@foodland/shared';
-import { openingDb } from '@/mocks/openingDb';
-import { stockDb } from '@/mocks/stockDb';
+import { http, query } from '@/shared/api/http';
 
-/** Hiện trỏ vào dữ liệu giả; khi có backend thì thay bằng http client cùng chữ ký. */
-export const stockApi = {
-  overview: (warehouseCodes: string[], priceFrom: string, priceTo: string): Promise<StockRow[]> =>
-    stockDb.overview(warehouseCodes, priceFrom, priceTo),
-  detail: (itemId: string, warehouseCodes: string[]): Promise<StockDetail> => stockDb.detail(itemId, warehouseCodes),
-  openingLines: (): Promise<OpeningStockLine[]> => openingDb.stockLines(),
-  saveOpening: (input: { lines: OpeningStockLine[]; performerId: string }): Promise<void> => openingDb.saveStock(input.lines, input.performerId),
+interface StockApi {
+  overview: (warehouseCodes: string[], priceFrom: string, priceTo: string) => Promise<StockRow[]>;
+  detail: (itemId: string, warehouseCodes: string[]) => Promise<StockDetail>;
+  openingLines: () => Promise<OpeningStockLine[]>;
+  saveOpening: (input: { lines: OpeningStockLine[]; performerId: string }) => Promise<void>;
+}
+
+export const stockApi: StockApi = {
+  overview: (warehouseCodes, priceFrom, priceTo) => http.get<StockRow[]>(`/stock/overview${query({ warehouses: warehouseCodes.join(','), priceFrom, priceTo })}`),
+  detail: (itemId, warehouseCodes) => http.get<StockDetail>(`/stock/detail/${itemId}${query({ warehouses: warehouseCodes.join(',') })}`),
+  openingLines: () => http.get<OpeningStockLine[]>('/opening/stock-lines'),
+  saveOpening: (input) => http.put('/opening/stock-lines', input),
 };

@@ -1,14 +1,20 @@
-import { purchaseOrdersDb } from '@/mocks/audited';
+import type { PurchaseOrder, PurchaseOrderInput, PurchaseOrderListParams, PurchaseOrderSummary } from '@foodland/shared';
+import { http, query } from '@/shared/api/http';
 
-/**
- * Lớp gọi API của Đơn mua hàng. Hiện trỏ vào dữ liệu giả (src/mocks).
- * Khi có backend: thay phần thân bằng lời gọi HTTP, giữ nguyên chữ ký để hooks/trang không phải sửa.
- */
-export const purchaseOrdersApi = {
-  list: purchaseOrdersDb.list,
-  get: purchaseOrdersDb.get,
-  create: purchaseOrdersDb.create,
-  update: purchaseOrdersDb.update,
-  remove: purchaseOrdersDb.remove,
-  nextOrderNo: purchaseOrdersDb.nextOrderNo,
-};
+interface PurchaseOrdersApi {
+  list: (params: PurchaseOrderListParams) => Promise<PurchaseOrderSummary[]>;
+  get: (id: string) => Promise<PurchaseOrder>;
+  create: (input: PurchaseOrderInput) => Promise<PurchaseOrder>;
+  update: (id: string, input: PurchaseOrderInput) => Promise<PurchaseOrder>;
+  remove: (id: string) => Promise<void>;
+  nextOrderNo: () => Promise<string>;
+}
+
+export const purchaseOrdersApi: PurchaseOrdersApi = {
+      list: ({ from, to, status }) => http.get<PurchaseOrderSummary[]>(`/purchase-orders${query({ from, to, status })}`),
+      get: (id) => http.get<PurchaseOrder>(`/purchase-orders/${id}`),
+      create: (input) => http.post<PurchaseOrder>('/purchase-orders', input),
+      update: (id, input) => http.put<PurchaseOrder>(`/purchase-orders/${id}`, input),
+      remove: (id) => http.delete(`/purchase-orders/${id}`),
+      nextOrderNo: async () => (await http.get<{ orderNo: string }>('/purchase-orders/next-no')).orderNo,
+    };

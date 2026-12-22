@@ -19,17 +19,19 @@ export function ModuleTabs() {
       <Tabs
         size="small"
         activeKey={pathname}
-        items={current.tabs.filter((tab) => canSee(tab.path)).map((tab) => ({
-          key: tab.path,
-          label:
-            tab.path === '/kho/cho-hang-ve' ? (
-              <>
-                {tab.label} <Badge count={waiting} size="small" />
-              </>
-            ) : (
-              tab.label
-            ),
-        }))}
+        items={current.tabs
+          .filter((tab) => canSee(tab.path))
+          .map((tab) => ({
+            key: tab.path,
+            label:
+              tab.path === '/kho/cho-hang-ve' ? (
+                <>
+                  {tab.label} <Badge count={waiting} size="small" />
+                </>
+              ) : (
+                tab.label
+              ),
+          }))}
         onChange={(key) => navigate(key)}
         tabBarStyle={{ margin: 0 }}
       />

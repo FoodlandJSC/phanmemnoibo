@@ -1,4 +1,4 @@
-import { paymentFormsDb } from '@/mocks/otherCatalogsDb';
+import type { PaymentForm } from '@foodland/shared';
+import { catalogApi, type CatalogApi } from '@/shared/api/catalog';
 
-/** Hiện trỏ vào dữ liệu giả; khi có backend thì thay bằng http client cùng chữ ký. */
-export const paymentFormsApi = paymentFormsDb;
+export const paymentFormsApi: CatalogApi<PaymentForm> = catalogApi<PaymentForm>('payment-forms');

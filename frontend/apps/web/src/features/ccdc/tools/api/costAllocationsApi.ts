@@ -1,14 +1,15 @@
 import type { CostAllocationItem, CostAllocationVoucher, CostAllocationVoucherInput, CostDistribution } from '@foodland/shared';
-import { costAllocationsDb } from '@/mocks/costAllocationsDb';
+import { http, query } from '@/shared/api/http';
 
-/** Hiện trỏ vào dữ liệu giả; khi có backend thì thay bằng http client cùng chữ ký. */
+const base = '/tool-allocations';
+
 export const costAllocationsApi = {
-  list: (): Promise<CostAllocationVoucher[]> => costAllocationsDb.list(),
-  get: (id: string): Promise<CostAllocationVoucher> => costAllocationsDb.get(id),
-  findByPeriod: (month: number, year: number): Promise<CostAllocationVoucher | null> => costAllocationsDb.findByPeriod(month, year),
-  propose: (month: number, year: number): Promise<{ items: CostAllocationItem[]; distributions: CostDistribution[] }> => costAllocationsDb.propose(month, year),
-  create: (input: CostAllocationVoucherInput): Promise<CostAllocationVoucher> => costAllocationsDb.create(input),
-  update: (id: string, input: CostAllocationVoucherInput): Promise<CostAllocationVoucher> => costAllocationsDb.update(id, input),
-  remove: (id: string): Promise<void> => costAllocationsDb.remove(id),
-  nextNo: (): Promise<string> => costAllocationsDb.nextNo(),
+  list: () => http.get<CostAllocationVoucher[]>(base),
+  get: (id: string) => http.get<CostAllocationVoucher>(`${base}/${id}`),
+  findByPeriod: (month: number, year: number) => http.get<{ voucher: CostAllocationVoucher | null }>(`${base}/by-period${query({ month, year })}`).then((r) => r.voucher),
+  propose: (month: number, year: number) => http.get<{ items: CostAllocationItem[]; distributions: CostDistribution[] }>(`${base}/propose${query({ month, year })}`),
+  create: (input: CostAllocationVoucherInput) => http.post<CostAllocationVoucher>(base, input),
+  update: (id: string, input: CostAllocationVoucherInput) => http.put<CostAllocationVoucher>(`${base}/${id}`, input),
+  remove: (id: string) => http.delete(`${base}/${id}`),
+  nextNo: () => http.get<{ no: string }>(`${base}/next-no`).then((r) => r.no),
 };

@@ -1,6 +1,9 @@
+import { createElement } from 'react';
 import type { ColDef, ValueFormatterParams } from 'ag-grid-community';
 import {
+  ITEM_BCG_LABELS,
   ORDER_STATUS_LABELS,
+  type ItemBcg,
   type BreakdownRow,
   type CustomerStat,
   type CustomerStatus,
@@ -101,8 +104,80 @@ const profitHeader = {
   width: 140,
 } as const;
 
-/** Bỏ cột lợi nhuận với người không được xem. */
-export const withoutProfit = <T,>(columns: ColDef<T>[], canSee: boolean) => (canSee ? columns : columns.filter((c) => (c.field as string | undefined) !== 'profit'));
+const PROFIT_FIELDS = ['profit', 'prevProfit', 'cost', 'prevCost', 'avgCost', 'prevAvgCost', 'uncostedRevenue'];
+const PROFIT_COLS = ['profitChange', 'profitPercent', 'margin'];
+
+/** Bỏ cột giá nhập, lợi nhuận với người không được xem. */
+export const withoutProfit = <T,>(columns: ColDef<T>[], canSee: boolean) => (canSee ? columns : columns.filter((c) => !['profit', 'prevProfit'].includes(c.field as string) && !['profitChange', 'profitPercent'].includes(c.colId ?? '')));
+
+/** Phân loại mặt hàng theo lợi nhuận (lãi cao, bán đều, đang tăng trưởng, không bán được / lãi thấp / bán ít). */
+function BcgTag(p: { value: ItemBcg | null | undefined; node: { rowPinned?: string | undefined } }) {
+  if (p.node.rowPinned) return null;
+  return p.value ? createElement('span', { className: `bcg-tag bcg-tag-${p.value}` }, ITEM_BCG_LABELS[p.value]) : createElement('span', { className: 'bcg-tag' }, 'Chưa có giá nhập');
+}
+
+const bcgColumn: ColDef<ItemStat> = {
+  field: 'bcg',
+  headerName: 'Phân loại',
+  headerTooltip: 'Theo lợi nhuận: lãi cao, bán đều, đang tăng trưởng, không bán được / lãi thấp / bán ít. Bấm "Cách tính" để xem quy tắc. Trống khi chưa có giá nhập.',
+  width: 290,
+  filter: false,
+  cellRenderer: BcgTag,
+};
+
+const NOW = ' kỳ này';
+const BEFORE = ' kỳ so sánh';
+const amount = (field: keyof ItemStat, headerName: string, tooltip: string, width = 140): ColDef<ItemStat> => ({
+  field,
+  headerName,
+  headerTooltip: tooltip,
+  width,
+  ...numeric,
+  valueFormatter: optionalNumber,
+});
+
+/**
+ * Tab Phân loại hàng: đủ số lượng, giá bán, giá nhập, tổng bán, tổng nhập, lợi nhuận của kỳ này và kỳ so sánh để đặt cạnh nhau.
+ * Giá nhập và lợi nhuận chỉ hiện cho người được xem lợi nhuận (xem `withoutProfit`).
+ */
+export const bcgColumns: ColDef<ItemStat>[] = [
+  rank as ColDef<ItemStat>,
+  { field: 'code', headerName: 'Mã hàng', width: 140 },
+  { field: 'name', headerName: 'Tên hàng', flex: 1, minWidth: 220 },
+  { field: 'categoryName', headerName: 'Nhóm hàng', width: 160 },
+  { field: 'unit', headerName: 'ĐVT', width: 75 },
+  { ...bcgColumn, width: 130 },
+  { field: 'quantity', headerName: 'Số lượng bán' + NOW, headerTooltip: 'Đã trừ hàng trả lại.', width: 150, ...numeric },
+  amount('avgPrice', 'Giá bán TB' + NOW, 'Doanh thu chia số lượng bán.'),
+  amount('avgCost', 'Giá nhập TB' + NOW, 'Giá nhập chia số lượng của các dòng đã có giá nhập.'),
+  { field: 'revenue', headerName: 'Tổng bán' + NOW, headerTooltip: 'Doanh thu: chưa thuế, sau chiết khấu, trừ hàng trả lại.', width: 150, ...numeric },
+  amount('cost', 'Tổng nhập' + NOW, 'Giá nhập (giá gốc + thuế + phí vận chuyển − chiết khấu) của hàng đã bán, chỉ các dòng đã xuất kho đúng lô.', 150),
+  { field: 'profit', ...profitHeader, headerName: 'Lợi nhuận' + NOW, ...numeric, width: 155, valueFormatter: optionalNumber },
+  {
+    colId: 'margin',
+    headerName: 'Lãi % kỳ này',
+    headerTooltip: 'Lợi nhuận chia doanh thu của các dòng đã có giá nhập.',
+    width: 120,
+    type: 'rightAligned',
+    filter: 'agNumberColumnFilter',
+    valueGetter: (p) => {
+      const row = p.data;
+      if (!row || (row as { totalLabel?: string }).totalLabel || row.profit === null) return null;
+      const base = row.revenue - row.uncostedRevenue;
+      return base ? (row.profit / base) * 100 : null;
+    },
+    valueFormatter: (p) => (p.value === null ? '' : percentText(p.value as number)),
+  },
+  { field: 'prevQuantity', headerName: 'Số lượng bán' + BEFORE, headerTooltip: 'Đã trừ hàng trả lại.', width: 170, ...numeric },
+  amount('prevAvgPrice', 'Giá bán TB' + BEFORE, 'Doanh thu chia số lượng bán ở kỳ so sánh.', 170),
+  amount('prevAvgCost', 'Giá nhập TB' + BEFORE, 'Giá nhập chia số lượng ở kỳ so sánh.', 170),
+  { field: 'prevRevenue', headerName: 'Tổng bán' + BEFORE, headerTooltip: 'Doanh thu ở kỳ so sánh.', width: 170, ...numeric },
+  amount('prevCost', 'Tổng nhập' + BEFORE, 'Giá nhập của hàng đã bán ở kỳ so sánh.', 170),
+  { field: 'prevProfit', headerName: 'Lợi nhuận' + BEFORE, headerTooltip: 'Lợi nhuận ở kỳ so sánh.', width: 175, ...numeric, valueFormatter: optionalNumber },
+  changeColumn<ItemStat>('Tăng giảm LN', (r) => (r.profit ?? 0) - (r.prevProfit ?? 0), 'profitChange'),
+  percentChangeColumn<ItemStat>('Tăng giảm LN %', (r) => r.profit ?? 0, (r) => r.prevProfit ?? 0, 'profitPercent'),
+  amount('uncostedRevenue', 'Bán chưa có giá nhập', 'Doanh thu của các dòng chưa xuất kho đúng lô nên chưa có giá nhập; không nằm trong lợi nhuận.', 170),
+];
 
 export const itemColumns = (totalRevenue: number, prevTotalRevenue: number): ColDef<ItemStat>[] => [
   rank as ColDef<ItemStat>,
@@ -110,6 +185,7 @@ export const itemColumns = (totalRevenue: number, prevTotalRevenue: number): Col
   { field: 'name', headerName: 'Tên hàng', flex: 1, minWidth: 220 },
   { field: 'categoryName', headerName: 'Nhóm hàng', width: 170 },
   { field: 'unit', headerName: 'ĐVT', width: 80 },
+  bcgColumn,
   { field: 'quantity', headerName: 'Số lượng bán', width: 125, ...numeric },
   { field: 'prevQuantity', headerName: 'SL kỳ so sánh', headerTooltip: 'Số lượng bán ở kỳ so sánh.', width: 125, ...numeric },
   changeColumn<ItemStat>('Tăng giảm SL', (r) => r.quantity - r.prevQuantity, 'quantityChange'),

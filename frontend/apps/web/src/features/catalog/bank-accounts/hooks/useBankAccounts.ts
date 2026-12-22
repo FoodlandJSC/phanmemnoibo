@@ -12,20 +12,6 @@ function useInvalidate() {
   return () => Promise.all(['bank-accounts', 'cash-vouchers'].map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
 }
 
-export function useBankBalance(accountId: string) {
-  return useQuery({ queryKey: ['bank-lookup', 'balance', accountId], queryFn: () => bankAccountsApi.lookupBalance(accountId), staleTime: 0, gcTime: 0 });
-}
-
-export function useBankHistory(accountId: string, range: { from: string; to: string } | null) {
-  return useQuery({
-    queryKey: ['bank-lookup', 'history', accountId, range],
-    queryFn: () => bankAccountsApi.lookupHistory(accountId, range!.from, range!.to),
-    enabled: range !== null,
-    staleTime: 0,
-    gcTime: 0,
-  });
-}
-
 export function useSaveBankAccount() {
   const invalidate = useInvalidate();
   return useMutation({

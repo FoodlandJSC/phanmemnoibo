@@ -1,9 +1,18 @@
-import type { DeliveryConfirmInput, Shipment } from '@foodland/shared';
-import { deliveryDb } from '@/mocks/deliveryDb';
+import type {
+  DeliveryConfirmInput,
+  DriverLocation,
+  DriverLocationInput,
+  Shipment,
+  ShipmentGeoRequest,
+  ShipmentGeoResponse,
+} from '@foodland/shared';
+import { http } from '@/shared/api/http';
 
-/** Hiện trỏ vào dữ liệu giả; khi có backend thì thay bằng http client cùng chữ ký. */
 export const shipmentsApi = {
-  list: (): Promise<Shipment[]> => deliveryDb.shipments(),
-  confirm: (input: DeliveryConfirmInput): Promise<void> => deliveryDb.confirm(input),
-  revert: (id: string): Promise<void> => deliveryDb.revert(id),
+  list: () => http.get<Shipment[]>('/delivery/shipments'),
+  confirm: (input: DeliveryConfirmInput) => http.post('/delivery/confirm', input),
+  revert: (id: string) => http.post(`/delivery/${id}/revert`),
+  geo: (input: ShipmentGeoRequest) => http.post<ShipmentGeoResponse>('/delivery/geo', input),
+  drivers: () => http.get<DriverLocation[]>('/delivery/drivers'),
+  sendLocation: (input: DriverLocationInput) => http.post('/delivery/location', input),
 };

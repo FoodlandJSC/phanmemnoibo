@@ -1,11 +1,10 @@
 import type { BankTransfer, BankTransferInput } from '@foodland/shared';
-import { bankTransfersDb } from '@/mocks/audited';
+import { http } from '@/shared/api/http';
 
-/** Hiện trỏ vào dữ liệu giả; khi có backend thì thay bằng http client cùng chữ ký. */
 export const bankTransfersApi = {
-  get: (id: string): Promise<BankTransfer> => bankTransfersDb.get(id),
-  create: (input: BankTransferInput): Promise<BankTransfer> => bankTransfersDb.create(input),
-  update: (id: string, input: BankTransferInput): Promise<BankTransfer> => bankTransfersDb.update(id, input),
-  remove: (id: string): Promise<void> => bankTransfersDb.remove(id),
-  nextNo: (): Promise<string> => bankTransfersDb.nextNo(),
+  get: (id: string) => http.get<BankTransfer>(`/bank-transfers/${id}`),
+  create: (input: BankTransferInput) => http.post<BankTransfer>('/bank-transfers', input),
+  update: (id: string, input: BankTransferInput) => http.put<BankTransfer>(`/bank-transfers/${id}`, input),
+  remove: (id: string) => http.delete(`/bank-transfers/${id}`),
+  nextNo: () => http.get<{ no: string }>('/bank-transfers/next-no').then((r) => r.no),
 };

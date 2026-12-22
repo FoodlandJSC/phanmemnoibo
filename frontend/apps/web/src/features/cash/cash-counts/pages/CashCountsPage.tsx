@@ -4,12 +4,12 @@ import type { ColDef } from 'ag-grid-community';
 import type { CashCount } from '@foodland/shared';
 import { DataGrid, useListGrid } from '@/shared/grid';
 import { useHotkey } from '@/shared/hooks/useHotkey';
-import { downloadCsv } from '@/shared/lib/download';
 import { fmtDate } from '@/shared/lib/format';
 import { Toolbar, useAppApi, type ToolbarAction } from '@/shared/ui';
 import { CashCountFlow } from '../components/CashCountFlow';
 import { denominationColumns, denominationTotalRow, type DenominationRow } from '../config/denominationColumns';
 import { useCashCounts, useDeleteCashCount } from '../hooks/useCashCounts';
+import { exportGrid } from '@/shared/grid/exportGrid';
 
 type Row = CashCount & { totalLabel?: string };
 
@@ -93,8 +93,8 @@ export function CashCountsPage() {
       key: 'export',
       label: 'Xuất excel',
       icon: <FileExcelOutlined />,
-      title: 'Xuất file CSV (mở được bằng Excel)',
-      onClick: () => apiRef.current && downloadCsv('kiem-ke-quy', apiRef.current.getDataAsCsv({ skipPinnedBottom: true }) ?? ''),
+      title: 'Xuất bảng đang hiện ra file Excel',
+      onClick: () => apiRef.current && exportGrid(apiRef.current, 'kiem-ke-quy', 'Danh sách kiểm kê quỹ'),
     },
     { key: 'clear-filter', label: 'Bỏ lọc cột', icon: <FilterOutlined />, onClick: () => apiRef.current?.setFilterModel(null) },
     { key: 'feedback', label: 'Góp ý', icon: <MessageOutlined />, onClick: notReady },

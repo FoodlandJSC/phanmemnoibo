@@ -21,7 +21,7 @@ export const splitName = (fullName: string): { lastName: string; firstName: stri
 };
 export const joinName = (lastName: string, firstName: string) => `${lastName.trim()} ${firstName.trim()}`.trim();
 
-const toAppUser = (row: Pick<Selectable<UserRow>, 'userId' | 'userCode' | 'fullName' | 'email' | 'phone' | 'jobTitle' | 'roleCode' | 'employeeId' | 'status'>): AppUser => ({
+const toAppUser = (row: Pick<Selectable<UserRow>, 'userId' | 'userCode' | 'fullName' | 'email' | 'phone' | 'jobTitle' | 'roleCode' | 'employeeId' | 'status' | 'twoFactorEnabledAt'>): AppUser => ({
   id: row.userId,
   userCode: row.userCode,
   ...splitName(row.fullName),
@@ -31,6 +31,7 @@ const toAppUser = (row: Pick<Selectable<UserRow>, 'userId' | 'userCode' | 'fullN
   roleCode: row.roleCode,
   employeeId: row.employeeId,
   status: row.status as UserStatus,
+  twoFactorEnabled: !!row.twoFactorEnabledAt,
 });
 
 const FIELD_LABELS: Partial<Record<keyof AppUser, string>> = {
@@ -108,7 +109,7 @@ export class UsersService {
     // Tự khóa mình thì không còn ai mở lại được.
     if (id === actor.user.id && (input.status !== 1 || input.roleCode !== ADMIN_ROLE)) throw badRequest('Không tự ngừng hoặc đổi vai trò của chính mình.');
     const before = toAppUser(current);
-    const after: AppUser = { ...input, id, userCode: input.userCode.trim().toUpperCase(), lastName: input.lastName.trim(), firstName: input.firstName.trim(), email: input.email.trim().toLowerCase(), phone: input.phone.trim(), jobTitle: input.jobTitle.trim() };
+    const after: AppUser = { ...input, id, twoFactorEnabled: before.twoFactorEnabled, userCode: input.userCode.trim().toUpperCase(), lastName: input.lastName.trim(), firstName: input.firstName.trim(), email: input.email.trim().toLowerCase(), phone: input.phone.trim(), jobTitle: input.jobTitle.trim() };
     const lines = [describeChanges(before, after, FIELD_LABELS)];
     if (before.roleCode !== after.roleCode) {
       const names = await this.db.selectFrom('role').select(['roleCode', 'roleName']).where('roleCode', 'in', [before.roleCode, after.roleCode]).execute();
@@ -135,6 +136,8 @@ export class UsersService {
         })
         .where('userId', '=', id)
         .execute();
+      // Đặt lại mật khẩu thì mọi phiên đang mở của người đó mất hiệu lực (trừ phiên đang thao tác).
+      if (passwordHash) await trx.updateTable('userSession').set({ revokedAt: new Date() }).where('userId', '=', id).where('sessionId', '<>', actor.sessionId).where('revokedAt', 'is', null).execute();
       await this.audit.record(auditActorOf(actor), { object: 'Người dùng', action: 'edit', reference: `Mã người dùng: ${after.userCode}`, detail: lines.filter(Boolean).join('\n') }, trx);
     });
   }

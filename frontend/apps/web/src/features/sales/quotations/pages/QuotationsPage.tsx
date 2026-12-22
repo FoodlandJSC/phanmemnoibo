@@ -2,15 +2,15 @@ import { useMemo, useState } from 'react';
 import { CopyOutlined, DeleteOutlined, EditOutlined, EyeOutlined, FileExcelOutlined, FilterOutlined, MailOutlined, PlusOutlined } from '@ant-design/icons';
 import type { ColDef } from 'ag-grid-community';
 import { computeQuotationTotals, type Quotation, type QuotationListParams } from '@foodland/shared';
-import { DataGrid, useListGrid } from '@/shared/grid';
+import { DataGrid, useListGrid, withCreator } from '@/shared/grid';
 import { useHotkey } from '@/shared/hooks/useHotkey';
-import { downloadCsv } from '@/shared/lib/download';
 import { fmtDate, ISO_DATE } from '@/shared/lib/format';
 import { getPeriodRange } from '@/shared/lib/period';
 import { PeriodFilterBar, Toolbar, useAppApi, type PeriodValue, type ToolbarAction } from '@/shared/ui';
 import { QuotationFormModal, type QuotationFormMode } from '../components/QuotationFormModal';
 import { quotationColumns, quotationTotalRow, type QuotationLineRow } from '../config/lineColumns';
 import { useDeleteQuotation, useQuotations } from '../hooks/useQuotations';
+import { exportGrid } from '@/shared/grid/exportGrid';
 
 type Row = Quotation & { totalLabel?: string };
 
@@ -38,8 +38,8 @@ const columns: ColDef<Row>[] = [
 ];
 
 function initialPeriod(): PeriodValue {
-  const [from, to] = getPeriodRange('thisMonth');
-  return { period: 'thisMonth', from, to };
+  const [from, to] = getPeriodRange('monthToDate');
+  return { period: 'monthToDate', from, to };
 }
 const toParams = (value: PeriodValue): QuotationListParams => ({
   from: value.from.format(ISO_DATE),
@@ -93,7 +93,7 @@ export function QuotationsPage() {
 
   const handleExport = () => {
     const api = apiRef.current;
-    if (api) downloadCsv('bao-gia', api.getDataAsCsv({ skipPinnedBottom: true }) ?? '');
+    if (api) exportGrid(api, 'bao-gia', 'Danh sách báo giá');
   };
 
   const none = !selected;
@@ -104,7 +104,7 @@ export function QuotationsPage() {
     { key: 'delete', label: 'Xóa', icon: <DeleteOutlined />, danger: true, disabled: none, onClick: handleDelete },
     { key: 'copy', label: 'Nhân bản', icon: <CopyOutlined />, disabled: none, onClick: () => selected && open('create', null, selected) },
     { key: 'send', label: 'Gửi email, Zalo', icon: <MailOutlined />, disabled: none, onClick: () => message.info('Chức năng này chưa làm ở bước đầu.') },
-    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất file CSV (mở được bằng Excel)', onClick: handleExport },
+    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất bảng đang hiện ra file Excel', onClick: handleExport },
     { key: 'clear-filter', label: 'Bỏ lọc cột', icon: <FilterOutlined />, onClick: () => apiRef.current?.setFilterModel(null) },
   ];
 
@@ -122,7 +122,7 @@ export function QuotationsPage() {
         <DataGrid<Row>
           {...gridProps}
           rowData={rows}
-          columnDefs={columns}
+          columnDefs={withCreator(columns)}
           defaultColDef={GRID_DEFAULT_COL_DEF}
           pinnedBottomRowData={totalRow}
           loading={list.isFetching}

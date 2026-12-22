@@ -13,9 +13,11 @@ export interface AppUser {
   /** Nhân viên tương ứng trong danh mục, nếu có. */
   employeeId: string | null;
   status: UserStatus;
+  /** Đã bật xác thực 2 yếu tố. Chỉ đọc: người dùng tự bật, quản trị chỉ đặt lại được. */
+  twoFactorEnabled: boolean;
 }
 
-export type AppUserInput = Omit<AppUser, 'id'> & {
+export type AppUserInput = Omit<AppUser, 'id' | 'twoFactorEnabled'> & {
   /** Bắt buộc khi thêm; khi sửa để trống nghĩa là giữ nguyên. */
   password?: string;
 };

@@ -55,6 +55,7 @@ import { quotationsApi } from '../api/quotationsApi';
 import { quotationColumns, quotationTotalRow, type QuotationLineRow } from '../config/lineColumns';
 import { useDeleteQuotation, useQuotation, useSaveQuotation } from '../hooks/useQuotations';
 import { withAccess } from '@/shared/ui';
+import { LinkedDocs } from '@/features/vouchers/linked-docs';
 
 export type QuotationFormMode = 'view' | 'edit' | 'create';
 
@@ -86,7 +87,7 @@ function QuotationFormModalView(props: QuotationFormModalProps) {
   const quote = useQuotation(creating ? null : props.id);
   const waiting = !creating && (quote.isFetching || !quote.data);
   return (
-    <Modal open width="min(1220px, 97vw)" footer={null} closable={false} maskClosable={false} style={{ top: 8 }}>
+    <Modal open width="min(1500px, 97vw)" footer={null} closable={false} maskClosable={false} style={{ top: 8 }}>
       {waiting ? (
         <Spin />
       ) : (
@@ -237,6 +238,10 @@ function QuotationForm({
       message.error('Nhập số báo giá.');
       return;
     }
+    if (!values.salesPersonId) {
+      message.error('Chọn NV bán hàng.');
+      return;
+    }
     const filled = lines.filter((l) => l.itemCode);
     if (filled.length === 0) {
       message.error('Báo giá cần có ít nhất một dòng hàng.');
@@ -377,12 +382,13 @@ function QuotationForm({
             <Form.Item name="note" label="Ghi chú">
               <Input />
             </Form.Item>
-            <Form.Item name="salesPersonId" label="NV bán hàng">
+            <Form.Item name="salesPersonId" label="NV bán hàng" required>
               <EmployeeSelect disabled={readOnly} />
             </Form.Item>
             <Form.Item label="Tham chiếu">
               <span className="po-refs">{references.join(', ')}</span>
               <Button size="small" icon={<SearchOutlined />} title="Chọn chứng từ tham chiếu" disabled={readOnly} onClick={() => setPickingReference(true)} />
+              <span className="po-refs-linked"><LinkedDocs kind="quotation" id={record?.id} /></span>
             </Form.Item>
           </fieldset>
           <fieldset className="po-box">

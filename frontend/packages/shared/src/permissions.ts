@@ -34,7 +34,10 @@ export const FUNCTION_GROUPS = [
   },
   {
     label: 'Giao nhận',
-    items: [{ key: 'delivery', label: 'Theo dõi giao nhận, xác nhận giao hàng' }],
+    items: [
+      { key: 'delivery', label: 'Theo dõi giao nhận, xác nhận giao hàng' },
+      { key: 'driver', label: 'Người giao: chỉ trang Người giao, đơn được gán cho mình' },
+    ],
   },
   {
     label: 'Thống kê',

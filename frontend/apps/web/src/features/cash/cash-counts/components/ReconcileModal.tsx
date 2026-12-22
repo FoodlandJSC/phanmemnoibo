@@ -5,7 +5,7 @@ import type { CashKind, CashReconcileRow } from '@foodland/shared';
 import { CashVoucherFormModal, type CashFormMode } from '@/features/cash/cash-vouchers';
 import { DocViewer, type ViewedDoc } from '@/features/vouchers/doc-viewer';
 import { DataGrid } from '@/shared/grid';
-import { downloadCsv } from '@/shared/lib/download';
+import { downloadExcel, excelDate, excelNumber } from '@/shared/lib/excel';
 import { fmtDate, fmtNumber } from '@/shared/lib/format';
 import dayjs from '@/shared/lib/dayjs';
 import { Button, Form, Input, Modal, useAppApi } from '@/shared/ui';
@@ -79,11 +79,20 @@ export function ReconcileModal({ toDate, onClose }: { toDate: string; onClose: (
     [rows.length, total],
   );
 
-  const exportCsv = () => {
-    const header = 'Ngày hạch toán,Số chứng từ,Diễn giải,Số tiền trên số kế toán,Số tiền trên số quỹ,Chênh lệch';
-    const body = rows.map((r) => [fmtDate(r.postingDate), r.voucherNo, r.description, r.amount, 0, r.amount].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','));
-    downloadCsv('doi-chieu-quy', [header, ...body].join('\n'));
-  };
+  const exportTable = () =>
+    void downloadExcel({
+      fileName: 'doi-chieu-quy',
+      title: 'Đối chiếu quỹ',
+      columns: [
+        { header: 'Ngày hạch toán', width: 130, align: 'center' },
+        { header: 'Số chứng từ', width: 130 },
+        { header: 'Diễn giải', width: 320 },
+        { header: 'Số tiền trên sổ kế toán', width: 170, align: 'right' },
+        { header: 'Số tiền trên sổ quỹ', width: 160, align: 'right' },
+        { header: 'Chênh lệch', width: 130, align: 'right' },
+      ],
+      rows: rows.map((r) => ({ cells: [excelDate(r.postingDate), r.voucherNo, r.description, excelNumber(r.amount), excelNumber(0), excelNumber(r.amount)] })),
+    });
 
   return (
     <>
@@ -101,8 +110,8 @@ export function ReconcileModal({ toDate, onClose }: { toDate: string; onClose: (
           <Button key="reload" icon={<ReloadOutlined />} onClick={() => void data.refetch()}>
             Nạp
           </Button>,
-          <Button key="export" icon={<FileExcelOutlined />} onClick={exportCsv}>
-            Xuất khẩu ra Excel
+          <Button key="export" icon={<FileExcelOutlined />} onClick={exportTable}>
+            Xuất excel
           </Button>,
           <Button key="close" icon={<LogoutOutlined />} onClick={onClose}>
             Đóng

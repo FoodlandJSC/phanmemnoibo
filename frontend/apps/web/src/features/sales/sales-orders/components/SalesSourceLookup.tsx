@@ -41,6 +41,8 @@ interface SalesSourceLookupProps {
   disabled: boolean;
   /** Khách đang chọn trên chứng từ; có thì danh sách chỉ còn của khách đó. */
   customerId?: string;
+  /** Số đơn hoặc báo giá mà chứng từ đã lập từ đó (theo liên kết thật), để mở lại vẫn thấy nguồn. */
+  linked?: { kind: 'quote' | 'order'; nos: string[] };
   onPick: (pick: SalesSourcePick) => void;
 }
 
@@ -48,9 +50,9 @@ interface SalesSourceLookupProps {
  * Ô "Lập từ ..." ở đầu chứng từ bán, theo ảnh MISA: chọn nguồn, gõ hoặc chọn số, hoặc bấm kính lúp để
  * mở hộp chọn từng dòng. Nguồn chưa làm báo "chưa làm" và để danh sách trống.
  */
-export function SalesSourceLookup({ disabled, customerId, onPick }: SalesSourceLookupProps) {
+export function SalesSourceLookup({ disabled, customerId, linked, onPick }: SalesSourceLookupProps) {
   const { message } = useAppApi();
-  const [source, setSource] = useState<Source>('quote');
+  const [source, setSource] = useState<Source>(linked?.kind ?? 'quote');
   const [dialog, setDialog] = useState(false);
   const quotes = useQuoteLines(!disabled);
   const orders = useOpenOrderLines(!disabled);
@@ -95,6 +97,11 @@ export function SalesSourceLookup({ disabled, customerId, onPick }: SalesSourceL
         disabled={disabled || !supported}
         onChange={pickHeader}
       />
+      {linked && linked.nos.length > 0 && (
+        <span className="source-linked" title="Chứng từ nguồn đã lập">
+          {linked.nos.join(', ')}
+        </span>
+      )}
       <Button
         size="small"
         icon={<SearchOutlined />}

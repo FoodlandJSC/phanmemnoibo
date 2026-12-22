@@ -1,4 +1,4 @@
-import type { ID, ISODate } from './common';
+import type { ID, ISODate, Authored } from './common';
 
 /** Chứng từ bán hàng. Đủ 4 loại như MISA (người dùng chốt 04/12/2026); số loại khớp `business_type` SQL v9. */
 export type SalesType = 1 | 2 | 3 | 4;
@@ -79,7 +79,9 @@ export interface SalesVoucherLine {
   loanNo: string;
 }
 
-export interface SalesVoucher {
+export interface SalesVoucher extends Authored {
+  /** Lý do không sửa, xóa được (đã giao xong và qua ngày); rỗng nếu còn sửa được. */
+  lockedReason?: string;
   id: ID;
   type: SalesType;
   isPaid: boolean;
@@ -269,6 +271,8 @@ export interface AvailableLot {
   remaining: number;
   unitCost: number;
   costBeforeTax: number | null;
+  /** Đơn giá chưa thuế, chưa phí theo đơn vị chính: đơn giá mặc định khi trả lại hàng mua. */
+  price: number;
   costTax: number | null;
   costShipping: number | null;
   value: number;
@@ -299,6 +303,34 @@ export function allocateLots(needed: number, lots: AvailableLot[]): { picks: Lot
 }
 
 /** Chứng từ chọn được ở ô "Tham chiếu". */
+/** Loại chứng từ liên kết; quyết định mở bằng form nào ('invoice' chỉ để hiện số, chưa có màn xem). */
+export type DocLinkKind =
+  | 'quotation'
+  | 'salesOrder'
+  | 'salesVoucher'
+  | 'salesReturn'
+  | 'stockSales'
+  | 'purchaseOrder'
+  | 'purchaseVoucher'
+  | 'purchaseReturn'
+  | 'cashVoucher'
+  | 'stockReceipt'
+  | 'stockIssue'
+  | 'invoice';
+
+/** Chứng từ liên quan tính từ liên kết thật (đơn ↔ báo giá ↔ chứng từ bán ↔ phiếu xuất, phiếu thu, hóa đơn, trả lại...). */
+export interface DocLink {
+  kind: DocLinkKind;
+  /** Mã để mở form theo `kind`; `stockSales` dùng mã chứng từ bán. */
+  id: ID;
+  /** Tên loại chứng từ hiện cho người dùng, ví dụ "Phiếu xuất kho". */
+  typeName: string;
+  no: string;
+  date: ISODate | null;
+  /** Phiếu thu, chi: loại phiếu để mở đúng form. */
+  cash?: { kind: 'receipt' | 'payment'; method: 'cash' | 'bank' };
+}
+
 export interface ReferenceDoc {
   id: ID;
   typeName: string;

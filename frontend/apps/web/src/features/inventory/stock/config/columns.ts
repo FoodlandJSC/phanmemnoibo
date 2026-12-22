@@ -1,10 +1,11 @@
-import type { CellClassParams, ColDef, ValueFormatterParams } from 'ag-grid-community';
-import { EXPIRY_WARNING_MONTHS, type StockDetail, type StockRow } from '@foodland/shared';
+import { createElement } from 'react';
+import type { CellClassParams, ColDef, ICellRendererParams, ValueFormatterParams } from 'ag-grid-community';
+import { compareStockAlert, EXPIRY_WARNING_MONTHS, type StockAlert, type StockDetail, type StockRow } from '@foodland/shared';
 import dayjs from '@/shared/lib/dayjs';
 import { fmtDate, fmtNumber, ISO_DATE } from '@/shared/lib/format';
 
 /** Dòng của lưới; dòng tổng ghim ở đáy có thêm `totalLabel`. */
-export type StockGridRow = StockRow & { totalLabel?: string };
+export type StockGridRow = StockRow & { totalLabel?: string; alert?: StockAlert };
 
 const number = (p: ValueFormatterParams) => fmtNumber(p.value as number | null);
 /** Số 0 để trống cho đỡ rối ở các cột ít khi có dữ liệu. */
@@ -34,7 +35,24 @@ function expiryClass(params: CellClassParams) {
   return value <= dayjs().add(EXPIRY_WARNING_MONTHS, 'month').format(ISO_DATE) ? 'stock-warn' : '';
 }
 
+/** Cột "Cảnh báo": nhãn màu theo mức độ (đỏ, vàng, xám), kèm chữ để không chỉ dựa vào màu; xếp theo mức nặng nhất. */
+const alertColumn: ColDef<StockGridRow> = {
+  colId: 'alert',
+  headerName: 'Cảnh báo',
+  width: 220,
+  pinned: 'left',
+  cellClass: (p) => (p.data?.alert && !p.node?.rowPinned ? `stock-cell-${p.data.alert.level}` : ''),
+  valueGetter: (p) => (p.data?.alert && !p.node?.rowPinned ? p.data.alert.label : ''),
+  comparator: (_a, _b, nodeA, nodeB) => (nodeA.data?.alert && nodeB.data?.alert ? compareStockAlert(nodeA.data.alert, nodeB.data.alert) : 0),
+  cellRenderer: (p: ICellRendererParams<StockGridRow>) => {
+    const alert = p.data?.alert;
+    if (!alert || p.node.rowPinned || !alert.label) return null;
+    return createElement('span', { className: `stock-tag stock-tag-${alert.level}` }, alert.more > 0 ? `${alert.label} +${alert.more}` : alert.label);
+  },
+};
+
 export const stockColumns: ColDef<StockGridRow>[] = [
+  alertColumn,
   { field: 'code', headerName: 'Mã hàng', width: 150, pinned: 'left', valueFormatter: (p) => p.data?.totalLabel ?? p.value },
   { field: 'name', headerName: 'Tên hàng', width: 230, pinned: 'left' },
   { field: 'unit', headerName: 'ĐVT', width: 80 },
@@ -80,12 +98,12 @@ export const stockColumns: ColDef<StockGridRow>[] = [
 ];
 
 const priceColumn = { width: 105, ...numberColumn, valueFormatter: optional } satisfies ColDef;
-/** Thu hẹp bốn cột đầu để các cột giá vừa một màn hình. */
-const PRICE_VIEW_WIDTHS = [120, 160, 65, 80];
+/** Thu hẹp năm cột đầu để các cột giá vừa một màn hình. */
+const PRICE_VIEW_WIDTHS = [190, 120, 160, 65, 80];
 
 /** Chế độ xem "Giá" của lưới. */
 export const priceColumns: ColDef<StockGridRow>[] = [
-  ...stockColumns.slice(0, 4).map((column, i) => ({ ...column, width: PRICE_VIEW_WIDTHS[i]! })),
+  ...stockColumns.slice(0, 5).map((column, i) => ({ ...column, width: PRICE_VIEW_WIDTHS[i]! })),
   { field: 'costBeforeTax', headerName: 'Giá gốc', headerTooltip: 'Chưa thuế, lần nhập gần nhất.', ...priceColumn },
   { field: 'costTax', headerName: 'Tiền thuế', ...priceColumn, width: 90 },
   { field: 'costShipping', headerName: 'Phí vận chuyển', ...priceColumn, width: 125 },

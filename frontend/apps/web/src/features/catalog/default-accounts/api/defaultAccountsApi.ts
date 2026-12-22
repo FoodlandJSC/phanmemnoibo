@@ -1,10 +1,11 @@
 import type { DefaultAccount, DefaultAccountInput } from '@foodland/shared';
-import { defaultAccountsDb } from '@/mocks/defaultAccountsDb';
+import { accountListApi } from '@/shared/api/accountLists';
 
-/** Hiện trỏ vào dữ liệu giả; khi có backend thì thay bằng http client cùng chữ ký. */
-export const defaultAccountsApi = {
-  list: (): Promise<DefaultAccount[]> => defaultAccountsDb.list(),
-  create: (input: DefaultAccountInput): Promise<DefaultAccount> => defaultAccountsDb.create(input),
-  update: (id: string, input: DefaultAccountInput): Promise<DefaultAccount> => defaultAccountsDb.update(id, input),
-  remove: (id: string): Promise<void> => defaultAccountsDb.remove(id),
-};
+interface DefaultAccountsApi {
+  list: () => Promise<DefaultAccount[]>;
+  create: (input: DefaultAccountInput) => Promise<DefaultAccount>;
+  update: (id: string, input: DefaultAccountInput) => Promise<DefaultAccount>;
+  remove: (id: string) => Promise<void>;
+}
+
+export const defaultAccountsApi: DefaultAccountsApi = accountListApi<DefaultAccount, DefaultAccountInput>('default-accounts');

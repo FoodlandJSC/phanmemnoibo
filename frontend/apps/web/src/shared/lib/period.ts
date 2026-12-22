@@ -8,6 +8,7 @@ export type PeriodKey =
   | 'thisQuarter'
   | 'yearToDate'
   | 'thisYear'
+  | 'all'
   | 'custom';
 
 export const PERIOD_OPTIONS: { value: PeriodKey; label: string }[] = [
@@ -18,6 +19,7 @@ export const PERIOD_OPTIONS: { value: PeriodKey; label: string }[] = [
   { value: 'thisQuarter', label: 'Quý này' },
   { value: 'yearToDate', label: 'Đầu năm đến hiện tại' },
   { value: 'thisYear', label: 'Năm nay' },
+  { value: 'all', label: 'Tất cả' },
   { value: 'custom', label: 'Tùy chọn' },
 ];
 
@@ -40,6 +42,8 @@ export function getPeriodRange(key: PeriodKey, today: Dayjs = dayjs()): [Dayjs, 
       return [today.startOf('year'), today.endOf('day')];
     case 'thisYear':
       return [today.startOf('year'), today.endOf('year')];
+    case 'all':
+      return [dayjs('2000-01-01'), today.endOf('year')];
     default:
       return [today.startOf('month'), today.endOf('day')];
   }

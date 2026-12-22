@@ -22,10 +22,10 @@ import {
 } from '@/features/analytics/sales-stats';
 import { TrendBars } from '@/shared/charts';
 import { DetailGrid } from '@/shared/grid';
-import { downloadCsv } from '@/shared/lib/download';
 import { fmtNumber } from '@/shared/lib/format';
 import { Tabs, Toolbar, type ToolbarAction } from '@/shared/ui';
 import { customerChangeColumns } from '../config/columns';
+import { exportGrid } from '@/shared/grid/exportGrid';
 
 const SELECTION: RowSelectionOptions = { mode: 'singleRow', checkboxes: false, enableClickSelection: true };
 const COL_DEF: ColDef = {};
@@ -79,16 +79,19 @@ export function StaffStatsPage() {
       key: 'exportList',
       label: 'Xuất danh sách',
       icon: <DownloadOutlined />,
-      title: 'Xuất danh sách của tab đang mở (khách phụ trách, khách mới, khách không mua...) ra file CSV, theo kỳ đã chọn',
+      title: 'Xuất danh sách của tab đang mở (khách phụ trách, khách mới, khách không mua...) ra file Excel, theo kỳ đã chọn',
       disabled: !selected,
-      onClick: () => downloadCsv(`${selected?.code ?? 'nv'}-${activeTab}`, tabApis.current[activeTab]?.getDataAsCsv({ skipPinnedBottom: true }) ?? ''),
+      onClick: () => {
+        const grid = tabApis.current[activeTab];
+        if (grid && selected) exportGrid(grid, `${selected.code}-${activeTab}`, `Chi tiết nhân viên bán hàng ${selected.name}`);
+      },
     },
     {
       key: 'export',
       label: 'Xuất excel',
       icon: <FileExcelOutlined />,
-      title: 'Xuất bảng nhân viên bán hàng ra file CSV (mở được bằng Excel)',
-      onClick: () => downloadCsv('nhan-vien-ban-hang', apiRef.current?.getDataAsCsv({ skipPinnedBottom: true }) ?? ''),
+      title: 'Xuất bảng nhân viên bán hàng ra file Excel',
+      onClick: () => { const grid = apiRef.current; if (grid) exportGrid(grid, 'nhan-vien-ban-hang', 'Nhân viên bán hàng'); },
     },
   ];
 

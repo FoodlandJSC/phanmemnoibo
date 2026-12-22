@@ -17,12 +17,13 @@ import { useDepartments } from '@/features/catalog/departments';
 import { DataGrid, useListGrid } from '@/shared/grid';
 import { useConfirmToggleActive } from '@/shared/hooks/useConfirmToggleActive';
 import { useHotkey } from '@/shared/hooks/useHotkey';
-import { downloadCsv } from '@/shared/lib/download';
 import { Toolbar, useAppApi, type ToolbarAction } from '@/shared/ui';
 import { EmployeeFormModal, type EmployeeFormMode } from '../components/EmployeeFormModal';
+import { EmployeeCustomersPanel } from '../components/EmployeeCustomersPanel';
 import { buildEmployeeColumns, type EmployeeRow } from '../config/columns';
 import { useDeleteEmployee, useEmployees, useSaveEmployee } from '../hooks/useEmployees';
 import { usePermissions } from '@/shared/auth/access';
+import { exportGrid } from '@/shared/grid/exportGrid';
 
 const GRID_DEFAULT_COL_DEF: ColDef = {};
 
@@ -49,7 +50,9 @@ export function EmployeesPage() {
       ),
     [confirmToggle, save],
   );
-  const { viewPersonal } = usePermissions();
+  const { viewPersonal, roleCode, levelOf } = usePermissions();
+  // Gán khách cho nhân viên bán hàng: quản lý mới làm được, tổ bán chỉ có khách của mình.
+  const canAssignCustomers = roleCode !== 'SALES' && levelOf('customers') === 'full';
   const columns = useMemo(
     () => buildEmployeeColumns({ departmentName, onToggleActive: toggleActive, viewPersonal }),
     [departmentName, toggleActive, viewPersonal],
@@ -87,7 +90,7 @@ export function EmployeesPage() {
 
   const handleExport = () => {
     const api = apiRef.current;
-    if (api) downloadCsv('nhan-vien', api.getDataAsCsv({ skipPinnedBottom: true }) ?? '');
+    if (api) exportGrid(api, 'nhan-vien', 'Danh sách nhân viên');
   };
 
   const notReady = () => message.info('Chức năng này chưa làm ở bước đầu.');
@@ -100,7 +103,7 @@ export function EmployeesPage() {
     { key: 'delete', label: 'Xóa', icon: <DeleteOutlined />, danger: true, disabled: none, onClick: handleDelete },
     { key: 'reload', label: 'Nạp', icon: <ReloadOutlined />, title: 'Tải lại danh sách', onClick: () => void list.refetch() },
     { key: 'import', label: 'Nhập excel', icon: <ImportOutlined />, onClick: notReady },
-    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất file CSV (mở được bằng Excel)', onClick: handleExport },
+    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất bảng đang hiện ra file Excel', onClick: handleExport },
     { key: 'clear-filter', label: 'Bỏ lọc cột', icon: <FilterOutlined />, onClick: () => apiRef.current?.setFilterModel(null) },
     { key: 'feedback', label: 'Góp ý', icon: <MessageOutlined />, onClick: notReady },
     { key: 'help', label: 'Giúp', icon: <QuestionCircleOutlined />, onClick: notReady },
@@ -123,6 +126,8 @@ export function EmployeesPage() {
           }
         />
       </div>
+
+      {canAssignCustomers && selected && <EmployeeCustomersPanel employee={selected} />}
 
       {form && <EmployeeFormModal mode={form.mode} source={form.source} onClose={() => setForm(null)} />}
     </div>

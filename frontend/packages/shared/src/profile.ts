@@ -25,6 +25,8 @@ export interface UserProfile {
   otherEmail: string;
   address: string;
   postalCode: string;
+  /** Đã bật xác thực 2 yếu tố (mã 6 số gửi về email khi đăng nhập). */
+  twoFactorEnabled: boolean;
 }
 
 /** Phần người dùng tự sửa được. */
@@ -53,12 +55,14 @@ export interface LoginDevice extends DeviceInfo {
   current: boolean;
 }
 
-export type ActivityAction = 'login' | 'login-failed' | 'logout' | 'password';
+export type ActivityAction = 'login' | 'login-failed' | 'logout' | 'password' | 'two-factor-on' | 'two-factor-off';
 export const ACTIVITY_LABELS: Record<ActivityAction, string> = {
   login: 'Đăng nhập thành công',
   'login-failed': 'Đăng nhập thất bại',
   logout: 'Đăng xuất',
   password: 'Đổi mật khẩu',
+  'two-factor-on': 'Bật xác thực 2 yếu tố',
+  'two-factor-off': 'Tắt xác thực 2 yếu tố',
 };
 
 export interface ActivityEntry extends DeviceInfo {

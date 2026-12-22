@@ -1,0 +1,16 @@
+# Context build của deploy/Dockerfile
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+!**/.env.example
+**/*.log
+**/.DS_Store
+**/.wrangler
+**/.vitest
+backend/.pgdata
+deploy/backups
+.git
+docs
+# Công cụ kiểm thử và giám sát chạy riêng, không đóng vào ảnh Docker của phần mềm
+monitor

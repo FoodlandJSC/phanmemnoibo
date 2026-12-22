@@ -1,6 +1,7 @@
-import { salesVouchersDb } from '@/mocks/salesVouchersDb';
+import { http } from '@/shared/api/http';
 
-/** Giá đã bán, đã báo gần nhất của khách; khi có backend đọc bảng `customer_price`. */
+/** Giá đã bán, đã báo gần nhất của khách (bảng `customer_price`). */
 export const customerPricesApi = {
-  list: (customerId: string): Promise<Record<string, number>> => salesVouchersDb.customerPrices(customerId),
+  list: (customerId: string): Promise<Record<string, number>> =>
+    http.get<Record<string, number>>(`/sales-vouchers/customer-prices/${customerId}`),
 };

@@ -1,7 +1,12 @@
 import { useMemo, type ReactNode } from 'react';
 import { ADMIN_ROLE, levelOf, type FunctionKey } from '@foodland/shared';
 import { useSession } from '@/features/system/auth';
-import { AccessScope, PermissionsContext, usePermissions, type Permissions } from '@/shared/auth/access';
+import {
+  AccessScope,
+  PermissionsContext,
+  usePermissions,
+  type Permissions,
+} from '@/shared/auth/access';
 import { toSlug } from '@/shared/lib/slug';
 import { ReadOnlyArea } from '@/shared/ui';
 import { DEFAULT_PATH } from './config';
@@ -53,13 +58,29 @@ const PAGES: Record<string, Requirement> = {
   '/ban-lam-viec/tong-quan': view('salesAnalytics', 'cash', 'bank'),
   '/ban-lam-viec/thong-bao': view('salesAnalytics', 'cash', 'bank'),
   '/ban-lam-viec/thong-ke-ban-hang': view('salesAnalytics'),
+  '/ban-lam-viec/phan-tich-tai-chinh': view(
+    'salesAnalytics',
+    'cash',
+    'bank',
+    'receivables',
+    'payables',
+    'stock',
+  ),
   '/ban-lam-viec/nhan-vien-ban-hang': view('staffAnalytics'),
+  '/giao-nhan/giam-sat': view('delivery'),
+  '/giao-nhan/ban-do': view('delivery'),
+  // Vai trò Vận chuyển chỉ có quyền 'driver': vào được đúng tab này, backend chỉ trả đơn được gán cho họ.
+  '/giao-nhan/nguoi-giao': view('delivery', 'driver'),
   '/giao-nhan/don-di': view('delivery'),
   '/giao-nhan/hang-ve': view('delivery'),
 };
 
 /** Menu trái của Quỹ, Ngân hàng, CCDC: tab để xem, mục bên trái là lập chứng từ. */
-const MODULE_FUNCTIONS: Record<string, FunctionKey> = { quy: 'cash', 'ngan-hang': 'bank', 'cong-cu-dung-cu': 'tools' };
+const MODULE_FUNCTIONS: Record<string, FunctionKey> = {
+  quy: 'cash',
+  'ngan-hang': 'bank',
+  'cong-cu-dung-cu': 'tools',
+};
 
 const CATALOG: Record<string, FunctionKey[]> = {
   'Khách hàng': ['customers'],
@@ -86,7 +107,13 @@ for (const module of navModules) {
   for (const action of module.actions) PAGES[action.path] = write(fn);
 }
 
-const HOME_PATHS = [DEFAULT_PATH, '/ban-hang/bao-gia', '/kho/ton-kho', '/quy/thu-chi-tien', '/danh-muc/nhan-vien'];
+const HOME_PATHS = [
+  DEFAULT_PATH,
+  '/ban-hang/bao-gia',
+  '/kho/ton-kho',
+  '/quy/thu-chi-tien',
+  '/danh-muc/nhan-vien',
+];
 
 export function requirementOf(path: string): Requirement {
   if (path.startsWith(`/${toSlug('Hệ thống')}/`)) return 'admin';
@@ -102,10 +129,17 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
       viewPersonal: role?.viewPersonal ?? false,
       canPost: role?.canPost ?? false,
       isAdmin: role?.code === ADMIN_ROLE,
+      roleCode: role?.code ?? '',
     }),
     [role],
   );
   return <PermissionsContext.Provider value={value}>{children}</PermissionsContext.Provider>;
+}
+
+/** Tài khoản chỉ có quyền `driver` (vai trò Vận chuyển): dùng khung riêng cho điện thoại, chỉ trang Người giao. */
+export function useIsDriverOnly(): boolean {
+  const { levelOf } = usePermissions();
+  return levelOf('delivery') === 'none' && levelOf('driver') !== 'none';
 }
 
 /** Người đang đăng nhập thấy được trang, mục menu, module nào. */
@@ -116,7 +150,9 @@ export function useNavAccess() {
       const need = requirementOf(path);
       if (need === 'open') return true;
       if (need === 'admin') return permissions.isAdmin;
-      return need.fns.some((fn) => (need.write ? permissions.levelOf(fn) === 'full' : permissions.levelOf(fn) !== 'none'));
+      return need.fns.some((fn) =>
+        need.write ? permissions.levelOf(fn) === 'full' : permissions.levelOf(fn) !== 'none',
+      );
     };
     const isReadOnly = (path: string) => {
       const need = requirementOf(path);
@@ -124,12 +160,18 @@ export function useNavAccess() {
     };
     /** Module chỉ hiện khi vào được ít nhất một mục cần quyền (hoặc module không có mục nào cần quyền). */
     const canSeeModule = (module: NavModule) => {
-      const gated = [...module.tabs, ...module.actions].filter((entry) => requirementOf(entry.path) !== 'open');
+      const gated = [...module.tabs, ...module.actions].filter(
+        (entry) => requirementOf(entry.path) !== 'open',
+      );
       return gated.length === 0 || gated.some((entry) => canSee(entry.path));
     };
     /** Trang mở khi vào '/': ưu tiên trang chính mình được làm, không có thì trang đầu tiên được xem. */
     const homePath = () => {
-      const candidates = [...HOME_PATHS, ...navModules.flatMap((m) => m.tabs.map((t) => t.path)), ...Object.keys(PAGES)];
+      const candidates = [
+        ...HOME_PATHS,
+        ...navModules.flatMap((m) => m.tabs.map((t) => t.path)),
+        ...Object.keys(PAGES),
+      ];
       const gated = candidates.filter((path) => requirementOf(path) !== 'open' && canSee(path));
       return gated.find((path) => !isReadOnly(path)) ?? gated[0] ?? accountPage.path;
     };

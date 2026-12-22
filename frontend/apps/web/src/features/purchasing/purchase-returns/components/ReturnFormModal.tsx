@@ -72,6 +72,7 @@ import {
 import { PickPurchaseModal } from './PickPurchaseModal';
 import { ReturnInvoiceModal } from './ReturnInvoiceModal';
 import { withAccess } from '@/shared/ui';
+import { LinkedDocs } from '@/features/vouchers/linked-docs';
 
 export type ReturnFormMode = 'view' | 'edit' | 'create';
 
@@ -127,7 +128,7 @@ function ReturnFormModalView(props: ReturnFormModalProps) {
   const record = usePurchaseReturn(creating ? null : props.id);
   const waiting = !creating && (record.isFetching || !record.data);
   return (
-    <Modal open width="min(1220px, 97vw)" footer={null} closable={false} maskClosable={false} style={{ top: 8 }}>
+    <Modal open width="min(1500px, 97vw)" footer={null} closable={false} maskClosable={false} style={{ top: 8 }}>
       {waiting ? (
         <Spin />
       ) : (
@@ -305,6 +306,9 @@ function ReturnForm({
     setLines((current) =>
       current.flatMap((line) => {
         if (line.id !== lineId) return line;
+        // Đơn giá trả mặc định là giá mua của chính lô được chọn (vẫn sửa được); dòng dùng đơn vị quy đổi thì giữ giá đang có.
+        const mainUnit = items.data?.find((i) => i.id === line.itemId)?.unit === line.unit;
+        const rate = Number(form.getFieldValue('exchangeRate')) || 1;
         const split = picks.map(({ lot, quantity }, index) =>
           computeReturnLine({
             ...line,
@@ -316,6 +320,7 @@ function ReturnForm({
             lotNo: lot.lotNo,
             expiryDate: lot.expiryDate,
             quantity,
+            unitPrice: mainUnit ? Math.round((lot.price / rate) * 100) / 100 : line.unitPrice,
           }),
         );
         if (shortfall > 0) split.push(computeReturnLine({ ...line, ...clearedLot, id: uid(), quantity: shortfall }));
@@ -390,9 +395,18 @@ function ReturnForm({
       message.error('Vui lòng chọn nhà cung cấp.');
       return;
     }
+    if (!values.buyerId) {
+      message.error('Chọn NV mua hàng.');
+      return;
+    }
     const filled = lines.filter((l) => l.itemCode);
     if (filled.length === 0) {
       message.error('Chứng từ cần có ít nhất một dòng hàng.');
+      return;
+    }
+    const unlinked = filled.find((l) => !l.purchaseVoucherLineId);
+    if (unlinked) {
+      message.error(`${unlinked.itemCode}: bắt buộc chọn từ chứng từ mua gốc. Bấm kính lúp để chọn.`);
       return;
     }
     const iso = (value: Dayjs | null | undefined) => (value ? value.format(ISO_DATE) : null);
@@ -502,7 +516,7 @@ function ReturnForm({
     </Form.Item>
   );
   const buyer = (
-    <Form.Item name="buyerId" label="NV mua hàng">
+    <Form.Item name="buyerId" label="NV mua hàng" required>
       <EmployeeSelect disabled={readOnly} />
     </Form.Item>
   );
@@ -522,6 +536,7 @@ function ReturnForm({
       )}
       <span className="po-refs">{references.join(', ')}</span>
       <Button size="small" icon={<SearchOutlined />} title="Chọn chứng từ tham chiếu" disabled={readOnly} onClick={() => setPickingReference(true)} />
+      <span className="po-refs-linked"><LinkedDocs kind="purchaseReturn" id={record?.id} /></span>
     </Form.Item>
   );
 
@@ -802,6 +817,7 @@ function ReturnForm({
           needed={lotLine.quantity}
           taken={takenByOthers}
           exceptVoucherId={record?.id}
+          exceptKind="purchaseReturn"
           onPick={(picks, shortfall) => applyLots(lotLine.id, picks, shortfall)}
           onClose={() => setPickingLot(null)}
         />

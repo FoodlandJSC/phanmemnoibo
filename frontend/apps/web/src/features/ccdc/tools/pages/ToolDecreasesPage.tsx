@@ -4,13 +4,13 @@ import type { ColDef } from 'ag-grid-community';
 import { decreaseVoucherValue, TOOL_DECREASE_REASON_LABEL, type ToolDecreaseLine, type ToolDecreaseVoucher } from '@foodland/shared';
 import { DataGrid, DetailGrid, useListGrid } from '@/shared/grid';
 import { useHotkey } from '@/shared/hooks/useHotkey';
-import { downloadCsv } from '@/shared/lib/download';
 import { fmtDate, fmtNumber, ISO_DATE } from '@/shared/lib/format';
 import { getPeriodRange } from '@/shared/lib/period';
 import { PeriodFilterBar, Toolbar, useAppApi, type PeriodValue, type ToolbarAction } from '@/shared/ui';
 import { ToolDecreaseFormModal } from '../components/ToolDecreaseFormModal';
 import { unitLabel } from '../config/decreaseRows';
 import { useDeleteToolDecrease, useToolDecreases } from '../hooks/useToolDecreases';
+import { exportGrid } from '@/shared/grid/exportGrid';
 
 type Row = ToolDecreaseVoucher & { reasonLabel: string; quantity: number; total: number; totalLabel?: string };
 type DetailRow = ToolDecreaseLine & { unitName: string };
@@ -38,8 +38,8 @@ const detailColumns: ColDef<DetailRow>[] = [
 ];
 
 const initialPeriod = (): PeriodValue => {
-  const [from, to] = getPeriodRange('thisYear');
-  return { period: 'thisYear', from, to };
+  const [from, to] = getPeriodRange('monthToDate');
+  return { period: 'monthToDate', from, to };
 };
 const toRange = (value: PeriodValue) => ({ from: value.from.format(ISO_DATE), to: value.to.format(ISO_DATE) });
 const totalOf = (row: Row) => row.total;
@@ -95,7 +95,7 @@ export function ToolDecreasesPage() {
     { key: 'view', label: 'Chi tiết', icon: <EyeOutlined />, disabled: none, onClick: () => selected && setFlow({ mode: 'view', id: selected.id }) },
     { key: 'edit', label: 'Sửa', icon: <EditOutlined />, disabled: none, onClick: () => selected && setFlow({ mode: 'edit', id: selected.id }) },
     { key: 'delete', label: 'Xóa', icon: <DeleteOutlined />, danger: true, disabled: none, onClick: handleDelete },
-    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất file CSV (mở được bằng Excel)', onClick: () => apiRef.current && downloadCsv('ghi-giam-ccdc', apiRef.current.getDataAsCsv({ skipPinnedBottom: true }) ?? '') },
+    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất bảng đang hiện ra file Excel', onClick: () => apiRef.current && exportGrid(apiRef.current, 'ghi-giam-ccdc', 'Danh sách ghi giảm công cụ dụng cụ') },
     { key: 'clear-filter', label: 'Bỏ lọc cột', icon: <FilterOutlined />, onClick: () => apiRef.current?.setFilterModel(null) },
     { key: 'feedback', label: 'Góp ý', icon: <MessageOutlined />, onClick: notReady },
     { key: 'help', label: 'Giúp', icon: <QuestionCircleOutlined />, onClick: notReady },

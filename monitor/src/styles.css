@@ -1,0 +1,93 @@
+:root {
+  --fl-primary: #2f855a;
+  --fl-bg: #f2f7f4;
+  --fl-border: #d9e5dd;
+  --fl-text: #1f2d27;
+  --fl-muted: #5b6e63;
+}
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+body {
+  font-family: Inter, 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif;
+  font-size: 13px;
+  color: var(--fl-text);
+  background: var(--fl-bg);
+}
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.topbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 8px 14px;
+  background: #14231c;
+  color: #fff;
+}
+.topbar h1 {
+  margin: 0 12px 0 0;
+  font-size: 15px;
+}
+.topbar .muted {
+  color: #b9cbc1;
+  font-size: 12px;
+}
+.topbar .spacer {
+  flex: 1;
+}
+.content {
+  flex: 1;
+  min-height: 0;
+  padding: 0 8px;
+}
+.tab-body {
+  height: calc(100vh - 110px);
+  min-height: 360px;
+  overflow: auto;
+  padding: 0 4px 8px;
+}
+.foodland-grid.ag-theme-quartz {
+  --ag-grid-size: 4px;
+  --ag-font-size: 12px;
+  --ag-font-family: inherit;
+  --ag-icon-size: 13px;
+  --ag-row-height: 22px;
+  --ag-header-height: 26px;
+  --ag-cell-horizontal-padding: 6px;
+  --ag-header-background-color: #e8f3ec;
+  --ag-header-foreground-color: #1f2d27;
+  --ag-foreground-color: #1f2d27;
+  --ag-border-color: #d9e5dd;
+  --ag-odd-row-background-color: #fafcfb;
+  --ag-selected-row-background-color: rgba(47, 133, 90, 0.16);
+  --ag-active-color: #2f855a;
+}
+.muted-line {
+  color: var(--fl-muted);
+  font-size: 11px;
+}
+.activity {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 12px;
+  max-height: 190px;
+  overflow: auto;
+}
+.activity li {
+  border-top: 1px solid var(--fl-border);
+  padding: 2px 0;
+}
+.activity time {
+  color: var(--fl-muted);
+  font-size: 11px;
+  margin-right: 8px;
+  font-variant-numeric: tabular-nums;
+}

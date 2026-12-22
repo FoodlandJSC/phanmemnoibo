@@ -1,0 +1,43 @@
+/** Chuỗi tiếng Việt cho AG Grid (chỉ các khóa dùng trong bản Community). */
+export const AG_GRID_LOCALE_VI: Record<string, string> = {
+  // Chung
+  noRowsToShow: 'Không có dữ liệu',
+  loadingOoo: 'Đang tải...',
+  searchOoo: 'Tìm kiếm...',
+  selectAll: '(Chọn tất cả)',
+  blanks: '(Trống)',
+  // Phân trang
+  page: 'Trang',
+  more: 'Thêm',
+  to: 'đến',
+  of: 'trên',
+  next: 'Sau',
+  last: 'Cuối',
+  first: 'Đầu',
+  previous: 'Trước',
+  // Bộ lọc
+  filterOoo: 'Lọc...',
+  applyFilter: 'Áp dụng',
+  resetFilter: 'Đặt lại',
+  clearFilter: 'Xóa lọc',
+  equals: 'Bằng',
+  notEqual: 'Khác',
+  contains: 'Chứa',
+  notContains: 'Không chứa',
+  startsWith: 'Bắt đầu bằng',
+  endsWith: 'Kết thúc bằng',
+  blank: 'Trống',
+  notBlank: 'Không trống',
+  lessThan: 'Nhỏ hơn',
+  greaterThan: 'Lớn hơn',
+  lessThanOrEqual: 'Nhỏ hơn hoặc bằng',
+  greaterThanOrEqual: 'Lớn hơn hoặc bằng',
+  inRange: 'Trong khoảng',
+  andCondition: 'VÀ',
+  orCondition: 'HOẶC',
+  // Menu cột
+  pinColumn: 'Ghim cột',
+  autosizeThiscolumn: 'Tự co giãn cột này',
+  autosizeAllColumns: 'Tự co giãn tất cả cột',
+  resetColumns: 'Đặt lại cột',
+};

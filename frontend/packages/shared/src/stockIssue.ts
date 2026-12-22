@@ -1,4 +1,4 @@
-import type { ID, ISODate } from './common';
+import type { ID, ISODate, Authored } from './common';
 
 /**
  * Phiếu xuất kho lập trực tiếp ở Kho (loại "Khác": xuất sử dụng, hủy hàng, biếu tặng...).
@@ -125,7 +125,7 @@ export interface StockTransferLine {
   offsetNo: string;
 }
 
-export interface StockTransfer {
+export interface StockTransfer extends Authored {
   id: ID;
   transferNo: string;
   postingDate: ISODate;
@@ -171,7 +171,7 @@ export function computeTransferLine(line: StockTransferLine): StockTransferLine 
 }
 
 /** Một dòng của danh sách chuyển kho. */
-export interface StockTransferRow {
+export interface StockTransferRow extends Authored {
   id: ID;
   postingDate: ISODate;
   voucherDate: ISODate;

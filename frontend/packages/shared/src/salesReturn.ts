@@ -1,5 +1,5 @@
 /** Chứng từ hàng bán bị trả lại (`sales_return` + `sales_return_line`), trường theo ảnh MISA. */
-import type { ID, ISODate } from './common';
+import type { ID, ISODate, Authored } from './common';
 import { uid } from './id';
 import { computeQuotationLine } from './quotation';
 import type { ReturnSettlement } from './purchaseReturn';
@@ -71,7 +71,7 @@ export interface SalesReturnLine {
   statCode: string;
 }
 
-export interface SalesReturn {
+export interface SalesReturn extends Authored {
   id: ID;
   type: SalesReturnType;
   settlement: ReturnSettlement;

@@ -1,5 +1,5 @@
 /** Báo giá (`quotation` + `quotation_line`), trường theo ảnh MISA. */
-import type { ID, ISODate } from './common';
+import type { ID, ISODate, Authored } from './common';
 import { uid } from './id';
 import { computeLine, createEmptyPurchaseOrderLine } from './purchasing';
 
@@ -21,7 +21,7 @@ export interface QuotationLine {
   vatAmount: number;
 }
 
-export interface Quotation {
+export interface Quotation extends Authored {
   id: ID;
   quoteNo: string;
   quoteDate: ISODate;

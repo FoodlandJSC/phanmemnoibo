@@ -6,7 +6,7 @@ import { DataGrid } from '@/shared/grid';
 import { useHotkey } from '@/shared/hooks/useHotkey';
 import { fmtDate, fmtNumber } from '@/shared/lib/format';
 import { Button, InputNumber, Modal, useAppApi } from '@/shared/ui';
-import { lotPickerApi } from '../api/lotPickerApi';
+import { lotPickerApi, type LotHolderKind } from '../api/lotPickerApi';
 
 /** Bấm vào dòng hay ô tích đều là tích thêm hoặc bỏ tích, không làm mất phiếu đã tích. */
 const MULTI_SELECT = { mode: 'multiRow', enableClickSelection: true, enableSelectionWithoutKeys: true } as const;
@@ -56,6 +56,7 @@ interface LotPickerModalProps {
   taken: Record<string, number>;
   /** Chứng từ đang sửa: số nó đang giữ được coi là còn tồn. */
   exceptVoucherId?: string;
+  exceptKind?: LotHolderKind;
   onPick: (picks: LotPick[], shortfall: number) => void;
   onClose: () => void;
 }
@@ -71,14 +72,15 @@ export function LotPickerModal({
   currentLotId,
   taken,
   exceptVoucherId,
+  exceptKind,
   onPick,
   onWaiting,
   onClose,
 }: LotPickerModalProps) {
   const { message } = useAppApi();
   const lots = useQuery({
-    queryKey: ['stock', 'lots', itemId, exceptVoucherId],
-    queryFn: () => lotPickerApi.availableLots(itemId, exceptVoucherId),
+    queryKey: ['stock', 'lots', itemId, exceptVoucherId, exceptKind],
+    queryFn: () => lotPickerApi.availableLots(itemId, exceptVoucherId, exceptKind),
     staleTime: 0,
   });
   const rows = useMemo(

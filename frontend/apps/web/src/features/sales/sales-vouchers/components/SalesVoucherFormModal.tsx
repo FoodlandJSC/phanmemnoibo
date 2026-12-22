@@ -38,6 +38,7 @@ import {
   type ItemRow,
   type LotPick,
   type OpenSalesOrderLine,
+  type QuoteSourceLine,
   type SalesType,
   type SalesVoucher,
   type SalesVoucherInput,
@@ -93,6 +94,7 @@ import {
 } from '../config/lineColumns';
 import { useDeleteSalesVoucher, useSalesVoucher, useSaveSalesVoucher } from '../hooks/useSalesVouchers';
 import { withAccess } from '@/shared/ui';
+import { LinkedDocs } from '@/features/vouchers/linked-docs';
 
 export type SalesFormMode = 'view' | 'edit' | 'create';
 
@@ -134,7 +136,7 @@ function SalesVoucherFormModalView(props: SalesVoucherFormModalProps) {
   const items = useItems();
   const waiting = !items.data || (!creating && (voucher.isFetching || !voucher.data));
   return (
-    <Modal open width="min(1220px, 97vw)" footer={null} closable={false} maskClosable={false} style={{ top: 8 }}>
+    <Modal open width="min(1500px, 97vw)" footer={null} closable={false} maskClosable={false} style={{ top: 8 }}>
       {waiting ? (
         <Spin />
       ) : (
@@ -313,6 +315,12 @@ function SalesVoucherForm({
       });
     });
     setLines((current) => [...current.filter((l) => l.itemCode), ...added]);
+    // Báo giá không lưu liên kết ở dòng nên ghi số báo giá vào Tham chiếu; đơn đặt hàng đã có liên kết ở dòng.
+    if (pick.kind === 'quote') {
+      const quoteNos = [...new Set((pick.lines as QuoteSourceLine[]).map((l) => l.quoteNo))];
+      const current = splitReferences(form.getFieldValue('referenceNote') ?? '');
+      form.setFieldsValue({ referenceNote: [...current, ...quoteNos.filter((n) => !current.includes(n))].join(', ') });
+    }
   };
 
   /** Một dòng cần nhiều phiếu nhập thì tách ra; phần còn thiếu thành dòng chưa chọn phiếu. */
@@ -437,6 +445,24 @@ function SalesVoucherForm({
     if (!(values.isPaid ? values.cashNo : values.voucherNo).trim()) {
       message.error('Nhập số chứng từ.');
       return;
+    }
+    if (!values.salesPersonId) {
+      message.error('Chọn NV bán hàng.');
+      return;
+    }
+    if (!values.isPaid) {
+      if (!values.paymentTerm) {
+        message.error('Chọn điều khoản thanh toán.');
+        return;
+      }
+      if (values.creditDays === null || values.creditDays === undefined) {
+        message.error('Nhập số ngày được nợ.');
+        return;
+      }
+      if (!values.dueDate) {
+        message.error('Nhập hạn thanh toán.');
+        return;
+      }
     }
     const iso = (date: Dayjs | null | undefined) => (date ? date.format(ISO_DATE) : null);
     const input: SalesVoucherInput = {
@@ -568,7 +594,7 @@ function SalesVoucherForm({
     </Form.Item>
   );
   const salesPerson = (
-    <Form.Item name="salesPersonId" label="NV bán hàng">
+    <Form.Item name="salesPersonId" label="NV bán hàng" required>
       <EmployeeSelect disabled={readOnly} />
     </Form.Item>
   );
@@ -600,7 +626,11 @@ function SalesVoucherForm({
       <Checkbox>Đã lập hóa đơn</Checkbox>
     </Form.Item>
   );
-  const references = splitReferences(referenceNote);
+  const noted = splitReferences(referenceNote);
+  /** Đơn đặt hàng đã lập chứng từ này (liên kết ở dòng hàng), hiện cùng các tham chiếu nhập tay. */
+  const linkedOrders = [...new Set(lines.map((l) => l.salesOrder).filter(Boolean))];
+  // Đã lưu thì số đơn hiện ở các liên kết bên cạnh; chưa lưu (vừa chọn từ đơn) thì hiện tạm ở đây.
+  const references = record ? noted : [...noted, ...linkedOrders.filter((n) => !noted.includes(n))];
   const reference = (
     <Form.Item label="Tham chiếu">
       <span className="po-refs">{references.join(', ')}</span>
@@ -611,7 +641,8 @@ function SalesVoucherForm({
         disabled={readOnly}
         onClick={() => setPickingReference(true)}
       />
-      {!readOnly && references.length > 0 && (
+      <span className="po-refs-linked"><LinkedDocs kind="salesVoucher" id={record?.id} /></span>
+      {!readOnly && noted.length > 0 && (
         <Button size="small" type="link" onClick={() => form.setFieldsValue({ referenceNote: '' })}>
           Bỏ tham chiếu
         </Button>
@@ -847,7 +878,12 @@ function SalesVoucherForm({
           )}
         </div>
         <div className="voucher-payment">
-          <SalesSourceLookup disabled={readOnly} customerId={customerId} onPick={addFromSource} />
+          <SalesSourceLookup
+            disabled={readOnly}
+            customerId={customerId}
+            linked={linkedOrders.length > 0 ? { kind: 'order', nos: linkedOrders } : undefined}
+            onPick={addFromSource}
+          />
           <Form.Item name="isPaid" noStyle>
             <Radio.Group
               disabled={readOnly || exporting}
@@ -870,7 +906,7 @@ function SalesVoucherForm({
 
         {!isPaid && (
           <div className="voucher-terms">
-            <Form.Item name="paymentTerm" label="Điều khoản TT" labelCol={{ flex: '96px' }}>
+            <Form.Item name="paymentTerm" label="Điều khoản TT" labelCol={{ flex: '96px' }} required>
               <PaymentTermSelect
                 disabled={readOnly}
                 onPicked={(term) => {
@@ -879,10 +915,10 @@ function SalesVoucherForm({
                 }}
               />
             </Form.Item>
-            <Form.Item name="creditDays" label="Số ngày được nợ" labelCol={{ flex: '112px' }}>
+            <Form.Item name="creditDays" label="Số ngày được nợ" labelCol={{ flex: '112px' }} required>
               <InputNumber min={0} precision={0} suffix="ngày" />
             </Form.Item>
-            <Form.Item name="dueDate" label="Hạn thanh toán" labelCol={{ flex: '104px' }}>
+            <Form.Item name="dueDate" label="Hạn thanh toán" labelCol={{ flex: '104px' }} required>
               <DatePicker format="DD/MM/YYYY" />
             </Form.Item>
             <Button size="small" onClick={notReady}>
@@ -939,7 +975,7 @@ function SalesVoucherForm({
       {pickingReference && (
         <ReferencePickerModal
           picked={references}
-          onPick={(added) => form.setFieldsValue({ referenceNote: [...references, ...added].join(', ') })}
+          onPick={(added) => form.setFieldsValue({ referenceNote: [...noted, ...added].join(', ') })}
           onClose={() => setPickingReference(false)}
         />
       )}

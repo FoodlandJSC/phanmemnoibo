@@ -4,7 +4,7 @@ import type { ColDef } from 'ag-grid-community';
 import type { Account, OpeningDebtIssue, OpeningStockIssue } from '@foodland/shared';
 import { useAccounts } from '@/features/catalog/accounts';
 import { DataGrid } from '@/shared/grid';
-import { downloadCsv } from '@/shared/lib/download';
+import { downloadExcel, readExcel } from '@/shared/lib/excel';
 import { fmtNumber } from '@/shared/lib/format';
 import { Alert, Button, Modal, Tabs, useAppApi } from '@/shared/ui';
 import {
@@ -12,11 +12,11 @@ import {
   currentLines,
   lineKey,
   parseFile,
-  previousYearOf,
   REF_TITLE,
   scopeNoun,
+  sheetToCsv,
   templateHeader,
-  toCsv,
+  templateRows,
   type ApplyResult,
   type BalanceLine,
   type BalanceScope,
@@ -59,7 +59,7 @@ function previewColumns(scope: BalanceScope, withOld: boolean): ColDef<PreviewRo
   ];
 }
 
-/** "Nhập khẩu từ Excel": chọn file CSV theo mẫu (lưu bảng tính Excel dạng CSV), xem lại rồi ghi đè số dư. */
+/** "Nhập khẩu từ Excel": chọn file Excel (hoặc CSV) theo mẫu, xem lại rồi ghi đè số dư. */
 export function ImportModal({ scope, onClose }: { scope: BalanceScope; onClose: () => void }) {
   const { message } = useAppApi();
   const overview = useOpeningOverview();
@@ -76,11 +76,22 @@ export function ImportModal({ scope, onClose }: { scope: BalanceScope; onClose: 
     if (!file) return;
     setResult(null);
     setFileName(file.name);
-    setParsed(parseFile(scope, await file.text()));
+    try {
+      const text = /\.xlsx$/i.test(file.name) ? sheetToCsv((await readExcel(file)).rows) : await file.text();
+      setParsed(parseFile(scope, text));
+    } catch {
+      setParsed(null);
+      message.error('Không đọc được file. Hãy lưu dạng .xlsx hoặc .csv rồi chọn lại.');
+    }
   };
   const template = () => {
     const sample = currentLines(scope, overview.data);
-    downloadCsv(`mau-nhap-so-du-${scope}`, toCsv(scope, sample.length ? sample : []));
+    void downloadExcel({
+      fileName: `mau-nhap-so-du-${scope}`,
+      title: `Số dư ${scopeNoun(scope)}`,
+      columns: templateHeader(scope).map((header) => ({ header, width: 170 })),
+      rows: templateRows(scope, sample),
+    });
   };
   const submit = async () => {
     if (!parsed?.lines.length) return;
@@ -110,7 +121,7 @@ export function ImportModal({ scope, onClose }: { scope: BalanceScope; onClose: 
       ]}
     >
       <p className="transfer-hint">
-        Cột của file: <b>{templateHeader(scope).join(' | ')}</b>. Dùng file CSV (trong Excel: Lưu thành → CSV). Dòng trùng số tài khoản
+        Cột của file: <b>{templateHeader(scope).join(' | ')}</b>. Dùng file Excel (.xlsx) hoặc CSV. Dòng trùng số tài khoản
         {scope === 'accounts' ? '' : ' và mã'} với số dư đang có sẽ được ghi đè.
       </p>
       <div className="transfer-actions">
@@ -119,7 +130,7 @@ export function ImportModal({ scope, onClose }: { scope: BalanceScope; onClose: 
         </Button>
         <label className="transfer-file">
           <UploadOutlined /> Chọn file...
-          <input type="file" accept=".csv,.txt,text/csv" onChange={(e) => void choose(e.target.files?.[0])} />
+          <input type="file" accept=".xlsx,.csv,.txt" onChange={(e) => void choose(e.target.files?.[0])} />
         </label>
         {fileName && <span className="transfer-name">{fileName}</span>}
       </div>
@@ -131,68 +142,6 @@ export function ImportModal({ scope, onClose }: { scope: BalanceScope; onClose: 
           <DataGrid<PreviewRow> rowData={rows} columnDefs={columns} defaultColDef={FILL_COL_DEF} getRowId={(p) => p.data.id} />
         </div>
       )}
-      {result && <Result result={result} />}
-    </Modal>
-  );
-}
-
-/** "Cập nhật từ DL năm trước": lấy số cuối kỳ năm trước (mô phỏng) làm số dư đầu kỳ, xem chênh lệch rồi ghi đè. */
-export function CarryModal({ scope, onClose }: { scope: BalanceScope; onClose: () => void }) {
-  const { message } = useAppApi();
-  const overview = useOpeningOverview();
-  const accounts = useAccountFlags();
-  const [result, setResult] = useState<ApplyResult | null>(null);
-  const run = useOpeningMutation((lines: BalanceLine[]) => applyLines(scope, lines, accounts));
-
-  const changed = useMemo(
-    () =>
-      currentLines(scope, overview.data)
-        .map((now) => ({ now, before: previousYearOf(now) }))
-        .filter(({ now, before }) => now.debit !== before.debit || now.credit !== before.credit),
-    [scope, overview.data],
-  );
-  const rows = useMemo<PreviewRow[]>(
-    () => changed.map(({ now, before }) => ({ id: lineKey(now), accountNo: now.accountNo, ref: now.ref, debit: before.debit, credit: before.credit, oldDebit: now.debit, oldCredit: now.credit })),
-    [changed],
-  );
-  const columns = useMemo(() => previewColumns(scope, true), [scope]);
-
-  const submit = async () => {
-    try {
-      const done = await run.mutateAsync(changed.map((c) => c.before));
-      setResult(done);
-      if (!done.problems.length) message.success(`Đã cập nhật ${done.applied} dòng từ dữ liệu năm trước.`);
-    } catch (error) {
-      message.error(error instanceof Error ? error.message : 'Không cập nhật được.');
-    }
-  };
-
-  return (
-    <Modal
-      open
-      title={`Cập nhật số dư ${scopeNoun(scope)} từ dữ liệu năm trước`}
-      width={820}
-      maskClosable={false}
-      onCancel={onClose}
-      footer={[
-        <Button key="ok" type="primary" disabled={rows.length === 0 || result !== null} loading={run.isPending} onClick={() => void submit()}>
-          Cập nhật
-        </Button>,
-        <Button key="close" onClick={onClose}>
-          Đóng
-        </Button>,
-      ]}
-    >
-      <Alert
-        type="info"
-        showIcon
-        message="Dữ liệu năm trước là dữ liệu mô phỏng"
-        description="Chưa có dữ liệu năm trước thật, nên số cuối kỳ năm trước được tạo từ số dư đang có (điều chỉnh nhẹ). Khi có backend, hộp này lấy số cuối kỳ năm trước của kỳ kế toán liền trước."
-      />
-      <p className="transfer-hint">{rows.length ? `${rows.length} dòng khác số dư đầu kỳ hiện tại. Bấm Cập nhật để ghi đè.` : overview.isLoading ? 'Đang tải...' : 'Chưa có số dư nào để cập nhật, hoặc số dư đã khớp dữ liệu năm trước.'}</p>
-      <div className="transfer-grid">
-        <DataGrid<PreviewRow> rowData={rows} columnDefs={columns} defaultColDef={FILL_COL_DEF} getRowId={(p) => p.data.id} />
-      </div>
       {result && <Result result={result} />}
     </Modal>
   );

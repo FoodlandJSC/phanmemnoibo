@@ -2,15 +2,15 @@ import { useMemo, useState } from 'react';
 import { CopyOutlined, DeleteOutlined, EditOutlined, EyeOutlined, FileExcelOutlined, FilterOutlined, PlusOutlined } from '@ant-design/icons';
 import type { ColDef } from 'ag-grid-community';
 import type { PurchaseVoucherListParams, StockTransferLine, StockTransferRow } from '@foodland/shared';
-import { DataGrid, DetailGrid, useListGrid } from '@/shared/grid';
+import { DataGrid, DetailGrid, useListGrid, withCreator } from '@/shared/grid';
 import { useHotkey } from '@/shared/hooks/useHotkey';
-import { downloadCsv } from '@/shared/lib/download';
 import { fmtDate, fmtNumber, ISO_DATE } from '@/shared/lib/format';
 import { getPeriodRange } from '@/shared/lib/period';
 import { PeriodFilterBar, Toolbar, useAppApi, type PeriodValue, type ToolbarAction } from '@/shared/ui';
 import { transfersApi } from '../api/transfersApi';
 import { TransferFormModal, type TransferDraft, type TransferFormMode } from '../components/TransferFormModal';
 import { useDeleteTransfer, useTransfers } from '../hooks/useTransfers';
+import { exportGrid } from '@/shared/grid/exportGrid';
 
 type Row = StockTransferRow & { totalLabel?: string };
 
@@ -57,8 +57,8 @@ const lineColumns: ColDef<StockTransferLine>[] = [
 const lineId = (line: StockTransferLine) => line.id;
 
 function initialPeriod(): PeriodValue {
-  const [from, to] = getPeriodRange('thisMonth');
-  return { period: 'thisMonth', from, to };
+  const [from, to] = getPeriodRange('monthToDate');
+  return { period: 'monthToDate', from, to };
 }
 const toParams = (value: PeriodValue): PurchaseVoucherListParams => ({
   from: value.from.format(ISO_DATE),
@@ -118,7 +118,7 @@ export function TransfersPage() {
 
   const handleExport = () => {
     const api = apiRef.current;
-    if (api) downloadCsv('chuyen-kho', api.getDataAsCsv({ skipPinnedBottom: true }) ?? '');
+    if (api) exportGrid(api, 'chuyen-kho', 'Danh sách chuyển kho');
   };
 
   const none = !selected;
@@ -128,7 +128,7 @@ export function TransfersPage() {
     { key: 'edit', label: 'Sửa', icon: <EditOutlined />, disabled: none, onClick: () => selected && setForm({ mode: 'edit', id: selected.id }) },
     { key: 'delete', label: 'Xóa', icon: <DeleteOutlined />, danger: true, disabled: none, onClick: handleDelete },
     { key: 'copy', label: 'Nhân bản', icon: <CopyOutlined />, disabled: none, onClick: () => void handleDuplicate() },
-    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất file CSV (mở được bằng Excel)', onClick: handleExport },
+    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất bảng đang hiện ra file Excel', onClick: handleExport },
     { key: 'clear-filter', label: 'Bỏ lọc cột', icon: <FilterOutlined />, onClick: () => apiRef.current?.setFilterModel(null) },
   ];
 
@@ -145,7 +145,7 @@ export function TransfersPage() {
         <DataGrid<Row>
           {...gridProps}
           rowData={list.data ?? []}
-          columnDefs={columns}
+          columnDefs={withCreator(columns)}
           defaultColDef={GRID_DEFAULT_COL_DEF}
           pinnedBottomRowData={totalRow}
           loading={list.isFetching}

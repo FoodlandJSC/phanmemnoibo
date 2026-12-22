@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react';
-import { CheckSquareOutlined, DeleteOutlined, FileExcelOutlined, HistoryOutlined, PlusOutlined, QuestionCircleOutlined, ReloadOutlined } from '@ant-design/icons';
+import { CheckSquareOutlined, DeleteOutlined, FileExcelOutlined, PlusOutlined, QuestionCircleOutlined, ReloadOutlined } from '@ant-design/icons';
 import { useAppApi, type ToolbarAction } from '@/shared/ui';
 import type { BalanceScope } from '../config/transfer';
-import { CarryModal, CheckModal, ImportModal } from './BalanceTransfer';
+import { CheckModal, ImportModal } from './BalanceTransfer';
 
 interface Options {
   /** Tab đang mở: quyết định cột của file nhập khẩu và các dòng được cập nhật. */
@@ -13,6 +13,8 @@ interface Options {
   /** Mô tả dòng sẽ xóa; bỏ trống là chưa chọn được dòng nào. */
   deleteTarget?: string;
   onReload: () => void;
+  /** Xuất bảng đang hiện ra Excel. */
+  onExport: () => void;
   /** Thêm nút "Kiểm tra công nợ HĐ, tồn kho VTHH". */
   withCheck?: boolean;
   /** Nút đặt trước "Giúp". */
@@ -20,10 +22,10 @@ interface Options {
 }
 
 /** Thanh công cụ chung của các tab số dư, theo ảnh MISA. */
-export function useBalanceActions({ scope, onEnter, canEnter = true, onDelete, deleteTarget, onReload, withCheck, extra = [] }: Options): { actions: ToolbarAction[]; dialogs: ReactNode } {
+export function useBalanceActions({ scope, onEnter, canEnter = true, onDelete, deleteTarget, onReload, onExport, withCheck, extra = [] }: Options): { actions: ToolbarAction[]; dialogs: ReactNode } {
   const { message, modal } = useAppApi();
   const notReady = () => message.info('Chức năng này chưa làm ở bước đầu.');
-  const [dialog, setDialog] = useState<'import' | 'carry' | 'check' | null>(null);
+  const [dialog, setDialog] = useState<'import' | 'check' | null>(null);
   const close = () => setDialog(null);
 
   const handleDelete = () =>
@@ -47,7 +49,7 @@ export function useBalanceActions({ scope, onEnter, canEnter = true, onDelete, d
     { key: 'enter', label: 'Nhập số dư', icon: <PlusOutlined />, disabled: !canEnter, onClick: onEnter },
     { key: 'delete', label: 'Xóa', icon: <DeleteOutlined />, danger: true, disabled: !deleteTarget, onClick: handleDelete },
     { key: 'import', label: 'Nhập khẩu từ Excel', icon: <FileExcelOutlined />, onClick: () => setDialog('import') },
-    { key: 'carry', label: 'Cập nhật từ DL năm trước', icon: <HistoryOutlined />, onClick: () => setDialog('carry') },
+    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất bảng đang hiện ra file Excel', onClick: onExport },
     ...(withCheck ? [{ key: 'check', label: 'Kiểm tra công nợ HĐ, tồn kho VTHH', icon: <CheckSquareOutlined />, onClick: () => setDialog('check') }] : []),
     { key: 'reload', label: 'Nạp', icon: <ReloadOutlined />, onClick: onReload },
     ...extra,
@@ -56,7 +58,6 @@ export function useBalanceActions({ scope, onEnter, canEnter = true, onDelete, d
   const dialogs = (
     <>
       {dialog === 'import' && <ImportModal scope={scope} onClose={close} />}
-      {dialog === 'carry' && <CarryModal scope={scope} onClose={close} />}
       {dialog === 'check' && <CheckModal onClose={close} />}
     </>
   );

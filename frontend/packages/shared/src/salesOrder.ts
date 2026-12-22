@@ -1,5 +1,5 @@
 /** Đơn đặt hàng của khách (`sales_order` + `sales_order_line`), trường theo ảnh MISA. */
-import type { ID, ISODate } from './common';
+import type { ID, ISODate, Authored } from './common';
 import { uid } from './id';
 import type { QuotationLine } from './quotation';
 import { computeQuotationLine } from './quotation';
@@ -43,6 +43,8 @@ export interface SalesOrderLine {
   quantity: number;
   /** Tính từ các dòng chứng từ bán tham chiếu tới dòng này, không lưu. */
   deliveredQuantity: number;
+  /** Phần đã giao trước khi dùng phần mềm (chuyển từ MISA), đã cộng trong `deliveredQuantity`. */
+  deliveredBefore?: number;
   unitPrice: number;
   amount: number;
   vatRate: number;
@@ -51,7 +53,9 @@ export interface SalesOrderLine {
   discountAmount: number;
 }
 
-export interface SalesOrder {
+export interface SalesOrder extends Authored {
+  /** Lý do không sửa, xóa được (đã giao xong và qua ngày); rỗng nếu còn sửa được. */
+  lockedReason?: string;
   id: ID;
   orderNo: string;
   orderDate: ISODate;

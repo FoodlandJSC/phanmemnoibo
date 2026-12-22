@@ -17,7 +17,6 @@ import { DefaultAccountsPage } from '@/features/catalog/default-accounts';
 import { DepartmentsPage } from '@/features/catalog/departments';
 import { EmployeesPage } from '@/features/catalog/employees';
 import { ExpenseItemsPage } from '@/features/catalog/expense-items';
-import { FixedAssetTypesPage } from '@/features/catalog/fixed-asset-types';
 import { ItemCategoriesPage } from '@/features/catalog/item-categories';
 import { ItemsPage } from '@/features/catalog/items';
 import { PartnerGroupsPage } from '@/features/catalog/partner-groups';
@@ -26,9 +25,15 @@ import { UnitsPage } from '@/features/catalog/units';
 import { DashboardPage } from '@/features/analytics/dashboard';
 import { ReportsPage } from '@/features/reporting/reports';
 import { SalesStatsPage } from '@/features/analytics/sales-stats';
+import { FinanceAnalysisPage } from '@/features/analytics/finance-analysis';
 import { StaffStatsPage } from '@/features/analytics/staff-stats';
 import { ArrivalsPage } from '@/features/delivery/arrivals';
-import { ShipmentsPage } from '@/features/delivery/shipments';
+import {
+  DeliveryBoardPage,
+  DeliveryMapPage,
+  DriverPage,
+  ShipmentsPage,
+} from '@/features/delivery/shipments';
 import { StockPage } from '@/features/inventory/stock';
 import { StockCountsPage } from '@/features/inventory/stock-counts';
 import { StockVouchersPage } from '@/features/inventory/stock-vouchers';
@@ -45,11 +50,18 @@ import { OpeningBalancesPage } from '@/features/accounting/opening-balances';
 import { CashCountsPage } from '@/features/cash/cash-counts';
 import { CashPage } from '@/features/cash/cash-vouchers';
 import { ToolTypesPage } from '@/features/ccdc/tool-types';
-import { CostAllocationsPage, ToolDecreasesPage, ToolIncreasesPage, ToolLedgerPage, ToolStocktakesPage } from '@/features/ccdc/tools';
+import {
+  CostAllocationsPage,
+  ToolDecreasesPage,
+  ToolIncreasesPage,
+  ToolLedgerPage,
+  ToolStocktakesPage,
+} from '@/features/ccdc/tools';
 import { PurchaseVouchersPage } from '@/features/purchasing/purchase-vouchers';
 import { SalesVouchersPage } from '@/features/sales/sales-vouchers';
 import { AccountPage } from '@/features/system/account';
 import { AuditLogPage } from '@/features/system/audit-log';
+import { PeriodPage } from '@/features/system/period';
 import { UsersPage } from '@/features/system/users';
 import { COMPANY_NAME } from './config';
 import { RolesRoute } from './pages/RolesRoute';
@@ -64,7 +76,11 @@ export const featureRoutes: Record<string, ReactElement> = {
   '/tai-khoan': <AccountPage />,
   '/he-thong/quan-ly-nguoi-dung': <UsersPage />,
   '/he-thong/vai-tro-va-quyen': <RolesRoute />,
+  '/he-thong/khoa-so': <PeriodPage />,
   '/he-thong/nhat-ky-truy-cap': <AuditLogPage />,
+  '/giao-nhan/giam-sat': <DeliveryBoardPage />,
+  '/giao-nhan/ban-do': <DeliveryMapPage />,
+  '/giao-nhan/nguoi-giao': <DriverPage />,
   '/giao-nhan/don-di': <ShipmentsPage />,
   '/giao-nhan/hang-ve': <ArrivalsPage />,
   '/kho/ton-kho': <StockPage />,
@@ -74,6 +90,7 @@ export const featureRoutes: Record<string, ReactElement> = {
   '/kho/chuyen-kho': <TransfersPage />,
   '/ban-lam-viec/tong-quan': <DashboardPage />,
   '/ban-lam-viec/thong-ke-ban-hang': <SalesStatsPage />,
+  '/ban-lam-viec/phan-tich-tai-chinh': <FinanceAnalysisPage />,
   '/ban-lam-viec/nhan-vien-ban-hang': <StaffStatsPage />,
   '/kho/cho-hang-ve': <WaitingPage />,
   '/ban-hang/bao-gia': <QuotationsPage />,
@@ -100,7 +117,26 @@ export const featureRoutes: Record<string, ReactElement> = {
   '/ban-hang/bao-cao': <ReportsPage companyName={COMPANY_NAME} modules={['sales']} />,
   '/mua-hang/bao-cao': <ReportsPage companyName={COMPANY_NAME} modules={['purchase']} />,
   '/kho/bao-cao': <ReportsPage companyName={COMPANY_NAME} modules={['warehouse']} />,
-  '/bao-cao': <ReportsPage companyName={COMPANY_NAME} modules={['finance', 'analysis', 'cash', 'bank', 'sales', 'purchase', 'warehouse', 'tools', 'general', 'cashier', 'keeper', 'budget', 'reconcile']} />,
+  '/bao-cao': (
+    <ReportsPage
+      companyName={COMPANY_NAME}
+      modules={[
+        'finance',
+        'analysis',
+        'cash',
+        'bank',
+        'sales',
+        'purchase',
+        'warehouse',
+        'tools',
+        'general',
+        'cashier',
+        'keeper',
+        'budget',
+        'reconcile',
+      ]}
+    />
+  ),
   '/mua-hang/cong-no': <DebtPage kind="payable" />,
   '/mua-hang/doi-tru-chung-tu': <OffsetScreen kind="payable" mode="offset" />,
   '/mua-hang/doi-tru-chung-tu-nhieu-doi-tuong': <OffsetScreen kind="payable" mode="multi" />,
@@ -115,7 +151,6 @@ export const featureRoutes: Record<string, ReactElement> = {
   '/danh-muc/tai-khoan-ngam-dinh': <DefaultAccountsPage />,
   '/danh-muc/dinh-khoan-tu-dong': <AutoPostingsPage />,
   '/danh-muc/khoan-muc-chi-phi': <ExpenseItemsPage />,
-  '/danh-muc/loai-tai-san-co-dinh': <FixedAssetTypesPage />,
   '/danh-muc/ngan-hang': <BanksPage />,
   '/danh-muc/tai-khoan-ngan-hang': <BankAccountsPage />,
   '/danh-muc/dieu-khoan-thanh-toan': <PaymentTermsPage />,

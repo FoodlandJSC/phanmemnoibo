@@ -17,15 +17,15 @@ import {
   type PurchaseReturn,
   type PurchaseVoucherListParams,
 } from '@foodland/shared';
-import { DataGrid, useListGrid } from '@/shared/grid';
+import { DataGrid, useListGrid, withCreator } from '@/shared/grid';
 import { useHotkey } from '@/shared/hooks/useHotkey';
-import { downloadCsv } from '@/shared/lib/download';
 import { fmtDate, fmtNumber, ISO_DATE } from '@/shared/lib/format';
 import { getPeriodRange } from '@/shared/lib/period';
 import { PeriodFilterBar, Select, Toolbar, useAppApi, type PeriodValue, type ToolbarAction } from '@/shared/ui';
 import { ReturnFormModal, type ReturnFormMode } from '../components/ReturnFormModal';
 import { goodsColumns, returnTotalRow, type ReturnLineRow } from '../config/lineColumns';
 import { useDeletePurchaseReturn, usePurchaseReturns } from '../hooks/usePurchaseReturns';
+import { exportGrid } from '@/shared/grid/exportGrid';
 
 type Totals = ReturnType<typeof computeReturnTotals>;
 type Row = PurchaseReturn & { totals: Totals; totalLabel?: string };
@@ -77,8 +77,8 @@ const columns: ColDef<Row>[] = [
 ];
 
 function initialPeriod(): PeriodValue {
-  const [from, to] = getPeriodRange('thisMonth');
-  return { period: 'thisMonth', from, to };
+  const [from, to] = getPeriodRange('monthToDate');
+  return { period: 'monthToDate', from, to };
 }
 const toParams = (value: PeriodValue): PurchaseVoucherListParams => ({
   from: value.from.format(ISO_DATE),
@@ -140,7 +140,7 @@ export function PurchaseReturnsPage() {
 
   const handleExport = () => {
     const api = apiRef.current;
-    if (api) downloadCsv('tra-lai-hang-mua', api.getDataAsCsv({ skipPinnedBottom: true }) ?? '');
+    if (api) exportGrid(api, 'tra-lai-hang-mua', 'Danh sách trả lại hàng mua');
   };
 
   const none = !selected;
@@ -153,7 +153,7 @@ export function PurchaseReturnsPage() {
     { key: 'copy', label: 'Nhân bản', icon: <CopyOutlined />, disabled: none, onClick: () => selected && open('create', null, selected) },
     { key: 'post', label: 'Ghi sổ', icon: <AuditOutlined />, disabled: none, onClick: notReady },
     { key: 'unpost', label: 'Bỏ ghi', icon: <UndoOutlined />, disabled: none, onClick: notReady },
-    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất file CSV (mở được bằng Excel)', onClick: handleExport },
+    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất bảng đang hiện ra file Excel', onClick: handleExport },
     { key: 'clear-filter', label: 'Bỏ lọc cột', icon: <FilterOutlined />, onClick: () => apiRef.current?.setFilterModel(null) },
   ];
 
@@ -185,7 +185,7 @@ export function PurchaseReturnsPage() {
         <DataGrid<Row>
           {...gridProps}
           rowData={rows}
-          columnDefs={columns}
+          columnDefs={withCreator(columns)}
           defaultColDef={GRID_DEFAULT_COL_DEF}
           pinnedBottomRowData={totalRow}
           loading={list.isFetching}

@@ -83,6 +83,7 @@ import {
 import { CostTab } from './CostTab';
 import { PickOrderModal } from './PickOrderModal';
 import { withAccess } from '@/shared/ui';
+import { LinkedDocs } from '@/features/vouchers/linked-docs';
 
 export type VoucherFormMode = 'view' | 'edit' | 'create';
 
@@ -138,7 +139,7 @@ function VoucherFormModalView(props: VoucherFormModalProps & { loading: boolean 
     <>
       <Modal
         open
-        width="min(1220px, 97vw)"
+        width="min(1500px, 97vw)"
         footer={null}
         closable={false}
         maskClosable={false}
@@ -378,6 +379,29 @@ function VoucherForm({
       message.error('Vui lòng chọn nhà cung cấp.');
       return;
     }
+    // Các ô đánh dấu * không được để trống.
+    if (!values.buyerId) {
+      message.error('Chọn NV mua hàng.');
+      return;
+    }
+    if (values.type === 'stock' && !(values.deliverer ?? '').trim()) {
+      message.error('Nhập người giao hàng.');
+      return;
+    }
+    if (!values.isPaid) {
+      if (!values.paymentTerm) {
+        message.error('Chọn điều khoản thanh toán.');
+        return;
+      }
+      if (values.creditDays === null || values.creditDays === undefined) {
+        message.error('Nhập số ngày được nợ.');
+        return;
+      }
+      if (!values.dueDate) {
+        message.error('Nhập hạn thanh toán.');
+        return;
+      }
+    }
     const filled = lines.filter((l) => l.itemCode);
     if (filled.length === 0) {
       message.error('Chứng từ cần có ít nhất một dòng hàng.');
@@ -573,10 +597,11 @@ function VoucherForm({
         disabled={readOnly}
         onClick={() => setPickingOrder(true)}
       />
+      <span className="po-refs-linked"><LinkedDocs kind="purchaseVoucher" id={record?.id} /></span>
     </Form.Item>
   );
   const buyer = (
-    <Form.Item name="buyerId" label="NV mua hàng">
+    <Form.Item name="buyerId" label="NV mua hàng" required>
       <EmployeeSelect disabled={readOnly} />
     </Form.Item>
   );
@@ -625,7 +650,7 @@ function VoucherForm({
     'Thông tin chung',
     <>
       {supplierField}
-      <Form.Item name="deliverer" label="Người giao hàng">
+      <Form.Item name="deliverer" label="Người giao hàng" required>
         <Input />
       </Form.Item>
       <Form.Item name="description" label="Diễn giải">
@@ -823,7 +848,7 @@ function VoucherForm({
 
         {!isPaid && (
           <div className="voucher-terms">
-            <Form.Item name="paymentTerm" label="Điều khoản TT" labelCol={{ flex: '96px' }}>
+            <Form.Item name="paymentTerm" label="Điều khoản TT" labelCol={{ flex: '96px' }} required>
               <PaymentTermSelect
                 disabled={readOnly}
                 onPicked={(term) => {
@@ -832,10 +857,10 @@ function VoucherForm({
                 }}
               />
             </Form.Item>
-            <Form.Item name="creditDays" label="Số ngày được nợ" labelCol={{ flex: '112px' }}>
+            <Form.Item name="creditDays" label="Số ngày được nợ" labelCol={{ flex: '112px' }} required>
               <InputNumber min={0} precision={0} suffix="ngày" />
             </Form.Item>
-            <Form.Item name="dueDate" label="Hạn thanh toán" labelCol={{ flex: '104px' }}>
+            <Form.Item name="dueDate" label="Hạn thanh toán" labelCol={{ flex: '104px' }} required>
               <DatePicker format="DD/MM/YYYY" />
             </Form.Item>
             <Button size="small" onClick={notReady}>
@@ -846,11 +871,11 @@ function VoucherForm({
 
         <div className="voucher-shipping">
           <label htmlFor="shippingFee">
-            {!readOnly && <span className="voucher-shipping-required">* </span>}Phí vận chuyển cả đơn
+            {!readOnly && <span className="voucher-shipping-required">* </span>}Phí vận chuyển:
           </label>
           {readOnly ? (
             <>
-              <b className="voucher-shipping-value">{fmtNumber(shippingFee)} đ</b>
+              <b className="voucher-shipping-value">{fmtNumber(shippingFee)} VNĐ</b>
               <span>{SHIPPING_PAYEE_LABEL[shippingPayee]}</span>
             </>
           ) : (
@@ -874,7 +899,6 @@ function VoucherForm({
               </Form.Item>
             </>
           )}
-          <span className="voucher-shipping-note">Phí của cả đơn; không hiện chia theo hàng, phần mềm tự chia vào giá vốn từng mặt hàng ở kho (cùng chi phí ở tab Chi phí).</span>
         </div>
 
         <Tabs

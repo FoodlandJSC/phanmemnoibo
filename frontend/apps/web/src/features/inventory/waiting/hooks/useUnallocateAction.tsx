@@ -4,7 +4,10 @@ import { useAppApi, type ToolbarAction } from '@/shared/ui';
 import { useAllocatedFrom, useUnallocate } from './useWaiting';
 
 /** Nút "Bỏ phân bổ" trên phiếu nhập; chỉ sáng khi phiếu đã được phân bổ cho đơn chờ. */
-export function useUnallocateAction(receiptNo: string | undefined, editing: boolean): ToolbarAction {
+export function useUnallocateAction(
+  receiptNo: string | undefined,
+  editing: boolean,
+): ToolbarAction {
   const { message, modal } = useAppApi();
   const allocated = useAllocatedFrom(receiptNo);
   const unallocate = useUnallocate();
@@ -20,7 +23,8 @@ export function useUnallocateAction(receiptNo: string | undefined, editing: bool
           <ul>
             {lines.map((line, index) => (
               <li key={index}>
-                {line.voucherNo} · {line.customerName}: {line.itemCode} {fmtNumber(line.quantity)} {line.unit}
+                {line.voucherNo} · {line.customerName}: {line.itemCode} {fmtNumber(line.quantity)}{' '}
+                {line.unit}
               </li>
             ))}
           </ul>

@@ -5,6 +5,7 @@ import { buildGroupTree, flattenGroupTree, type Account, type OpeningAmounts, ty
 import { useAccounts } from '@/features/catalog/accounts';
 import { TreeCell } from '@/shared/catalog';
 import { DataGrid, useListGrid } from '@/shared/grid';
+import { exportGrid } from '@/shared/grid/exportGrid';
 import { Select, Toolbar } from '@/shared/ui';
 import { openingApi } from '../api/openingApi';
 import { amountColumn, sumOf } from '../config/columns';
@@ -21,7 +22,7 @@ const DEFAULT_COL_DEF: ColDef = { sortable: false };
 /** Tab "Số dư tài khoản": cây tài khoản, tài khoản tổng hợp là tổng các tài khoản con. */
 export function AccountsTab({ overview, onReload }: { overview: OpeningOverview | undefined; onReload: () => void }) {
   const accounts = useAccounts();
-  const { selectedId, gridProps } = useListGrid<Row>();
+  const { apiRef, selectedId, gridProps } = useListGrid<Row>();
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [filtering, setFiltering] = useState(false);
   const [entering, setEntering] = useState<Row | null>(null);
@@ -93,6 +94,7 @@ export function AccountsTab({ overview, onReload }: { overview: OpeningOverview 
     onDelete: () => remove.mutateAsync(plain!.id),
     deleteTarget: plain && `tài khoản ${plain.accountNo}`,
     onReload,
+    onExport: () => apiRef.current && exportGrid(apiRef.current, 'so-du-tai-khoan', 'Số dư đầu kỳ - Tài khoản'),
     extra: [
       {
         key: 'collapse',

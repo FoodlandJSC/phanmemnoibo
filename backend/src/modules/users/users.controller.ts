@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { AppUserInput } from '@foodland/shared';
 import { CurrentActor, Permission, type Actor } from '@/common/auth-context';
 import { ZodPipe } from '@/common/zod.pipe';
+import { TwoFactorService } from '../auth/two-factor.service';
 import { UsersService } from './users.service';
 
 const userSchema = z.object({
@@ -22,7 +23,10 @@ const userSchema = z.object({
 @Controller('users')
 @Permission('admin')
 export class UsersController {
-  constructor(private readonly users: UsersService) {}
+  constructor(
+    private readonly users: UsersService,
+    private readonly twoFactor: TwoFactorService,
+  ) {}
 
   @Get()
   list() {
@@ -33,6 +37,13 @@ export class UsersController {
   @HttpCode(204)
   async create(@Body(new ZodPipe(userSchema)) body: AppUserInput, @CurrentActor() actor: Actor) {
     await this.users.create(body, actor);
+  }
+
+  /** Người mất điện thoại và mất luôn mã khôi phục: xóa 2 yếu tố, họ đăng nhập bằng mật khẩu rồi bật lại. */
+  @Post(':id/two-factor/reset')
+  @HttpCode(204)
+  async resetTwoFactor(@Param('id') id: string, @CurrentActor() actor: Actor) {
+    await this.twoFactor.reset(id, actor);
   }
 
   @Put(':id')

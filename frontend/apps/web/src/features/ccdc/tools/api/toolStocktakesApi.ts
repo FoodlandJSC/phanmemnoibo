@@ -1,13 +1,14 @@
 import type { ISODate, ToolStocktake, ToolStocktakeInput, ToolStocktakeLine } from '@foodland/shared';
-import { toolStocktakesDb } from '@/mocks/toolStocktakesDb';
+import { http, query } from '@/shared/api/http';
 
-/** Hiện trỏ vào dữ liệu giả; khi có backend thì thay bằng http client cùng chữ ký. */
+const base = '/tool-stocktakes';
+
 export const toolStocktakesApi = {
-  list: (): Promise<ToolStocktake[]> => toolStocktakesDb.list(),
-  get: (id: string): Promise<ToolStocktake> => toolStocktakesDb.get(id),
-  propose: (countDate: ISODate): Promise<ToolStocktakeLine[]> => toolStocktakesDb.propose(countDate),
-  create: (input: ToolStocktakeInput): Promise<ToolStocktake> => toolStocktakesDb.create(input),
-  update: (id: string, input: ToolStocktakeInput): Promise<ToolStocktake> => toolStocktakesDb.update(id, input),
-  remove: (id: string): Promise<void> => toolStocktakesDb.remove(id),
-  nextNo: (): Promise<string> => toolStocktakesDb.nextNo(),
+  list: () => http.get<ToolStocktake[]>(base),
+  get: (id: string) => http.get<ToolStocktake>(`${base}/${id}`),
+  propose: (countDate: ISODate) => http.get<ToolStocktakeLine[]>(`${base}/propose${query({ countDate })}`),
+  create: (input: ToolStocktakeInput) => http.post<ToolStocktake>(base, input),
+  update: (id: string, input: ToolStocktakeInput) => http.put<ToolStocktake>(`${base}/${id}`, input),
+  remove: (id: string) => http.delete(`${base}/${id}`),
+  nextNo: () => http.get<{ no: string }>(`${base}/next-no`).then((r) => r.no),
 };

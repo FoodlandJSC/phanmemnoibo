@@ -6,6 +6,11 @@ export function useItems() {
   return useQuery({ queryKey: ['items'], queryFn: itemsApi.list, staleTime: Infinity });
 }
 
+/** Ảnh của một vật tư, chỉ tải khi cần xem. Khóa bắt đầu bằng 'items' nên lưu vật tư là tải lại. */
+export function useItemImage(id: string | undefined) {
+  return useQuery({ queryKey: ['items', 'image', id], queryFn: () => itemsApi.image(id!), enabled: !!id, staleTime: Infinity });
+}
+
 export function useSaveItem() {
   const queryClient = useQueryClient();
   return useMutation({

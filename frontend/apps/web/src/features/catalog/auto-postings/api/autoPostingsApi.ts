@@ -1,10 +1,11 @@
 import type { AutoPosting, AutoPostingInput } from '@foodland/shared';
-import { autoPostingsDb } from '@/mocks/autoPostingsDb';
+import { accountListApi } from '@/shared/api/accountLists';
 
-/** Hiện trỏ vào dữ liệu giả; khi có backend thì thay bằng http client cùng chữ ký. */
-export const autoPostingsApi = {
-  list: (): Promise<AutoPosting[]> => autoPostingsDb.list(),
-  create: (input: AutoPostingInput): Promise<AutoPosting> => autoPostingsDb.create(input),
-  update: (id: string, input: AutoPostingInput): Promise<AutoPosting> => autoPostingsDb.update(id, input),
-  remove: (id: string): Promise<void> => autoPostingsDb.remove(id),
-};
+interface AutoPostingsApi {
+  list: () => Promise<AutoPosting[]>;
+  create: (input: AutoPostingInput) => Promise<AutoPosting>;
+  update: (id: string, input: AutoPostingInput) => Promise<AutoPosting>;
+  remove: (id: string) => Promise<void>;
+}
+
+export const autoPostingsApi: AutoPostingsApi = accountListApi<AutoPosting, AutoPostingInput>('auto-postings');

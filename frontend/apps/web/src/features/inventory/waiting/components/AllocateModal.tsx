@@ -17,7 +17,9 @@ interface AllocateModalProps {
 function buildGroups(data: WaitingData, receiptNo?: string, lineIds?: ID[]) {
   const lots = receiptNo ? data.lots.filter((l) => l.receiptNo === receiptNo) : data.lots;
   const inReceipt = new Set(lots.map(groupKey));
-  const lines = data.lines.filter((l) => (lineIds ? lineIds.includes(l.id) : inReceipt.has(groupKey(l))));
+  const lines = data.lines.filter((l) =>
+    lineIds ? lineIds.includes(l.id) : inReceipt.has(groupKey(l)),
+  );
   const groups = [...new Set(lines.map(groupKey))].map((key) => ({
     key,
     lines: lines.filter((l) => groupKey(l) === key),
@@ -40,7 +42,9 @@ function AllocateModalView({ receiptNo, lineIds, onClose }: AllocateModalProps) 
   const [chosen, setChosen] = useState<Record<string, ID[]>>({});
 
   const ready = waiting.isFetchedAfterMount && waiting.data !== undefined;
-  const { groups, elsewhere } = ready ? buildGroups(waiting.data, receiptNo, lineIds) : { groups: [], elsewhere: 0 };
+  const { groups, elsewhere } = ready
+    ? buildGroups(waiting.data, receiptNo, lineIds)
+    : { groups: [], elsewhere: 0 };
   // Vừa nhập hàng mà không đơn nào chờ thì không hiện gì.
   const nothing = ready && groups.length === 0;
   useEffect(() => {
@@ -69,10 +73,23 @@ function AllocateModalView({ receiptNo, lineIds, onClose }: AllocateModalProps) 
 
   const columns = [
     { title: 'Phiếu xuất', width: 100, render: (_: unknown, p: PlannedLine) => p.line.issueNo },
-    { title: 'Ngày', width: 100, render: (_: unknown, p: PlannedLine) => fmtDate(p.line.orderDate) },
+    {
+      title: 'Ngày',
+      width: 100,
+      render: (_: unknown, p: PlannedLine) => fmtDate(p.line.orderDate),
+    },
     { title: 'Chứng từ bán', width: 110, render: (_: unknown, p: PlannedLine) => p.line.voucherNo },
-    { title: 'Khách hàng', ellipsis: true, render: (_: unknown, p: PlannedLine) => p.line.customerName },
-    { title: 'Đang chờ', width: 90, align: 'right' as const, render: (_: unknown, p: PlannedLine) => fmtNumber(p.line.quantity) },
+    {
+      title: 'Khách hàng',
+      ellipsis: true,
+      render: (_: unknown, p: PlannedLine) => p.line.customerName,
+    },
+    {
+      title: 'Đang chờ',
+      width: 90,
+      align: 'right' as const,
+      render: (_: unknown, p: PlannedLine) => fmtNumber(p.line.quantity),
+    },
     {
       title: 'Phân bổ',
       width: 110,
@@ -84,7 +101,10 @@ function AllocateModalView({ receiptNo, lineIds, onClose }: AllocateModalProps) 
           value={p.quantity}
           aria-label={`Phân bổ ${p.line.issueNo}`}
           onChange={(value) =>
-            setTyped((current) => ({ ...current, [p.line.id]: Math.min(Number(value) || 0, p.line.quantity) }))
+            setTyped((current) => ({
+              ...current,
+              [p.line.id]: Math.min(Number(value) || 0, p.line.quantity),
+            }))
           }
         />
       ),
@@ -99,7 +119,11 @@ function AllocateModalView({ receiptNo, lineIds, onClose }: AllocateModalProps) 
       title: 'Số phiếu nhập',
       width: 170,
       render: (_: unknown, p: PlannedLine) =>
-        p.picks.map((x) => (p.picks.length > 1 ? `${x.lot.receiptNo} (${fmtNumber(x.quantity)})` : x.lot.receiptNo)).join(', '),
+        p.picks
+          .map((x) =>
+            p.picks.length > 1 ? `${x.lot.receiptNo} (${fmtNumber(x.quantity)})` : x.lot.receiptNo,
+          )
+          .join(', '),
     },
   ];
 
@@ -107,7 +131,9 @@ function AllocateModalView({ receiptNo, lineIds, onClose }: AllocateModalProps) 
     <Modal
       open
       width="min(1000px, 95vw)"
-      title={receiptNo ? `Hàng vừa nhập (${receiptNo}) đang có đơn chờ` : 'Phân bổ hàng cho đơn đang chờ'}
+      title={
+        receiptNo ? `Hàng vừa nhập (${receiptNo}) đang có đơn chờ` : 'Phân bổ hàng cho đơn đang chờ'
+      }
       onCancel={onClose}
       maskClosable={false}
       footer={[
@@ -147,7 +173,9 @@ function AllocateModalView({ receiptNo, lineIds, onClose }: AllocateModalProps) 
                       value: l.id,
                       label: `${l.receiptNo} (còn ${fmtNumber(l.remaining)})`,
                     }))}
-                    onChange={(value: ID[]) => setChosen((current) => ({ ...current, [plan.key]: value }))}
+                    onChange={(value: ID[]) =>
+                      setChosen((current) => ({ ...current, [plan.key]: value }))
+                    }
                   />
                 )}
               </div>
@@ -178,4 +206,7 @@ function AllocateModalView({ receiptNo, lineIds, onClose }: AllocateModalProps) 
   );
 }
 
-export const AllocateModal = withAccess(['waiting', 'stockVouchers', 'purchaseVouchers'], AllocateModalView);
+export const AllocateModal = withAccess(
+  ['waiting', 'stockVouchers', 'purchaseVouchers'],
+  AllocateModalView,
+);

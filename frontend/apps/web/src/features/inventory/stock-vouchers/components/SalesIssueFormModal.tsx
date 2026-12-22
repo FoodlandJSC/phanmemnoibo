@@ -62,6 +62,7 @@ import {
   type SalesIssueRow,
 } from '../config/salesIssueColumns';
 import { useCancelSalesIssue, usePendingSalesIssue, useSaveSalesIssue } from '../hooks/useStockIssues';
+import { LinkedDocs } from '@/features/vouchers/linked-docs';
 
 export type SalesIssueFormMode = 'view' | 'edit' | 'create';
 
@@ -120,7 +121,7 @@ function SalesIssueFormModalView(props: SalesIssueFormModalProps) {
   const items = useItems();
   const waiting = !items.data || (!creating && (voucher.isFetching || !voucher.data));
   return (
-    <Modal open width="min(1220px, 97vw)" footer={null} closable={false} maskClosable={false} style={{ top: 8 }}>
+    <Modal open width="min(1500px, 97vw)" footer={null} closable={false} maskClosable={false} style={{ top: 8 }}>
       {waiting ? (
         <Spin />
       ) : (
@@ -427,6 +428,9 @@ function SalesIssueForm({
                 variant="borderless"
                 suffix={<SearchOutlined title="Chọn chứng từ tham chiếu" onClick={() => !readOnly && setPickingReference(true)} />}
               />
+            </Form.Item>
+            <Form.Item label="Liên kết">
+              <LinkedDocs kind="stockSales" id={record?.id} />
             </Form.Item>
           </fieldset>
           <fieldset className="po-box">

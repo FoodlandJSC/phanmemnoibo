@@ -12,14 +12,14 @@ import {
 import type { ColDef } from 'ag-grid-community';
 import type { StockCount } from '@foodland/shared';
 import { useAllWarehouses } from '@/features/catalog/warehouses';
-import { DataGrid, useListGrid } from '@/shared/grid';
+import { DataGrid, useListGrid, withCreator } from '@/shared/grid';
 import { useHotkey } from '@/shared/hooks/useHotkey';
-import { downloadCsv } from '@/shared/lib/download';
 import { fmtDate } from '@/shared/lib/format';
 import { Toolbar, useAppApi, type ToolbarAction } from '@/shared/ui';
 import { StockCountFormModal, type CountFormMode } from '../components/StockCountFormModal';
 import { buildCountColumns, countTotalRow, type CountLineRow } from '../config/lineColumns';
 import { useDeleteStockCount, useStockCounts } from '../hooks/useStockCounts';
+import { exportGrid } from '@/shared/grid/exportGrid';
 
 type Row = StockCount & { totalLabel?: string };
 
@@ -98,7 +98,7 @@ export function StockCountsPage() {
 
   const handleExport = () => {
     const api = apiRef.current;
-    if (api) downloadCsv('kiem-ke', api.getDataAsCsv({ skipPinnedBottom: true }) ?? '');
+    if (api) exportGrid(api, 'kiem-ke', 'Danh sách kiểm kê kho');
   };
 
   const notReady = () => message.info('Chức năng này chưa làm ở bước đầu.');
@@ -110,7 +110,7 @@ export function StockCountsPage() {
     { key: 'view', label: 'Chi tiết', icon: <EyeOutlined />, disabled: none, onClick: () => view(selected!.id) },
     { key: 'delete', label: 'Xóa', icon: <DeleteOutlined />, danger: true, disabled: none, onClick: handleDelete },
     { key: 'reload', label: 'Nạp', icon: <ReloadOutlined />, title: 'Tải lại danh sách', onClick: () => void list.refetch() },
-    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất file CSV (mở được bằng Excel)', onClick: handleExport },
+    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất bảng đang hiện ra file Excel', onClick: handleExport },
     { key: 'clear-filter', label: 'Bỏ lọc cột', icon: <FilterOutlined />, onClick: () => apiRef.current?.setFilterModel(null) },
     { key: 'feedback', label: 'Góp ý', icon: <MessageOutlined />, onClick: notReady },
     { key: 'help', label: 'Giúp', icon: <QuestionCircleOutlined />, onClick: notReady },
@@ -124,7 +124,7 @@ export function StockCountsPage() {
         <DataGrid<Row>
           {...gridProps}
           rowData={list.data ?? []}
-          columnDefs={columns}
+          columnDefs={withCreator(columns)}
           defaultColDef={GRID_DEFAULT_COL_DEF}
           pinnedBottomRowData={totalRow}
           loading={list.isFetching}

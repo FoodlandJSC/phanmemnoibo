@@ -3,21 +3,29 @@ import { FileExcelOutlined, FilterOutlined, ReloadOutlined } from '@ant-design/i
 import type { ColDef } from 'ag-grid-community';
 import { ARRIVAL_STATUS_LABELS, type Arrival } from '@foodland/shared';
 import { DataGrid, useListGrid } from '@/shared/grid';
-import { downloadCsv } from '@/shared/lib/download';
 import { ISO_DATE } from '@/shared/lib/format';
 import { getPeriodRange } from '@/shared/lib/period';
-import { FilterCards, PeriodFilterBar, Toolbar, type FilterCard, type PeriodValue, type ToolbarAction } from '@/shared/ui';
+import {
+  FilterCards,
+  PeriodFilterBar,
+  Toolbar,
+  type FilterCard,
+  type PeriodValue,
+  type ToolbarAction,
+} from '@/shared/ui';
 import { arrivalColumns, type ArrivalRow } from '../config/columns';
 import { useArrivals } from '../hooks/useArrivals';
+import { exportGrid } from '@/shared/grid/exportGrid';
 
 type Filter = 'waiting' | 'partial' | 'overdue' | 'done';
 
 const DEFAULT_COL_DEF: ColDef = {};
-const matches = (row: Arrival, filter: Filter) => (filter === 'overdue' ? row.overdue : row.status === filter);
+const matches = (row: Arrival, filter: Filter) =>
+  filter === 'overdue' ? row.overdue : row.status === filter;
 
 const initialPeriod = (): PeriodValue => {
-  const [from, to] = getPeriodRange('thisMonth');
-  return { period: 'thisMonth', from, to };
+  const [from, to] = getPeriodRange('monthToDate');
+  return { period: 'monthToDate', from, to };
 };
 
 /** Giao nhận → Hàng về: đã đặt gì, dự kiến ngày nào về, về chưa. Ghi nhận tự động từ chứng từ mua. */
@@ -32,9 +40,14 @@ export function ArrivalsPage() {
   const inScope = useMemo(() => {
     const from = applied.from.format(ISO_DATE);
     const to = applied.to.format(ISO_DATE);
-    return (list.data ?? []).filter((r) => r.status !== 'done' || ((r.arrivedDate ?? '') >= from && (r.arrivedDate ?? '') <= to));
+    return (list.data ?? []).filter(
+      (r) => r.status !== 'done' || ((r.arrivedDate ?? '') >= from && (r.arrivedDate ?? '') <= to),
+    );
   }, [list.data, applied]);
-  const rows = useMemo<ArrivalRow[]>(() => (filter ? inScope.filter((r) => matches(r, filter)) : inScope), [inScope, filter]);
+  const rows = useMemo<ArrivalRow[]>(
+    () => (filter ? inScope.filter((r) => matches(r, filter)) : inScope),
+    [inScope, filter],
+  );
 
   const card = (key: Filter, label: string, tone?: 'danger' | 'warn'): FilterCard<Filter> => ({
     key,
@@ -49,7 +62,10 @@ export function ArrivalsPage() {
     card('done', ARRIVAL_STATUS_LABELS.done),
   ];
 
-  const totalRow = useMemo(() => [{ id: '__total__', totalLabel: `Số dòng = ${stats.count}` } as ArrivalRow], [stats.count]);
+  const totalRow = useMemo(
+    () => [{ id: '__total__', totalLabel: `Số dòng = ${stats.count}` } as ArrivalRow],
+    [stats.count],
+  );
 
   const actions: ToolbarAction[] = [
     { key: 'reload', label: 'Nạp', icon: <ReloadOutlined />, onClick: () => void list.refetch() },
@@ -57,10 +73,15 @@ export function ArrivalsPage() {
       key: 'export',
       label: 'Xuất excel',
       icon: <FileExcelOutlined />,
-      title: 'Xuất file CSV (mở được bằng Excel)',
-      onClick: () => apiRef.current && downloadCsv('hang-ve', apiRef.current.getDataAsCsv({ skipPinnedBottom: true }) ?? ''),
+      title: 'Xuất bảng đang hiện ra file Excel',
+      onClick: () => apiRef.current && exportGrid(apiRef.current, 'hang-ve', 'Danh sách hàng về'),
     },
-    { key: 'clear-filter', label: 'Bỏ lọc cột', icon: <FilterOutlined />, onClick: () => apiRef.current?.setFilterModel(null) },
+    {
+      key: 'clear-filter',
+      label: 'Bỏ lọc cột',
+      icon: <FilterOutlined />,
+      onClick: () => apiRef.current?.setFilterModel(null),
+    },
   ];
 
   return (
@@ -80,7 +101,14 @@ export function ArrivalsPage() {
         <span className="filter-note">Kỳ chỉ lọc hàng đã về đủ; hàng chưa về luôn hiện.</span>
       </PeriodFilterBar>
       <div className="page-grid">
-        <DataGrid<ArrivalRow> {...gridProps} rowData={rows} columnDefs={arrivalColumns} defaultColDef={DEFAULT_COL_DEF} pinnedBottomRowData={totalRow} loading={list.isLoading} />
+        <DataGrid<ArrivalRow>
+          {...gridProps}
+          rowData={rows}
+          columnDefs={arrivalColumns}
+          defaultColDef={DEFAULT_COL_DEF}
+          pinnedBottomRowData={totalRow}
+          loading={list.isLoading}
+        />
       </div>
     </div>
   );

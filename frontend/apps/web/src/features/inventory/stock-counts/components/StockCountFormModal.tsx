@@ -25,7 +25,7 @@ import { useWarehouses } from '@/features/catalog/warehouses';
 import { ReceiptFormModal, stockVouchersApi, type ReceiptDraft, type ReceiptFormMode } from '@/features/inventory/stock-vouchers';
 import { EditableListGrid } from '@/shared/grid';
 import dayjs from '@/shared/lib/dayjs';
-import { downloadCsv } from '@/shared/lib/download';
+import { downloadExcel, excelNumber } from '@/shared/lib/excel';
 import { ISO_DATE } from '@/shared/lib/format';
 import {
   Button,
@@ -170,9 +170,12 @@ function StockCountForm({
         if (line.id !== edited.id) return line;
         if (edited.field === 'itemCode' || edited.field === 'warehouseCode') {
           const item = items.data?.find((i) => i.code === line.itemCode);
-          const book = bookOf(line);
+          // Chọn hàng thì lấy kho ngầm định của hàng như các chứng từ khác, trừ khi đang kiểm kê riêng một kho.
+          const warehouseCode = edited.field === 'itemCode' && !formWarehouse ? (item?.warehouseCode ?? line.warehouseCode) : line.warehouseCode;
+          const book = bookOf({ ...line, warehouseCode });
           return {
             ...line,
+            warehouseCode,
             itemName: item?.name ?? '',
             unit: item?.unit ?? '',
             bookQuantity: book,
@@ -264,13 +267,21 @@ function StockCountForm({
   };
 
   const handleExport = () => {
-    const header = 'Mã hàng,Tên hàng,Mã kho,ĐVT,Theo sổ kế toán,Theo kiểm kê,Chênh lệch';
-    const body = lines.map((l) =>
-      [l.itemCode, l.itemName, l.warehouseCode, l.unit, l.bookQuantity, l.countedQuantity, difference(l)]
-        .map((value) => `"${String(value).replace(/"/g, '""')}"`)
-        .join(','),
-    );
-    downloadCsv(`kiem-ke-${form.getFieldValue('countNo') as string}`, [header, ...body].join('\n'));
+    const countNo = (form.getFieldValue('countNo') as string) ?? '';
+    void downloadExcel({
+      fileName: `kiem-ke-${countNo}`,
+      title: `Kiểm kê vật tư, hàng hóa ${countNo}`,
+      columns: [
+        { header: 'Mã hàng', width: 140 },
+        { header: 'Tên hàng', width: 260 },
+        { header: 'Mã kho', width: 100 },
+        { header: 'ĐVT', width: 80 },
+        { header: 'Theo sổ kế toán', width: 140, align: 'right' },
+        { header: 'Theo kiểm kê', width: 140, align: 'right' },
+        { header: 'Chênh lệch', width: 130, align: 'right' },
+      ],
+      rows: lines.map((l) => ({ cells: [l.itemCode, l.itemName, l.warehouseCode, l.unit, excelNumber(l.bookQuantity), excelNumber(l.countedQuantity), excelNumber(difference(l))] })),
+    });
   };
 
   const notReady = () => message.info('Chức năng này chưa làm ở bước đầu.');

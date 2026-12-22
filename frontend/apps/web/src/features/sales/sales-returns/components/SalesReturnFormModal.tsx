@@ -79,6 +79,7 @@ import {
 import { useDeleteSalesReturn, useReturnSources, useSalesReturn, useSaveSalesReturn, useSoldIssues } from '../hooks/useSalesReturns';
 import { PickSalesVoucherModal } from './PickSalesVoucherModal';
 import { withAccess } from '@/shared/ui';
+import { LinkedDocs } from '@/features/vouchers/linked-docs';
 
 export type SalesReturnFormMode = 'view' | 'edit' | 'create';
 
@@ -133,7 +134,7 @@ function SalesReturnFormModalView(props: SalesReturnFormModalProps) {
   const record = useSalesReturn(creating ? null : props.id);
   const waiting = !creating && (record.isFetching || !record.data);
   return (
-    <Modal open width="min(1220px, 97vw)" footer={null} closable={false} maskClosable={false} style={{ top: 8 }}>
+    <Modal open width="min(1500px, 97vw)" footer={null} closable={false} maskClosable={false} style={{ top: 8 }}>
       {waiting ? (
         <Spin />
       ) : (
@@ -406,6 +407,10 @@ function SalesReturnForm({
       message.error('Vui lòng chọn khách hàng.');
       return;
     }
+    if (!values.salesPersonId) {
+      message.error('Chọn NV bán hàng.');
+      return;
+    }
     const filled = lines.filter((l) => l.itemCode);
     if (filled.length === 0) {
       message.error('Chứng từ cần có ít nhất một dòng hàng.');
@@ -556,7 +561,7 @@ function SalesReturnForm({
     </Form.Item>
   );
   const salesPerson = (
-    <Form.Item name="salesPersonId" label="NV bán hàng">
+    <Form.Item name="salesPersonId" label="NV bán hàng" required>
       <EmployeeSelect disabled={readOnly} />
     </Form.Item>
   );
@@ -569,6 +574,7 @@ function SalesReturnForm({
     <Form.Item label="Tham chiếu">
       <span className="po-refs">{references.join(', ')}</span>
       <Button size="small" icon={<SearchOutlined />} title="Chọn chứng từ tham chiếu" disabled={readOnly} onClick={() => setPickingReference(true)} />
+      <span className="po-refs-linked"><LinkedDocs kind="salesReturn" id={record?.id} /></span>
     </Form.Item>
   );
 

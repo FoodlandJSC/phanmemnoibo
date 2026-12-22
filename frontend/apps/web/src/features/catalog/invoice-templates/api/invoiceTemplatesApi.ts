@@ -1,4 +1,4 @@
-import { invoiceTemplatesDb } from '@/mocks/otherCatalogsDb';
+import type { InvoiceTemplate } from '@foodland/shared';
+import { catalogApi, type CatalogApi } from '@/shared/api/catalog';
 
-/** Hiện trỏ vào dữ liệu giả; khi có backend thì thay bằng http client cùng chữ ký. */
-export const invoiceTemplatesApi = invoiceTemplatesDb;
+export const invoiceTemplatesApi: CatalogApi<InvoiceTemplate> = catalogApi<InvoiceTemplate>('invoice-templates');

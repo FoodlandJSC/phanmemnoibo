@@ -12,7 +12,9 @@ const pageRoutes = flattenNav()
   .filter((entry) => !entry.dialog)
   .map((entry) => ({
     path: entry.path,
-    element: <PageAccess path={entry.path}>{featureRoutes[entry.path] ?? <PlaceholderPage />}</PageAccess>,
+    element: (
+      <PageAccess path={entry.path}>{featureRoutes[entry.path] ?? <PlaceholderPage />}</PageAccess>
+    ),
   }));
 
 function HomeRedirect() {

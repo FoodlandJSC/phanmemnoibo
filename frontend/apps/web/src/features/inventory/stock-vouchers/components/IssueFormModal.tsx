@@ -59,6 +59,7 @@ import {
 import { stockIssuesApi } from '../api/stockIssuesApi';
 import { issueGoodsColumns, issueStatisticColumns, issueTotalRow, type IssueLineRow } from '../config/issueColumns';
 import { useDeleteStockIssue, useSaveStockIssue, useStockIssue } from '../hooks/useStockIssues';
+import { LinkedDocs } from '@/features/vouchers/linked-docs';
 
 export type IssueFormMode = 'view' | 'edit' | 'create';
 
@@ -110,7 +111,7 @@ function IssueFormModalView(props: IssueFormModalProps) {
   const items = useItems();
   const waiting = !items.data || (!creating && (doc.isFetching || !doc.data));
   return (
-    <Modal open width="min(1220px, 97vw)" footer={null} closable={false} maskClosable={false} style={{ top: 8 }}>
+    <Modal open width="min(1500px, 97vw)" footer={null} closable={false} maskClosable={false} style={{ top: 8 }}>
       {waiting ? (
         <Spin />
       ) : (
@@ -280,6 +281,8 @@ function IssueForm({
     if (filled.some((l) => !(l.quantity > 0))) return void message.error('Số lượng của các dòng hàng phải lớn hơn 0.');
     if (filled.some((l) => !l.lotId)) return void message.error('Có dòng chưa chọn phiếu nhập để xuất.');
     if (!values.issueNo.trim()) return void message.error('Nhập số chứng từ.');
+    if (!values.receiver.trim()) return void message.error('Nhập người nhận.');
+    if (!values.reason.trim()) return void message.error('Nhập lý do xuất.');
     const object = objectRows.find((o) => o.id === values.objectId);
     const input: StockIssueDocInput = {
       ...values,
@@ -417,13 +420,13 @@ function IssueForm({
                 </Form.Item>
               </div>
             </Form.Item>
-            <Form.Item name="receiver" label="Người nhận">
+            <Form.Item name="receiver" label="Người nhận" required>
               <Input />
             </Form.Item>
             <Form.Item name="address" label="Địa chỉ">
               <Input />
             </Form.Item>
-            <Form.Item name="reason" label="Lý do xuất">
+            <Form.Item name="reason" label="Lý do xuất" required>
               <Input />
             </Form.Item>
             <Form.Item name="attached" label="Kèm theo">
@@ -435,6 +438,9 @@ function IssueForm({
                 variant="borderless"
                 suffix={<SearchOutlined title="Chọn chứng từ tham chiếu" onClick={() => !readOnly && setPickingReference(true)} />}
               />
+            </Form.Item>
+            <Form.Item label="Liên kết">
+              <LinkedDocs kind="stockIssue" id={record?.id} />
             </Form.Item>
           </fieldset>
           <fieldset className="po-box">
@@ -489,6 +495,7 @@ function IssueForm({
           needed={lotLine.quantity}
           taken={takenByOthers}
           exceptVoucherId={record?.id}
+          exceptKind="issue"
           onPick={(picks, shortfall) => applyLots(lotLine.id, picks, shortfall)}
           onClose={() => setPickingLot(null)}
         />

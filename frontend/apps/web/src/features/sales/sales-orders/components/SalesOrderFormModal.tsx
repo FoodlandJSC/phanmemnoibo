@@ -67,6 +67,7 @@ import { salesOrderColumns, salesOrderTotalRow, type SalesOrderLineRow } from '.
 import { useDeleteSalesOrder, useQuoteLines, useSalesOrder, useSaveSalesOrder } from '../hooks/useSalesOrders';
 import { StockCheckModal } from './StockCheckModal';
 import { withAccess } from '@/shared/ui';
+import { LinkedDocs } from '@/features/vouchers/linked-docs';
 
 export type SalesOrderFormMode = 'view' | 'edit' | 'create';
 
@@ -120,7 +121,7 @@ function SalesOrderFormModalView(props: SalesOrderFormModalProps) {
   const order = useSalesOrder(creating ? null : props.id);
   const waiting = !creating && (order.isFetching || !order.data);
   return (
-    <Modal open width="min(1220px, 97vw)" footer={null} closable={false} maskClosable={false} style={{ top: 8 }}>
+    <Modal open width="min(1500px, 97vw)" footer={null} closable={false} maskClosable={false} style={{ top: 8 }}>
       {waiting ? (
         <Spin />
       ) : (
@@ -309,6 +310,18 @@ function SalesOrderForm({
       message.error('Nhập số đơn hàng.');
       return;
     }
+    if (!values.salesPersonId) {
+      message.error('Chọn NV bán hàng.');
+      return;
+    }
+    if (!values.paymentTerm) {
+      message.error('Chọn điều khoản thanh toán.');
+      return;
+    }
+    if (values.creditDays === null || values.creditDays === undefined) {
+      message.error('Nhập số ngày được nợ.');
+      return;
+    }
     const filled = lines.filter((l) => l.itemCode);
     if (filled.length === 0) {
       message.error('Đơn hàng cần có ít nhất một dòng hàng.');
@@ -486,22 +499,23 @@ function SalesOrderForm({
               <Input />
             </Form.Item>
             <div className="po-row po-row-terms">
-              <Form.Item name="salesPersonId" label="NV bán hàng" className="po-buyer">
+              <Form.Item name="salesPersonId" label="NV bán hàng" className="po-buyer" required>
                 <EmployeeSelect disabled={readOnly} />
               </Form.Item>
-              <Form.Item name="paymentTerm" label="Điều khoản TT" labelCol={{ flex: '96px' }} className="po-term">
+              <Form.Item name="paymentTerm" label="Điều khoản TT" labelCol={{ flex: '96px' }} className="po-term" required>
                 <PaymentTermSelect
                   disabled={readOnly}
                   onPicked={(term) => form.setFieldsValue({ creditDays: term?.creditDays ?? null })}
                 />
               </Form.Item>
-              <Form.Item name="creditDays" label="Số ngày được nợ" labelCol={{ flex: '112px' }} className="po-days">
+              <Form.Item name="creditDays" label="Số ngày được nợ" labelCol={{ flex: '112px' }} className="po-days" required>
                 <InputNumber min={0} precision={0} style={{ width: '100%' }} />
               </Form.Item>
             </div>
             <Form.Item label="Tham chiếu">
               <span className="po-refs">{references.join(', ')}</span>
               <Button size="small" icon={<SearchOutlined />} title="Chọn chứng từ tham chiếu" disabled={readOnly} onClick={() => setPickingReference(true)} />
+              <span className="po-refs-linked"><LinkedDocs kind="salesOrder" id={record?.id} /></span>
             </Form.Item>
           </fieldset>
           <fieldset className="po-box">

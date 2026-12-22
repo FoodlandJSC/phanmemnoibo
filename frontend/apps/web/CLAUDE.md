@@ -10,11 +10,11 @@
 
 ## Giao diện
 - Chỉ `src/shared/ui` được import `antd`. Nơi khác import từ `@/shared/ui`; cần thêm component antd thì export thêm ở đó.
-- Lưới dùng `DataGrid` ở `@/shared/grid`; truyền `defaultColDef` là hằng số khai báo ngoài component. Chỉ dùng tính năng AG Grid Community (không Enterprise: không rich select, không xuất .xlsx, không master/detail có sẵn, không nhóm hàng).
+- Lưới dùng `DataGrid` ở `@/shared/grid`; truyền `defaultColDef` là hằng số khai báo ngoài component. Chỉ dùng tính năng AG Grid Community (không Enterprise: không rich select, không xuất .xlsx, không master/detail có sẵn, không nhóm hàng). Xuất Excel dùng `exportGrid` ở `@/shared/grid/exportGrid`; nhập Excel dùng `ImportExcelModal` ở `@/shared/import`.
 - Giữ bố cục và hành vi giống MISA (thanh công cụ, hàng lọc cột, tab, F9/F3). Trang danh sách: vào trang chỉ **Thêm** sáng, chọn một dòng thì Sửa/Xóa/Nhân bản sáng theo dòng đó. Dòng đang chọn bị bộ lọc cột ẩn đi thì bỏ chọn (nút tắt, lưới chi tiết trống) `[XÁC NHẬN]` 02/12/2026.
 
-## Dữ liệu giả → backend thật
-- Hook gọi `api/<tên>Api.ts`; hiện file này trỏ vào `src/mocks`. Khi có backend, chỉ thay thân hàm trong `api/` bằng lời gọi HTTP, giữ nguyên chữ ký.
+## Dữ liệu
+- Hook gọi `api/<tên>Api.ts`; file này là nơi duy nhất gọi HTTP (`shared/api/http`). Không dùng dữ liệu giả ở FE (quyết định 15/12/2026); cần dữ liệu thử thì seed ở backend.
 - Kiểu dữ liệu dùng chung đặt ở `packages/shared`. Tiền/số lượng làm tròn theo `computeLine` (đang là `[GIẢ ĐỊNH]`).
 
 ## Quy trình

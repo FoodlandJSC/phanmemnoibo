@@ -115,6 +115,10 @@ function BankTransferForm({
 
   const submit = async () => {
     const values = form.getFieldsValue(true) as FormValues;
+    if (!(values.reason ?? '').trim()) {
+      message.error('Nhập lý do chuyển.');
+      return;
+    }
     const filled = lines.filter((l) => Number(l.amount) > 0 || l.description.trim());
     const input: BankTransferInput = {
       transferNo: values.transferNo ?? '',
@@ -234,7 +238,7 @@ function BankTransferForm({
             <legend>Thông tin chung</legend>
             {accountItem('fromAccountId', 'Tài khoản đi', textOf(fromId))}
             {accountItem('toAccountId', 'Tài khoản đến', textOf(toId))}
-            <Form.Item name="reason" label="Lý do chuyển">
+            <Form.Item name="reason" label="Lý do chuyển" required>
               <Input />
             </Form.Item>
             <Form.Item label="Tham chiếu">

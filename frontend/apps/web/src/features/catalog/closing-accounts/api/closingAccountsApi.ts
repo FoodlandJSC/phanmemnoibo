@@ -1,11 +1,12 @@
 import type { ClosingAccount, ClosingAccountInput } from '@foodland/shared';
-import { closingAccountsDb } from '@/mocks/closingAccountsDb';
+import { accountListApi } from '@/shared/api/accountLists';
 
-/** Hiện trỏ vào dữ liệu giả; khi có backend thì thay bằng http client cùng chữ ký. */
-export const closingAccountsApi = {
-  list: (): Promise<ClosingAccount[]> => closingAccountsDb.list(),
-  create: (input: ClosingAccountInput): Promise<ClosingAccount> => closingAccountsDb.create(input),
-  update: (id: string, input: ClosingAccountInput): Promise<ClosingAccount> => closingAccountsDb.update(id, input),
-  setActive: (id: string, isActive: boolean): Promise<void> => closingAccountsDb.setActive(id, isActive),
-  remove: (id: string): Promise<void> => closingAccountsDb.remove(id),
-};
+interface ClosingAccountsApi {
+  list: () => Promise<ClosingAccount[]>;
+  create: (input: ClosingAccountInput) => Promise<ClosingAccount>;
+  update: (id: string, input: ClosingAccountInput) => Promise<ClosingAccount>;
+  setActive: (id: string, isActive: boolean) => Promise<void>;
+  remove: (id: string) => Promise<void>;
+}
+
+export const closingAccountsApi: ClosingAccountsApi = accountListApi<ClosingAccount, ClosingAccountInput>('closing-accounts');

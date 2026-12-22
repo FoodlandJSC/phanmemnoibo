@@ -1,11 +1,20 @@
 import type { Account, AccountInput } from '@foodland/shared';
-import { accountsDb } from '@/mocks/accountsDb';
+import { http } from '@/shared/api/http';
 
-/** Hiện trỏ vào dữ liệu giả; khi có backend thì thay bằng http client cùng chữ ký. */
-export const accountsApi = {
-  list: (): Promise<Account[]> => accountsDb.list(),
-  create: (input: AccountInput): Promise<Account> => accountsDb.create(input),
-  update: (id: string, input: AccountInput): Promise<Account> => accountsDb.update(id, input),
-  setActive: (id: string, isActive: boolean): Promise<void> => accountsDb.setActive(id, isActive),
-  remove: (id: string): Promise<void> => accountsDb.remove(id),
-};
+interface AccountsApi {
+  list: () => Promise<Account[]>;
+  create: (input: AccountInput) => Promise<Account>;
+  update: (id: string, input: AccountInput) => Promise<Account>;
+  setActive: (id: string, isActive: boolean) => Promise<void>;
+  remove: (id: string) => Promise<void>;
+}
+
+const path = (id: string) => `/accounts/${encodeURIComponent(id)}`;
+
+export const accountsApi: AccountsApi = {
+      list: () => http.get<Account[]>('/accounts'),
+      create: (input) => http.post<Account>('/accounts', input),
+      update: (id, input) => http.put<Account>(path(id), input),
+      setActive: (id, isActive) => http.put(`${path(id)}/active`, { isActive }),
+      remove: (id) => http.delete(path(id)),
+    };

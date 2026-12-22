@@ -1,11 +1,11 @@
-import type { ID, ISODate } from './common';
+import type { ID, ISODate, Authored } from './common';
 import { uid } from './id';
 
 /** 4 trạng thái, tương ứng 0..3 trong CSDL. */
 export type PurchaseOrderStatus = 'pending' | 'inProgress' | 'completed' | 'cancelled';
 
 /** Hai trạng thái người mua tự đặt khi cần; hai trạng thái còn lại hệ thống tự tính. */
-export type PurchaseOrderManualStatus = Extract<PurchaseOrderStatus, 'inProgress' | 'cancelled'>;
+export type PurchaseOrderManualStatus = Extract<PurchaseOrderStatus, 'inProgress' | 'completed' | 'cancelled'>;
 
 export function isManualPurchaseOrderStatus(status: PurchaseOrderStatus): status is PurchaseOrderManualStatus {
   return status === 'inProgress' || status === 'cancelled';
@@ -21,6 +21,7 @@ export function resolvePurchaseOrderStatus(
   lines: { quantity: number; receivedQuantity: number }[],
 ): PurchaseOrderStatus {
   if (manualStatus === 'cancelled') return 'cancelled';
+  if (manualStatus === 'completed') return 'completed';
   if (lines.length > 0 && lines.every((l) => l.receivedQuantity >= l.quantity)) return 'completed';
   if (lines.some((l) => l.receivedQuantity > 0)) return 'inProgress';
   return manualStatus ?? 'pending';
@@ -42,6 +43,8 @@ export interface PurchaseOrderLine {
   unit: string;
   quantity: number;
   receivedQuantity: number;
+  /** Phần đã nhận trước khi dùng phần mềm (chuyển từ MISA), đã cộng trong `receivedQuantity`. */
+  receivedBefore?: number;
   unitPriceAfterTax: number;
   unitPrice: number;
   amount: number;
@@ -54,7 +57,7 @@ export interface PurchaseOrderLine {
   expectedDate: ISODate | null;
 }
 
-export interface PurchaseOrder {
+export interface PurchaseOrder extends Authored {
   id: ID;
   orderNo: string;
   orderDate: ISODate;
@@ -194,9 +197,13 @@ export type InvoiceMode = 'attached' | 'none';
 
 /** Phí vận chuyển trả cho nhà cung cấp cùng tiền hàng, hay trả riêng cho bên vận chuyển. */
 export type ShippingPayee = 'supplier' | 'carrier';
+// export const SHIPPING_PAYEE_LABEL: Record<ShippingPayee, string> = {
+//   supplier: 'Trả nhà cung cấp',
+//   carrier: 'Trả bên vận chuyển',
+// };
 export const SHIPPING_PAYEE_LABEL: Record<ShippingPayee, string> = {
-  supplier: 'Trả nhà cung cấp',
-  carrier: 'Trả bên vận chuyển',
+  supplier: '',
+  carrier: '',
 };
 
 export interface PurchaseVoucherLine {
@@ -253,7 +260,7 @@ export interface PurchaseVoucherLine {
   statCode: string;
 }
 
-export interface PurchaseVoucher {
+export interface PurchaseVoucher extends Authored {
   id: ID;
   type: PurchaseVoucherType;
   /** false = chưa thanh toán (vào công nợ). */

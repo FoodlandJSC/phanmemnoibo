@@ -1,5 +1,5 @@
-import { resourceTaxDb, specialTaxDb } from '@/mocks/otherCatalogsDb';
+import type { TaxRate } from '@foodland/shared';
+import { catalogApi, type CatalogApi } from '@/shared/api/catalog';
 
-/** Hiện trỏ vào dữ liệu giả; khi có backend thì thay bằng http client cùng chữ ký. */
-export const specialTaxApi = specialTaxDb;
-export const resourceTaxApi = resourceTaxDb;
+export const specialTaxApi: CatalogApi<TaxRate> = catalogApi<TaxRate>('special-taxes');
+export const resourceTaxApi: CatalogApi<TaxRate> = catalogApi<TaxRate>('resource-taxes');

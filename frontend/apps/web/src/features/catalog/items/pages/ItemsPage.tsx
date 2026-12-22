@@ -19,13 +19,14 @@ import { useItemCategories } from '@/features/catalog/item-categories';
 import { DataGrid, useListGrid } from '@/shared/grid';
 import { useConfirmToggleActive } from '@/shared/hooks/useConfirmToggleActive';
 import { useHotkey } from '@/shared/hooks/useHotkey';
-import { downloadCsv } from '@/shared/lib/download';
 import { Select, Toolbar, useAppApi, type ToolbarAction } from '@/shared/ui';
 import { ItemFormModal, type ItemFormMode } from '../components/ItemFormModal';
 import { ItemInfoPanel } from '../components/ItemInfoPanel';
 import { buildItemColumns, type ItemGridRow } from '../config/columns';
 import { toInput } from '../config/toInput';
 import { useDeleteItem, useItems, useSaveItem } from '../hooks/useItems';
+import { exportGrid } from '@/shared/grid/exportGrid';
+import { ImportExcelModal } from '@/shared/import';
 
 const GRID_DEFAULT_COL_DEF: ColDef = {};
 
@@ -119,9 +120,11 @@ export function ItemsPage() {
     });
   };
 
+  const [importing, setImporting] = useState(false);
+
   const handleExport = () => {
     const api = apiRef.current;
-    if (api) downloadCsv('vat-tu-hang-hoa', api.getDataAsCsv({ skipPinnedBottom: true }) ?? '');
+    if (api) exportGrid(api, 'vat-tu-hang-hoa', 'Danh sách vật tư, hàng hóa, dịch vụ');
   };
 
   const notReady = () => message.info('Chức năng này chưa làm ở bước đầu.');
@@ -134,8 +137,8 @@ export function ItemsPage() {
     { key: 'bulk-edit', label: 'Sửa hàng loạt', icon: <FormOutlined />, disabled: none, onClick: notReady },
     { key: 'delete', label: 'Xóa', icon: <DeleteOutlined />, danger: true, disabled: none, onClick: handleDelete },
     { key: 'reload', label: 'Nạp', icon: <ReloadOutlined />, title: 'Tải lại danh sách', onClick: () => void list.refetch() },
-    { key: 'import', label: 'Nhập excel', icon: <ImportOutlined />, onClick: notReady },
-    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất file CSV (mở được bằng Excel)', onClick: handleExport },
+    { key: 'import', label: 'Nhập excel', icon: <ImportOutlined />, title: 'Nhập danh mục từ file Excel', onClick: () => setImporting(true) },
+    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất bảng đang hiện ra file Excel', onClick: handleExport },
     { key: 'print', label: 'In', icon: <PrinterOutlined />, onClick: notReady },
     { key: 'clear-filter', label: 'Bỏ lọc cột', icon: <FilterOutlined />, onClick: () => apiRef.current?.setFilterModel(null) },
     { key: 'feedback', label: 'Góp ý', icon: <MessageOutlined />, onClick: notReady },
@@ -177,6 +180,7 @@ export function ItemsPage() {
 
       <ItemInfoPanel item={selected} />
 
+      {importing && <ImportExcelModal entity="items" onClose={() => setImporting(false)} />}
       {form && <ItemFormModal mode={form.mode} source={form.source} onClose={() => setForm(null)} />}
     </div>
   );

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { DebtKind, ISODate, OffsetPreview } from '@foodland/shared';
-import type { AmountOf } from '@/mocks/offsetDb';
+import type { AmountOf } from '../api/offsetApi';
 import { offsetApi } from '../api/offsetApi';
 
 /** Mọi thay đổi ở đây đổi công nợ: làm mới các truy vấn công nợ, báo cáo. */

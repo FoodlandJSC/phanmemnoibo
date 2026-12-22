@@ -1,16 +1,12 @@
-/**
- * Gọi backend thật. Bật bằng biến môi trường VITE_USE_BACKEND=true (xem README); mặc định vẫn dùng dữ liệu giả
- * để bản đưa lên Cloudflare Pages chạy được khi chưa có máy chủ.
- * Phiên đăng nhập là cookie httpOnly do backend đặt, FE không giữ token.
- */
-export const USE_BACKEND = import.meta.env.VITE_USE_BACKEND === 'true';
-
+/** Gọi backend. Phiên đăng nhập là cookie httpOnly do backend đặt, FE không giữ token. */
 const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? '/api';
 
 export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    /** Mã máy đọc được do backend kèm theo (vd `two_factor_required`), nếu có. */
+    readonly code?: string,
   ) {
     super(message);
   }
@@ -30,10 +26,19 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   }
   if (response.status === 204) return undefined as T;
   const text = await response.text();
-  const data = text ? (JSON.parse(text) as unknown) : undefined;
+  let data: unknown;
+  try {
+    data = text ? (JSON.parse(text) as unknown) : undefined;
+  } catch {
+    // Máy chủ trung gian trả trang HTML (máy chủ tắt, đường truyền đứt) thay vì dữ liệu.
+    throw new ApiError(
+      `Máy chủ chưa sẵn sàng (lỗi ${response.status}). Vui lòng thử lại sau hoặc báo quản trị viên.`,
+      response.status,
+    );
+  }
   if (!response.ok) {
-    const message = (data as { message?: string } | undefined)?.message;
-    throw new ApiError(message ?? `Lỗi ${response.status}`, response.status);
+    const { message, code } = (data as { message?: string; code?: string } | undefined) ?? {};
+    throw new ApiError(message ?? `Lỗi ${response.status}`, response.status, code);
   }
   return data as T;
 }
@@ -48,5 +53,7 @@ export const http = {
 /** Chuỗi truy vấn từ object, bỏ giá trị rỗng. */
 export const query = (params: Record<string, string | number | undefined>) => {
   const entries = Object.entries(params).filter(([, v]) => v !== undefined && v !== '');
-  return entries.length ? `?${new URLSearchParams(entries.map(([k, v]) => [k, String(v)])).toString()}` : '';
+  return entries.length
+    ? `?${new URLSearchParams(entries.map(([k, v]) => [k, String(v)])).toString()}`
+    : '';
 };

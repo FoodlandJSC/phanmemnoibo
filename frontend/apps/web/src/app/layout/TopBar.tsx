@@ -10,7 +10,15 @@ import { AutoComplete, Button, DatePicker, Dropdown, Menu, type MenuProps } from
 import { useNavAccess } from '../access';
 import { COMPANY_NAME } from '../config';
 import { useOpenActionDialog } from './ActionDialogContext';
-import { accountPage, catalogGroups, catalogPath, flattenNav, navModules, openingBalancesPage, systemMenu } from '../nav';
+import {
+  accountPage,
+  catalogGroups,
+  catalogPath,
+  flattenNav,
+  navModules,
+  openingBalancesPage,
+  systemMenu,
+} from '../nav';
 
 type MenuItems = NonNullable<MenuProps['items']>;
 
@@ -26,30 +34,44 @@ function buildMenu({ canSee, canSeeModule }: NavAccess): MenuItems {
     if (group.items.length === 0) {
       return canSee(catalogPath(group.label)) ? [leaf(catalogPath(group.label), group.label)] : [];
     }
-    const children = group.items.filter((item) => canSee(catalogPath(item))).map((item) => leaf(catalogPath(item), item));
-    return children.length ? [{ key: `g:catalog:${group.label}`, label: group.label, children }] : [];
+    const children = group.items
+      .filter((item) => canSee(catalogPath(item)))
+      .map((item) => leaf(catalogPath(item), item));
+    return children.length
+      ? [{ key: `g:catalog:${group.label}`, label: group.label, children }]
+      : [];
   });
   const business = navModules.filter(canSeeModule).map((module) => ({
     key: `g:business:${module.key}`,
     label: module.label,
     children: module.tabs.filter((tab) => canSee(tab.path)).map((tab) => leaf(tab.path, tab.label)),
   }));
-  const system = systemMenu.filter((page) => canSee(page.path)).map((page) => leaf(page.path, page.label));
+  const system = systemMenu
+    .filter((page) => canSee(page.path))
+    .map((page) => leaf(page.path, page.label));
 
   return [
     {
       key: 'g:file',
       label: 'Tệp',
-      children: [leaf(accountPage.path, accountPage.label), { key: LOGOUT_KEY, label: 'Đăng xuất' }],
+      children: [
+        leaf(accountPage.path, accountPage.label),
+        { key: LOGOUT_KEY, label: 'Đăng xuất' },
+      ],
     },
-    ...(catalogItems.length ? [{ key: 'g:catalog', label: 'Danh mục', children: catalogItems }] : []),
+    ...(catalogItems.length
+      ? [{ key: 'g:catalog', label: 'Danh mục', children: catalogItems }]
+      : []),
     {
       key: 'g:business',
       label: 'Nghiệp vụ',
       children: [
         ...business,
         ...(canSee(openingBalancesPage.path)
-          ? [{ type: 'divider' as const }, leaf(openingBalancesPage.path, openingBalancesPage.label)]
+          ? [
+              { type: 'divider' as const },
+              leaf(openingBalancesPage.path, openingBalancesPage.label),
+            ]
           : []),
       ],
     },
@@ -74,7 +96,10 @@ export function TopBar() {
   const navigate = useNavigate();
   const openDialog = useOpenActionDialog();
   const access = useNavAccess();
-  const entries = useMemo(() => flattenNav().filter((entry) => access.canSee(entry.path)), [access]);
+  const entries = useMemo(
+    () => flattenNav().filter((entry) => access.canSee(entry.path)),
+    [access],
+  );
   const menuItems = useMemo(() => buildMenu(access), [access]);
   const { data: profile } = useProfile();
   const logout = useLogout();
@@ -140,7 +165,12 @@ export function TopBar() {
       <span className="topbar-company">
         Đang làm việc trên: <b>{COMPANY_NAME}</b>
       </span>
-      <Button size="small" type="text" icon={<BarChartOutlined />} onClick={() => navigate('/bao-cao')}>
+      <Button
+        size="small"
+        type="text"
+        icon={<BarChartOutlined />}
+        onClick={() => navigate('/bao-cao')}
+      >
         Báo cáo
       </Button>
       <Button

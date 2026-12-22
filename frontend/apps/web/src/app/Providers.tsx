@@ -7,7 +7,8 @@ import { appTheme } from './theme';
 const queryClient = new QueryClient({
   mutationCache: new MutationCache({
     onMutate: (_variables, mutation) => {
-      if (!mutation.meta?.always && isWriteBlocked()) throw new Error('Bạn chỉ có quyền xem phần này.');
+      if (!mutation.meta?.always && isWriteBlocked())
+        throw new Error('Bạn chỉ có quyền xem phần này.');
     },
   }),
   defaultOptions: {

@@ -10,6 +10,46 @@
 - **Giai đoạn hiện tại: dựng Frontend mã thật** (React + TypeScript, Ant Design, AG Grid Community, monorepo pnpm) với dữ liệu giả sau một lớp API giả. Chưa có backend, chưa có database.
 - Ngày 02/12/2026 người dùng **chốt tạm** ba tài liệu dữ liệu (FSD, SQL v9, ERD) kèm danh sách thay đổi trong `docs/CHANGES_FSD_DB.md`, để quay lại dựng FE. SQL và ERD **chưa được sửa**; các thay đổi dự kiến chỉ áp dụng khi bắt đầu viết Backend. Nghĩa là: FE dựng theo FSD + CHANGES; đừng sửa SQL/ERD.
 
+### Hiện trạng 15/12/2026 (thay cho mô tả "chưa có backend" ở các phần khác)
+
+- Đã có Backend (`backend/`, NestJS + PostgreSQL, xem `backend/README.md`) và FE đã nối vào API thật.
+- FE **không còn dữ liệu giả** (`frontend/apps/web/src/mocks` đã xóa) `[XÁC NHẬN]`; cần dữ liệu thử thì chạy `pnpm db:seed:demo` trong `backend/`.
+- Chưa kết nối ngân hàng điện tử và nguồn tỷ giá ngân hàng.
+- Triển khai `[ĐỀ XUẤT]`: Docker trên một máy chủ Linux, sao lưu CSDL mỗi đêm, xem `deploy/README.md`. Chưa chốt máy chủ, địa chỉ truy cập và nơi chép bản sao lưu.
+
+## Nhập và xuất Excel (15/12/2026)
+
+- `[XÁC NHẬN]` Nhập Excel làm theo cách riêng, không cần giống hộp nhập khẩu của MISA; mục đích là đưa dữ liệu vào phần mềm.
+- `[XÁC NHẬN]` Xuất Excel theo đúng bảng chính đang hiện: bảng có gì thì xuất ra như thế.
+- Xuất (`shared/grid/exportGrid.ts`, `shared/lib/excel.ts`): file `.xlsx` thật; cột đang hiện theo thứ tự trên màn hình, dòng sau khi lọc và sắp xếp, dòng tổng; báo cáo giữ tiêu đề hai tầng, dòng nhóm, dòng cộng. Mọi trang danh sách đều có nút Xuất excel (kể cả Người dùng, các tab Số dư đầu kỳ); hộp Nhập tồn kho có nút riêng, xuất cả cột thuế. Chưa có nút xuất: màn Vai trò và quyền, lịch sử hoạt động và thiết bị trong Tài khoản cá nhân `[ĐỀ XUẤT]` (không phải bảng dữ liệu nghiệp vụ).
+- Nhập (`shared/import/`, backend `modules/import`): Khách hàng, Nhà cung cấp, Vật tư hàng hóa, Tồn kho đầu kỳ. Xem trước rồi mới ghi; dòng lỗi bị bỏ, dòng khác vẫn ghi. Nhận tên cột của file mẫu, file xuất từ phần mềm và file xuất từ MISA.
+- `[ĐỀ XUẤT]` cần xác nhận: đơn vị tính, nhóm chưa có thì tự tạo (nhập vật tư còn tự tạo kho); mã đã có thì bỏ qua, trừ khi chọn "Cập nhật cả mã đã có" (chỉ ghi các cột có dữ liệu trong file); điện thoại dài hơn 50 ký tự thì cắt và ghi đủ vào Diễn giải.
+- `[XÁC NHẬN]` 15/12/2026: giá trị tồn đầu kỳ **phải gồm thuế GTGT** để lãi lỗ và giá bán tính đúng (không theo MISA). Lô lưu giá trị gồm thuế và phần thuế riêng (`stock_receipt_line.amount`, `vat_amount`); đối chiếu với số dư TK kho và báo cáo sổ cái vẫn lấy phần chưa thuế, như cách A.
+  - Hộp "Nhập tồn kho": cột Đơn giá và Giá trị là **chưa thuế**, thêm % GTGT, Tiền thuế GTGT (sửa tay được), Giá trị gồm thuế. % GTGT điền theo mặt hàng.
+  - Nhập Excel: mặc định coi giá trị trong file là chưa thuế (file MISA) rồi cộng thuế; chọn "Đã gồm thuế" cho file xuất từ trang Tồn kho. Thuế suất lấy cột trong file, không có thì theo mặt hàng; cả hai đều trống thì lô không có thuế và được cảnh báo.
+  - Lô tồn đầu kỳ đã nhập trước đó không tự cộng thêm thuế; mở hộp nhập tay gõ % GTGT, hoặc nhập lại file với "Cập nhật cả mã đã có".
+- `[GIẢ ĐỊNH]` Dịch vụ, dòng diễn giải nhập từ Excel mà trống đơn vị tính thì đặt là "Lần" (có cảnh báo trong bản xem trước).
+
+## Kỳ kế toán, khóa sổ và sao lưu theo năm (15/12/2026)
+
+- `[XÁC NHẬN]` Khác MISA (mỗi năm một bộ dữ liệu), phần mềm này dùng **một CSDL chạy liên tục qua các năm**. Cuối năm **khóa sổ ngày 31/12**; số dư đầu năm sau tự lấy từ cuối năm trước, không nhập lại. Số dư ban đầu chỉ nhập một lần lúc bắt đầu dùng.
+- **Khóa sổ** (Hệ thống → Khóa sổ, chỉ quản trị viên): chứng từ có ngày hạch toán **từ ngày khóa trở về trước** không thêm, sửa, xóa được, kể cả đưa chứng từ mới về kỳ đã khóa. Chặn ở CSDL (migration 0024, trigger trên chứng từ bán, mua, trả hàng, kho, quỹ, bù trừ công nợ, công cụ dụng cụ và sổ cái) nên nhập Excel và mọi đường ghi khác đều bị chặn; thông báo "Đã khóa sổ đến ngày dd/mm/yyyy...". Không khóa tới ngày chưa tới. Mở khóa và đổi ngày khóa đều ghi vào Nhật ký truy cập. Đơn đặt hàng, báo giá không bị khóa (không ghi sổ).
+- `[GIẢ ĐỊNH]` Tồn kho đầu kỳ (phiếu nhập OPN ngày 31/12) cũng nằm trong kỳ khóa: khóa tới 31/12 thì không sửa được số dư đầu kỳ của năm đó. Số dư ban đầu (tab Nhập số dư ban đầu) chưa bị chặn khi khóa sổ.
+- **Ngày của số dư đầu kỳ** lưu ở `app_setting` key `opening_date` (mặc định 31/12 năm trước lúc cập nhật CSDL, sửa ở Khóa sổ khi chưa khóa). Trước đây suy từ năm hiện tại nên sang năm mới tuổi nợ đầu kỳ bị lệch một năm; nay dùng ngày đã lưu cho tuổi nợ, ngày mặc định khi nhập tồn đầu kỳ và khai báo CCDC đầu kỳ.
+- Bỏ nút "Cập nhật từ DL năm trước" ở các tab số dư: chỉ là số mô phỏng và không còn ý nghĩa khi dùng một CSDL liên tục.
+- **Sao lưu chia theo năm** (`deploy/backup.sh`): `backups/<năm>/foodland-<ngày giờ>.dump` (hằng ngày, xóa sau `BACKUP_KEEP_DAYS`) và `backups/<năm>/chot-nam-<năm>.dump` (bản chốt năm, lập một lần ở lần sao lưu đầu tiên sau khi khóa sổ hết 31/12, **không tự xóa**). Mỗi file là bản đầy đủ, khôi phục riêng được (`./restore.sh 2026/chot-nam-2026.dump`). Thư mục một năm chép đi lưu riêng được. Quy trình cuối năm: khóa sổ 31/12 → `docker compose run --rm backup now`.
+- Đã dựng thử bằng Docker trên máy phát triển 15/12/2026 (`deploy/`, cổng 8080): migrate, tạo quản trị viên, đăng nhập, sao lưu theo năm, bản chốt năm, `restore.sh` đều chạy được. Chưa chạy trên máy chủ thật. Bản Cloudflare Pages ở mục trên vẫn là bản FE dữ liệu giả cũ (không có backend), chưa cập nhật.
+
+- **Link Cloudflare cho người khác dùng (15/12/2026)**: `https://foodland-noibo.pages.dev` nay là bản có backend thật (thay bản FE dữ liệu giả cũ 09–11/12). `deploy/cloudflare-pages.sh` mở tunnel `cloudflared` về Docker trên máy chạy, sinh Pages Function chuyển `/api/*` qua tunnel rồi `wrangler pages deploy`. Địa chỉ tunnel nhanh đổi khi khởi động lại; chạy lại script để cập nhật. `[CHƯA RÕ]` Máy chủ công ty thật và tên miền cố định chưa có; nên bật Cloudflare Access. Chi tiết ở `deploy/README.md`. Cùng ngày: cookie đăng nhập đặt `Secure` (`COOKIE_SECURE=true`), thêm header bảo mật gồm CSP chỉ cho phép tài nguyên cùng nguồn (đã thử mọi màn hình và xuất excel dưới CSP, không lỗi). `[CHƯA LÀM]` Giới hạn tốc độ request theo IP (cần đọc IP thật từ `CF-Connecting-IP`), 2FA, Cloudflare Access (người dùng tự bật trên Cloudflare).
+
+- **Công cụ kiểm thử và giám sát (16/12/2026)**: `[XÁC NHẬN]` là web **riêng** ở thư mục `monitor/` (http://localhost:5300), không gắn vào phần mềm chính. Gồm robot (`pnpm robot` smoke, flow, load), số đo request và truy vấn, tình trạng CSDL, đối soát số liệu. Backend chỉ có bộ đo bật bằng `MONITOR_TOKEN`. Chi tiết ở `monitor/README.md`. `[CHƯA RÕ]` Chưa có cảnh báo chủ động, chưa dùng được với bản Docker.
+- **Dữ liệu từ MISA (16/12/2026)**: `[XÁC NHẬN]` nạp một lần toàn bộ dữ liệu có chỗ chứa trong 2 file MISA (danh mục, số dư đầu kỳ 31/12/2024, đơn mua, đơn bán, báo giá, 28 chứng từ bán tháng 1/2025, công cụ dụng cụ) vào CSDL thử `foodland_misa`. Cách chạy và cách quy đổi `[GIẢ ĐỊNH]`: `backend/scripts/misa/README.md`. File không có phiếu thu chi, ngân hàng, mua hàng nhập kho. Bổ sung cùng ngày: nhân viên phụ trách, hồ sơ nhân viên, ảnh và mã quy cách vật tư, giá bán gần nhất theo khách, mục thu/chi, mã thống kê, biểu thuế, loại tiền và tỷ giá, toàn bộ 264 tài khoản, tài khoản ngầm định, định khoản tự động, logo ngân hàng, liên kết công nợ đầu kỳ với đơn hàng. `[XÁC NHẬN]` Người dùng yêu cầu nạp hết dữ liệu mua bán: migration 0025 thêm cột chứa số đã nhận, đã giao, giá trị đã xuất hóa đơn và đơn giá mua gần nhất. File này là bộ dữ liệu 2025 nên bán, mua trước 2025 chỉ có đơn hàng và hóa đơn công nợ, không có chứng từ kèm dòng hàng. Phần còn chưa có chỗ chứa: `backend/scripts/misa/README.md`. `[CHƯA RÕ]` Màn Giao nhận vẫn hiện "chưa về" cho dòng của đơn mua đã đặt "Hoàn thành" mà không nhận hàng. `[CHƯA RÕ]` Số dư đầu kỳ trong MISA lệch Nợ, Có 3.253.853.736; khi dùng thật cần dữ liệu MISA mới nhất. `[XÁC NHẬN]` Trong CSDL thử, đơn lập trước 2024 còn dở đã chuyển "Hoàn thành" (12.594 đơn mua, 727 đơn bán).
+- **Nạp bản sao lưu MISA 2026 (16/12/2026)**: `[XÁC NHẬN]` người dùng yêu cầu nạp toàn bộ file `.mbk` mới (số dư đầu kỳ 31/05/2026, chứng từ 06–11/2026) vào CSDL thử riêng `foodland_misa26`; bản `foodland_misa` giữ để demo. Có đủ bán, mua, trả lại, kho, quỹ, ngân hàng. File sao lưu bị hỏng một phần; cách sửa, `[GIẢ ĐỊNH]` quy đổi và giới hạn: `backend/scripts/misa/README.md`. `[GIẢ ĐỊNH]` Tiền đã thu, chi được tự đối trừ vào hóa đơn cũ nhất trước.
+- **Lỗi và tốc độ phát hiện khi chạy dữ liệu thật (16/12/2026)**: đã sửa lỗi có sẵn làm công nợ mất chứng từ khi ID số dư đầu kỳ trùng ID chứng từ; thêm cách tính công nợ thay đổi từ chứng từ nghiệp vụ khác; sửa các danh sách chứng từ và bảng cân đối phát sinh chạy quá chậm (hàng chục nghìn chứng từ). `[CHƯA LÀM]` Danh sách vẫn trả toàn bộ dòng một lần (bán hàng khoảng 72 MB trước khi nén), Bàn làm việc và báo cáo nạp lại toàn bộ dữ liệu mỗi lần (5–9 giây); dữ liệu nhiều năm thì cần phân trang và tính trên CSDL.
+- `[GIẢ ĐỊNH]` 16/12/2026: các danh sách chứng từ (mua, bán, trả lại, kho, chuyển kho, quỹ, ngân hàng, đơn hàng, báo giá) khi mở lần đầu mà kỳ mặc định không có chứng từ thì tự chuyển sang "Tất cả" và báo một dòng (`shared/lib/useWidenEmptyPeriod.ts`), để không tưởng là chưa có dữ liệu.
+- **Hoàn thành đơn mua hàng (16/12/2026)**: `[XÁC NHẬN]` đơn mua được đặt tay "Hoàn thành" không cần phiếu nhập kho, vì không phải đơn nào cũng là hàng nhập kho (thiết bị, đồ dùng, hàng đẩy đi luôn). Đơn có nhập kho vẫn tự hoàn thành khi nhận đủ.
+- **Phát hiện khi kiểm tải 20 người (15/12/2026)**: khi nhiều người cùng mở phiếu mới thì cùng nhận một số chứng từ; người lưu sau gặp lỗi "Dữ liệu đã tồn tại (trùng mã, số chứng từ...)". Kiểm tải ghi hai mươi người liên tục thấy khoảng 8% lần lưu bị trùng số. `[CHƯA RÕ]` Cần người dùng quyết định cách xử lý (tự cấp số kế tiếp khi trùng, hay báo và hỏi như MISA).
+
 ## 2. Thứ tự đọc và thứ tự ưu tiên khi các tài liệu mâu thuẫn
 
 Đọc: `CLAUDE.md` → file này → `docs/ROADMAP.md` → `docs/CHANGES_FSD_DB.md` → `docs/FSD.md` → `docs/PROJECT_OVERVIEW.md` → `docs/BUSINESS_REQUIREMENTS.md` → `docs/TECHNICAL_ARCHITECTURE.md`. Tra `docs/database/accounting_schema.sql` khi cần tên cột.
@@ -45,6 +85,16 @@ Khi mâu thuẫn:
 | Phí ship | Giai đoạn sau: trang theo dõi vận chuyển có thao tác "Đặt ship", lưu giá ship trên chứng từ bán. Chưa làm. |
 | Điều chuyển kho | Thêm vào FSD: phiếu xuất loại 3 → phiếu nhập loại 4. |
 
+### Giá vốn và thuế GTGT trên sổ cái (15/12/2026) `[XÁC NHẬN]`
+
+- **Sổ cái** ghi giá vốn theo giá **chưa thuế** (bán, xuất khác, khách trả lại): thuế đầu vào đã ở TK 1331, nên TK 156 khớp với hàng tồn chưa thuế.
+- **Giá lô, giá vốn trên chứng từ, tồn kho, báo cáo bán hàng và Bàn làm việc** giữ nguyên **gồm thuế** (quyết định 02/12/2026), dùng cho phân tích lãi lỗ và định giá bán.
+- Vì vậy giá vốn trên báo cáo tài chính (lấy từ sổ cái) thấp hơn giá vốn trên báo cáo bán hàng đúng bằng phần thuế.
+- Tồn kho đầu kỳ và phiếu nhập lập tay (sản xuất, khác) ghi sổ đúng giá người dùng nhập `[GIẢ ĐỊNH]`.
+- Trả lại hàng mua: phí vận chuyển, chi phí mua hàng đã tính vào lô của hàng trả được chuyển vào giá vốn (Nợ 632 / Có 1562) vì nhà cung cấp không hoàn lại.
+- Đơn giá trả khác giá mua `[XÁC NHẬN]` 15/12/2026: công nợ (hoặc tiền thu lại) giảm theo giá trả; TK 156 giảm đúng giá lúc mua; phần chênh vào giá vốn (trả thấp hơn: Nợ 632 / Có 156; trả cao hơn: Nợ 331 / Có 632).
+- Chọn lô trên phiếu trả thì đơn giá trả tự lấy giá mua (chưa thuế, chưa phí) của lô đó, người nhập vẫn sửa được.
+
 ### Quyết định bổ sung khi làm Đơn mua hàng (02/12/2026) `[XÁC NHẬN]`
 
 - **Tình trạng đơn mua** (**ĐÃ THAY ngày 04/12/2026**, xem mục "Chứng từ mua hàng": quay lại tính theo số lượng nhận. Nội dung cũ: 4 mức "Chưa thực hiện", "Đang thực hiện", "Đã thực hiện", "Đã hủy bỏ". Tự cập nhật chỉ hai mức: chưa có chứng từ mua tham chiếu tới đơn là "Chưa thực hiện", đã có là "Đã thực hiện". "Đang thực hiện" và "Đã hủy bỏ" do người mua tự đặt khi cần. Đơn bán: chưa hỏi.
@@ -52,7 +102,7 @@ Khi mâu thuẫn:
 - **Lưới** có mật độ gần MISA: dòng thấp, kẻ dọc, dòng tổng thẳng dưới cột, ngày căn giữa, tình trạng là chữ thường.
 - Danh sách có nút **Nhân bản**. Điều khoản thanh toán có thêm mục "TM" sau DK008.
 - **Đơn giá sau thuế** tự tính = đơn giá (giá gốc) + tiền thuế.
-- **Chữ trên nút** dùng cách nói dễ hiểu đang có ("Chi tiết", "Xuất excel"), không đổi theo MISA ("Xem", "Xuất khẩu"). Thanh công cụ danh sách giữ nguyên.
+- **Chữ trên nút** dùng cách nói dễ hiểu đang có ("Chi tiết", "Xuất excel"), không đổi theo MISA ("Xem", "Xuất khẩu"); mọi nút xuất đều ghi "Xuất excel" `[XÁC NHẬN]` 15/12/2026. Thanh công cụ danh sách giữ nguyên.
 - **Form chứng từ** tham khảo MISA, được đổi nếu dễ nhìn, dễ thao tác hơn. Tạm giữ đủ các nút MISA có; không dùng thì bỏ sau.
 - **Trường** thấy trong ảnh MISA thì làm giống, không cần hỏi từng trường; trường nào bỏ người dùng sẽ báo.
 - Trường FE đã thêm nhưng **SQL v9 chưa có cột** (xét khi viết Backend): `purchase_order` thiếu số ngày được nợ, địa điểm giao hàng, điều khoản khác, số chứng từ CUKCUK; `purchase_order_line` thiếu mã quy cách (đơn giá sau thuế tính được, không cần lưu). "Tham chiếu" mới có nút, chưa có dữ liệu.
@@ -438,7 +488,7 @@ Ngân hàng → tab **Thu/chi tiền** dùng lại trang Thu/chi tiền của Qu
 Quỹ → tab **Kiểm kê** (danh sách) và mục **Kiểm kê** ở menu trái (chỉ mở hộp, không đổi trang). Theo ảnh MISA và bảng `cash_count` của SQL v9 (không thêm bảng, không thêm trường).
 - **Danh sách:** Ngày, Giờ, Số, Kiểm kê đến ngày, Loại tiền, Mục đích, Kết luận, Đã xử lý; khung "Chi tiết" là các mệnh giá của biên bản đang chọn. Nút: Thêm, Chi tiết, Xóa, Nạp, Xuất excel, Bỏ lọc cột, Góp ý, Giúp.
 - **Thêm** mở hộp "Kiểm kê quỹ" (Đến ngày, Loại tiền VND, Đồng ý, Hủy bỏ), rồi form **Bảng kiểm kê quỹ** gồm 3 tab: *Kiểm kê* (Mục đích, Kiểm kê đến ngày, Loại tiền, Tham chiếu; khung Biên bản: Số KKQ + 5 số, Ngày, Giờ), *Thành viên tham gia* (Họ và tên, Chức danh, Đại diện), *Kết quả xử lý* (Lý do, Kết luận, Đã xử lý chênh lệch). Bên dưới các tab luôn có lưới **1. Kiểm kê thực tế** (Mệnh giá, Số lượng (Tờ), Số tiền, Diễn giải; mặc định 9 mệnh giá 1.000 đến 500.000, có dòng "Bấm vào đây để thêm mới" như ảnh) và ba số: I. Số dư theo sổ kế toán tiền mặt, II. Số kiểm kê thực tế, III. Chênh lệch (I-II), nút "Đối chiếu ...". Thanh công cụ form: Trước, Sau, Thêm, Sửa, Cất, Xóa, Hoãn, Nạp, In, Đính kèm, Xử lý chênh lệch, Góp ý, Giúp, Đóng.
-- **Đối chiếu** (hộp "Đối chiếu chênh lệch ghi chép giữa kế toán và thủ quỹ"): mọi phiếu tiền mặt đến ngày kiểm kê (Ngày hạch toán, Số chứng từ bấm xem được, Diễn giải | Ngày ghi sổ quỹ, Số chứng từ | Số tiền trên số kế toán, trên số quỹ, Chênh lệch). Nút: Giúp, Nạp, Xuất khẩu ra Excel, Đóng.
+- **Đối chiếu** (hộp "Đối chiếu chênh lệch ghi chép giữa kế toán và thủ quỹ"): mọi phiếu tiền mặt đến ngày kiểm kê (Ngày hạch toán, Số chứng từ bấm xem được, Diễn giải | Ngày ghi sổ quỹ, Số chứng từ | Số tiền trên số kế toán, trên số quỹ, Chênh lệch). Nút: Giúp, Nạp, Xuất excel (MISA ghi "Xuất khẩu ra Excel"), Đóng.
 - **Xử lý chênh lệch** (FSD F6): bật khi đã lưu, có chênh lệch và chưa xử lý. Mở form phiếu chi (quỹ thiếu, I > II) hoặc phiếu thu (quỹ thừa) điền sẵn số tiền; lưu phiếu xong thì gắn vào biên bản (`adjust_voucher_id`) và đánh dấu "Đã xử lý chênh lệch". Phiếu đã gắn không xóa được ở Quỹ cho tới khi xóa biên bản.
 
 `[GIẢ ĐỊNH]`:
@@ -483,7 +533,7 @@ Theo ảnh MISA. `BUSINESS_REQUIREMENTS.md` từng ghi phân hệ này "không c
 ### Công cụ dụng cụ: Phân bổ chi phí (FE dựng 08/12/2026, người dùng đã duyệt 08/12/2026)
 
 Tab "Phân bổ chi phí" và mục cùng tên ở menu trái (chỉ mở hộp). Theo ảnh MISA.
-- **Chọn kỳ** (Tháng, Năm) rồi mở chứng từ **Phân bổ chi phí CCDC**: Diễn giải, Tháng, Năm, Tham chiếu; Ngày hạch toán, Ngày chứng từ (mặc định ngày cuối tháng), Số chứng từ PBCC + 5 số (tiếp theo PBCC00059). Thanh công cụ: Trước, Sau, Thêm, Sửa, Cất, Xóa, Hoãn, Ghi sổ, Nạp, Mẫu, In, Xuất khẩu bảng PB, Đính kèm, Giúp, Đóng.
+- **Chọn kỳ** (Tháng, Năm) rồi mở chứng từ **Phân bổ chi phí CCDC**: Diễn giải, Tháng, Năm, Tham chiếu; Ngày hạch toán, Ngày chứng từ (mặc định ngày cuối tháng), Số chứng từ PBCC + 5 số (tiếp theo PBCC00059). Thanh công cụ: Trước, Sau, Thêm, Sửa, Cất, Xóa, Hoãn, Ghi sổ, Nạp, Mẫu, In, Xuất excel (MISA ghi "Xuất khẩu bảng PB"), Đính kèm, Giúp, Đóng.
 - **Tab 1 Xác định mức chi phí:** mọi CCDC đã ghi tăng (hoặc đầu kỳ) đến cuối tháng, còn giá trị, không "Ngừng phân bổ". Sửa được "Số tiền PB CCDC đang dùng", không vượt giá trị còn lại.
 - **Tab 2 Phân bổ:** chia theo "Thiết lập phân bổ" của CCDC; sửa được đối tượng, tỷ lệ, TK chi phí, khoản mục. "Chọn nhiều CCDC để phân bổ cùng lúc..." đặt một cách chia cho nhiều CCDC; "Loại bỏ tất cả CCDC" xóa các dòng chia. Mỗi CCDC có tiền phải được chia đủ 100%.
 - **Tab 3 Hạch toán:** tự tính từ tab 2, gộp theo đơn vị, TK chi phí (Nợ), TK chờ phân bổ (Có), khoản mục, mã thống kê. Chỉ xem.
@@ -526,7 +576,7 @@ Theo ảnh MISA. Dữ liệu ban đầu là các dòng đọc được trên ả
 
 Mở từ menu **Nghiệp vụ → Nhập số dư ban đầu** (`/so-du-ban-dau`), theo ảnh MISA.
 
-- **Tab đã làm:** Số dư tài khoản (cây tài khoản, TK tổng hợp cộng từ TK con), Số dư TK ngân hàng, Công nợ khách hàng, Công nợ nhà cung cấp, Công nợ nhân viên. Nút theo ảnh: Nhập số dư, Xóa, Nạp, Thu gọn chạy thật; Nhập khẩu từ Excel, Cập nhật từ DL năm trước, Kiểm tra công nợ HĐ/tồn kho đã làm 14/12/2026 `[GIẢ ĐỊNH]` (không có ảnh kết quả): nhập khẩu đọc file **CSV** theo mẫu của từng tab (Excel: Lưu thành CSV; chưa đọc .xlsx vì không có thư viện), ghi đè dòng cùng tài khoản và mã, báo lại dòng bỏ qua; "DL năm trước" là số mô phỏng sinh từ số dư đang có (chưa có dữ liệu năm trước thật), xem chênh lệch rồi ghi đè; "Kiểm tra" liệt kê đối tượng chưa nhập chi tiết hóa đơn hoặc tổng hóa đơn khác số dư, và giá trị tồn kho đầu kỳ khác số dư TK 15x. Mã ở `features/accounting/opening-balances/components/BalanceTransfer.tsx`, `config/transfer.ts`.
+- **Tab đã làm:** Số dư tài khoản (cây tài khoản, TK tổng hợp cộng từ TK con), Số dư TK ngân hàng, Công nợ khách hàng, Công nợ nhà cung cấp, Công nợ nhân viên. Nút theo ảnh: Nhập số dư, Xóa, Nạp, Thu gọn chạy thật; Nhập khẩu từ Excel, Cập nhật từ DL năm trước, Kiểm tra công nợ HĐ/tồn kho đã làm 14/12/2026 `[GIẢ ĐỊNH]` (không có ảnh kết quả): nhập khẩu đọc file **.xlsx hoặc CSV** theo mẫu của từng tab (đọc .xlsx từ 15/12/2026), ghi đè dòng cùng tài khoản và mã, báo lại dòng bỏ qua; "DL năm trước" là số mô phỏng sinh từ số dư đang có (chưa có dữ liệu năm trước thật), xem chênh lệch rồi ghi đè; "Kiểm tra" liệt kê đối tượng chưa nhập chi tiết hóa đơn hoặc tổng hóa đơn khác số dư, và giá trị tồn kho đầu kỳ khác số dư TK 15x. Mã ở `features/accounting/opening-balances/components/BalanceTransfer.tsx`, `config/transfer.ts`.
 - **Nhập số dư ở tab tài khoản:** TK theo dõi theo đối tượng mở hộp công nợ, TK theo dõi theo tài khoản ngân hàng mở hộp ngân hàng, TK còn lại mở hộp Dư Nợ/Dư Có `[GIẢ ĐỊNH]` (chưa có ảnh). TK tổng hợp và TK không có số dư không nhập được.
 - **Số tài khoản ở hộp công nợ** lấy từ Hệ thống tài khoản (TK chi tiết, tích "Đối tượng" đúng loại). Công ty dùng TK 1283 cho nhân viên thì thêm TK đó trong danh mục.
 - **Tồn kho vật tư hàng hóa không làm tab riêng** (theo yêu cầu 08/12/2026): nhập ở **Kho → Tồn kho → Nhập tồn đầu kỳ**. Mỗi dòng thành một lô (Số phiếu nhập "OPN"), hiện ở tồn, Theo lô, Thẻ kho và bảng chọn lô. Lô đã xuất thì không xóa, đổi hàng, đổi kho hay giảm dưới số đã xuất.
@@ -580,7 +630,7 @@ Mở từ menu **Nghiệp vụ → Nhập số dư ban đầu** (`/so-du-ban-dau
 ### Nhật ký truy cập (FE dựng 08/12/2026, chờ người dùng duyệt)
 
 - **Hệ thống → Nhật ký truy cập** (`/he-thong/nhat-ky-truy-cap`), chỉ ADMIN. Code ở `features/system/audit-log`. Khác với nhật ký đăng nhập riêng của từng người ở "Tài khoản của tôi".
-- Theo ảnh MISA: cột Tên người dùng, Thời gian, Đối tượng thao tác, Hành động, Tham chiếu, Mô tả chi tiết, Tên máy tính, Địa chỉ IP, lọc theo cột; nút Mở tệp nhật ký, Cất tệp nhật ký, Xuất excel (CSV), Nạp, Góp ý, Giúp (hai nút sau chưa làm).
+- Theo ảnh MISA: cột Tên người dùng, Thời gian, Đối tượng thao tác, Hành động, Tham chiếu, Mô tả chi tiết, Tên máy tính, Địa chỉ IP, lọc theo cột; nút Mở tệp nhật ký, Cất tệp nhật ký, Xuất excel, Nạp, Góp ý, Giúp (hai nút sau chưa làm).
 - `[XÁC NHẬN]` 09/12/2026: **không ai được xóa nhật ký truy cập**, kể cả ADMIN (bỏ nút "Xóa" của MISA). BE không làm API sửa, xóa nhật ký.
 - Khác MISA: mỗi dòng cao một hàng, **nội dung đầy đủ xem ở khung bên dưới** khi chọn dòng; thêm thanh lọc Kỳ/Từ/Đến (mặc định Tháng này) vì nhật ký tăng nhanh, **API lọc theo kỳ ở server**.
 - Đang ghi: Thêm, Sửa (kèm "từ <cũ> thành <mới>" và dòng chi tiết thêm/sửa/xóa), Xóa của báo giá, đơn đặt hàng, chứng từ bán, trả lại hàng bán, đơn mua, chứng từ mua, trả lại hàng mua, phiếu nhập kho, thu chi tiền, chuyển tiền nội bộ; người dùng, vai trò; đăng nhập, đăng xuất, đăng nhập sai.
@@ -602,7 +652,7 @@ Mở từ menu **Nghiệp vụ → Nhập số dư ban đầu** (`/so-du-ban-dau
 - Vai trò và chức danh (`app_user.role_code`, `job_title`) chỉ xem, ADMIN đặt.
 - `[GIẢ ĐỊNH]` Bỏ so với MISA: thanh "% hoàn thiện hồ sơ", "Phiên đăng nhập đã lưu", "Ứng dụng liên kết", "Tài khoản liên kết" (Apple, Google, Microsoft), "Xóa tài khoản" và các mục dịch vụ của MISA. Ngừng tài khoản là việc của ADMIN (FSD).
 - `[GIẢ ĐỊNH]` Đổi email/số đăng nhập thì chuyển thành "Chưa xác thực".
-- Xác thực 2 yếu tố, khóa bảo mật mới có nút, làm khi có backend. Đổi mật khẩu phải đúng mật khẩu hiện tại.
+- Xác thực 2 yếu tố đã làm (21/12/2026, mục dưới). Khóa bảo mật (đăng nhập không cần mật khẩu) chưa làm, đã bỏ nút giả. Đổi mật khẩu phải đúng mật khẩu hiện tại.
 - **BE, cần người dùng duyệt:** `app_user` chưa có ảnh đại diện, ngày sinh, giới tính, số điện thoại và email phụ, địa chỉ, mã bưu chính, cờ đã xác thực. Chưa có bảng phiên/thiết bị đăng nhập và nhật ký hoạt động. `full_name` là một cột, màn hình tách "Họ và đệm" và "Tên".
 
 ## 5. Quy trình thật của FoodlandJSC (thay F1 đến F5 trong FSD)
@@ -675,7 +725,7 @@ Khi bàn giao, bản mã đã đọc gồm: khung chung (thanh menu, ô tìm tí
 - (Đã chốt 07/12/2026) Báo giá ghi giá khách khi cất; hết hạn không tự bỏ giá. Còn mở: bấm số chứng từ ở tab "Bán hàng" của đơn để mở chứng từ bán; hợp đồng bán chưa dùng.
 - WAREHOUSE nhập giá nhập. (Giá vốn: chốt 04/12/2026 tổ bán được xem.)
 - Nút "Lập phiếu xuất" trên chứng từ bán (có trên MISA) chưa làm; chờ có nhu cầu.
-- Khóa sổ có làm không (nếu có: cột `branch.locked_until`).
+- ~~Khóa sổ có làm không~~: đã làm 15/12/2026, lưu ở `app_setting` (không dùng cột `branch.locked_until` vì đã bỏ chi nhánh); xem mục "Kỳ kế toán, khóa sổ và sao lưu theo năm".
 - Chuyển tiền nội bộ: 1 phiếu hay 2 phiếu nối nhau. Tiền ship: khách trả thêm hay cửa hàng chịu.
 - "Đợt thu nợ", "Doanh thu nhận trước": có làm không (nav hiện vẫn có). "Tính giá xuất kho": ẩn hẳn hay giữ trang giữ chỗ.
 - Đối trừ chứng từ, bù trừ công nợ: đã làm 14/12/2026 (xem mục "Đối trừ chứng từ, bù trừ công nợ"). Nợ khó đòi: chưa làm.
@@ -930,7 +980,7 @@ Nguồn: ảnh MISA (tab Tổng quan tài chính, danh sách biểu đồ trong 
 
 ### Báo cáo → Bán hàng → Công nợ (10/12/2026, chờ duyệt)
 
-Đã dựng đủ 13 báo cáo theo ảnh MISA tại `/ban-hang/bao-cao` (và nút Báo cáo ở thanh trên), mã ở `features/reporting/reports`, số liệu giả ở `mocks/receivableLedger.ts` và `mocks/receivableReportsDb.ts`. Luồng: danh sách → hộp tham số (kỳ hoặc đến ngày, Thống kê theo, Nhóm KH, chọn khách; không chọn khách = tất cả) → kết quả có lọc theo cột, Xuất khẩu (CSV mở bằng Excel), In (A4 ngang, biên bản và thông báo mỗi khách một trang), bấm số chứng từ mở chứng từ gốc. Quyền xem theo "Công nợ phải thu".
+Đã dựng đủ 13 báo cáo theo ảnh MISA tại `/ban-hang/bao-cao` (và nút Báo cáo ở thanh trên), mã ở `features/reporting/reports`, số liệu giả ở `mocks/receivableLedger.ts` và `mocks/receivableReportsDb.ts`. Luồng: danh sách → hộp tham số (kỳ hoặc đến ngày, Thống kê theo, Nhóm KH, chọn khách; không chọn khách = tất cả) → kết quả có lọc theo cột, Xuất excel, In (A4 ngang, biên bản và thông báo mỗi khách một trang), bấm số chứng từ mở chứng từ gốc. Quyền xem theo "Công nợ phải thu".
 
 - Báo cáo dùng bảng HTML riêng, không dùng AG Grid (bản Community không nhóm hàng, và phải in được). Khi làm BE cần phân trang cho báo cáo lớn.
 - `[TỪ ẢNH]` Hóa đơn **không có hạn nợ** là một cột riêng, không tính quá hạn. Đã áp dụng cho cả trang Công nợ và Bàn làm việc (trước đó coi ngày chứng từ là hạn `[GIẢ ĐỊNH]`).
@@ -1029,7 +1079,7 @@ Nguồn: ảnh MISA (tab Tổng quan tài chính, danh sách biểu đồ trong 
 - Chưa có "Lấy dữ liệu từ báo cáo tài chính đã lập" (phần mềm chưa lưu báo cáo đã lập), ô "BCTC đã được kiểm toán" và "Ý kiến kiểm toán".
 - B09: mục II.1 trong PDF còn sót câu hướng dẫn cấu hình của MISA, thay bằng "Bắt đầu từ ngày 01/01 đến ngày 31/12". "Lĩnh vực kinh doanh" để trống, kế toán cho biết nội dung thì điền.
 - B09: chỉ tiêu nào sổ cái chưa tính được thì để trống, đủ dòng và cột như PDF.
-- Các báo cáo này mới có In (khổ dọc cho B01, B02, B03, B09), chưa có Xuất khẩu.
+- Các báo cáo này mới có In (khổ dọc cho B01, B02, B03, B09), chưa có Xuất excel.
 
 **Giới hạn**
 
@@ -1271,3 +1321,167 @@ Mã ở `mocks/debtBookReportsDb.ts`, lấy cùng bút toán với sổ cái (đ
 - `[XÁC NHẬN]` 14/12/2026: **không làm** Điều chuyển, Điều chỉnh CCDC (menu MISA có nhưng công ty không dùng). Người dùng đánh giá FE bước 1 đã ổn.
 - Mã: `features/ccdc/tools/` (`ToolDecreaseFormModal`, `ToolStocktakeFlow`, `BulkIncreaseModal`, `ToolDecreasesPage`, `ToolStocktakesPage`), `mocks/toolDecreasesDb.ts`, `mocks/toolStocktakesDb.ts`, `packages/shared/src/tools.ts`.
 - **Khi làm BE (cần người dùng duyệt, SQL v9 chưa có bảng CCDC):** chứng từ ghi giảm (+ dòng), phiếu kiểm kê (+ dòng, thành viên); `decreasedValue` ở chứng từ phân bổ đã có sẵn trong mô hình.
+
+## Tổ bán, báo cáo chạy nền, nhân viên ảo (16/12/2026)
+
+- `[XÁC NHẬN]` Tài khoản tổ bán chỉ xem chứng từ bán do mình lập (chi tiết: `backend/README.md`). `[CHƯA RÕ]` Màn Công nợ có cần lọc theo người lập không.
+- Báo cáo, thống kê, bàn làm việc tính ở luồng phụ, không chặn người khác.
+- Người dùng chạy thử trên CSDL `foodland_misa26` (dữ liệu MISA 2026, cổng 5201). Công cụ `monitor/` có hai nhân viên ảo bán hàng và mua hàng làm việc theo ca, và tab theo dõi từng tài khoản, thiết bị (`monitor/README.md`). Không đổi cấu trúc CSDL.
+
+
+## Người lập, lịch sử đơn, tải thử nhiều nhân viên (17/12/2026)
+- Web: tab "Lịch sử" ở lưới dưới trang Bán hàng → Đơn đặt hàng (ai lập, ai sửa lúc nào, đổi gì). Các danh sách chứng từ bán, mua và thu chi có thêm cột "Người lập", "Lập lúc". `[ĐỀ XUẤT]` chờ người dùng duyệt; chưa có trong form nhập từng chứng từ.
+- Giải thích cho người dùng: PT là phiếu thu. Chứng từ bán thu tiền ngay dùng số PT thay cho số chứng từ bán.
+- Nhân viên ảo: 6 người bán (1 người 35, 5 người 50 chứng từ bán một ngày) và 1 người mua; thống kê công ty khoảng 4 người bán, 140 chứng từ bán một ngày. Chi tiết ở `monitor/README.md`.
+- [CHƯA RÕ] Chứng từ nhập từ MISA hiện người lập là tài khoản quản trị. Có muốn ẩn cột này với chứng từ cũ không.
+
+### Chứng từ bán hiện nguồn lập (17/12/2026)
+- Chứng từ bán lập từ đơn đặt hàng: backend trả số đơn ở từng dòng theo liên kết thật (`sales_voucher_line.sales_order_id`), không chỉ theo phần phụ do giao diện gửi (chứng từ lập qua API trước đây trả rỗng).
+- Form chứng từ bán: ô "Lập từ" mở lại thì chọn sẵn "Đơn đặt hàng" và hiện số đơn; mục "Tham chiếu" hiện số đơn đã liên kết cùng các tham chiếu nhập tay. Lập từ báo giá thì số báo giá được ghi vào Tham chiếu (dòng chứng từ chưa lưu liên kết tới báo giá). `[ĐỀ XUẤT]`
+
+### Khóa sửa đơn đặt hàng và chứng từ bán đã giao xong (17/12/2026)
+`[XÁC NHẬN]` theo lời tổ bán (người dùng hỏi trực tiếp):
+- Đơn đi trong ngày và có thay đổi trong ngày thì **đơn đặt hàng và chứng từ bán vẫn sửa được**, dù đã giao hay chưa.
+- **Qua ngày, đơn đã giao xong thì khóa cả đơn đặt hàng và chứng từ bán**, không sửa, xóa được.
+- Thay quy tắc 09/12 ("giao xong là khóa ngay") ở mục "Giao nhận: các điểm chốt thêm": nay chỉ khóa từ ngày hôm sau ngày giao xong.
+
+`[GIẢ ĐỊNH]` cách hiểu để làm (cần người dùng xác nhận):
+- "Giao xong" = bấm "Giao xong" ở Giao nhận → Đơn đi (bảng `delivery_record`, `delivered_at`); ngày tính theo giờ Việt Nam.
+- Chứng từ bán khóa khi ngày giao xong < hôm nay.
+- Đơn đặt hàng khóa khi: có chứng từ bán, mọi dòng đã giao đủ số lượng, **mọi** chứng từ bán của đơn đã giao xong, và ngày giao xong muộn nhất < hôm nay. Đơn chưa giao đủ hoặc chưa xác nhận giao thì không khóa (dù đã nhiều ngày).
+- Đơn, chứng từ nhập từ MISA không có xác nhận giao ở Giao nhận nên không bị khóa theo quy tắc này (vẫn chịu khóa sổ).
+- Lối thoát vẫn như cũ: Giao nhận → Đơn đi → "Hủy xác nhận" thì mở khóa.
+
+Làm ở backend (`sales/sales-lock.ts`, chặn ở `update`, `remove`); danh sách trả thêm `lockedReason` (rỗng nếu còn sửa được) để giao diện báo lý do thay vì mở form sửa. Test: `backend/test/sales-lock.test.ts`.
+
+### Rà soát cột danh sách (17/12/2026)
+- Bỏ cột luôn trống: "Người tạo" (chứng từ bán, đã có "Người lập"), "Số chứng từ CUKCUK" ở Quỹ và Ngân hàng (không có nguồn dữ liệu).
+- `[GIẢ ĐỊNH]` "Ngày ghi sổ kho" (Nhập/xuất kho) và "Ngày ghi sổ quỹ" (Thu/chi tiền) hiện bằng ngày hạch toán, vì chứng từ vào sổ ngay khi lưu, chưa có thao tác "Ghi sổ" riêng. Chờ người dùng xác nhận.
+- Thêm "Người lập", "Lập lúc" cho Nhập/xuất kho (theo chứng từ nguồn), Chuyển kho, Kiểm kê kho.
+- Form chứng từ rộng tối đa 1500px (trước 1220px) để thấy nhiều cột hơn.
+- Phiếu nhập kho từ hàng bán bị trả lại ghi theo **giá vốn** của lô gốc, trong khi chứng từ trả lại ghi theo **giá bán**, nên hai số khác nhau là đúng thiết kế.
+- Chưa giải quyết: 30 hóa đơn bán nạp từ MISA không gắn với chứng từ bán nào, nên cột "Số hóa đơn" của chứng từ bán trống hết.
+
+### Tham chiếu tự động theo liên kết thật (17/12/2026)
+`[XÁC NHẬN]` (người dùng): mọi chứng từ, phiếu, hóa đơn, đơn đặt hàng, báo giá có liên quan phải hiện tham chiếu để biết tìm ở đâu.
+- Backend: `GET /api/references/links?kind=<loại>&id=<mã>` (`references.module.ts`) trả các chứng từ liên quan tính từ khóa ngoại thật, không lưu thêm gì: báo giá ↔ đơn đặt hàng ↔ chứng từ bán ↔ phiếu xuất ↔ phiếu thu/chi (trừ công nợ) ↔ hóa đơn ↔ trả lại ↔ đơn mua ↔ chứng từ mua ↔ trả lại mua. Có tính liên kết gián tiếp (từ báo giá thấy cả chứng từ bán của đơn). Chỉ trả loại chứng từ người dùng được xem; tổ bán chỉ thấy của mình, mở chứng từ người khác thì 404.
+- Giao diện: mục "Tham chiếu" của các form (đơn đặt hàng, báo giá, chứng từ bán, trả lại bán, đơn mua, chứng từ mua, trả lại mua, thu/chi tiền) hiện các liên kết, bấm vào số để mở chứng từ đó ngay trên form đang xem (`app/layout/DocOpenerProvider.tsx`). Form Kho (phiếu xuất bán, phiếu nhập, xuất khác) có dòng "Liên kết". Danh sách đơn đặt hàng có thêm tab "Tham chiếu".
+- Hóa đơn chỉ hiện số, chưa có màn xem hóa đơn. Cột "Số hóa đơn" của chứng từ bán đang trống vì dữ liệu nạp từ MISA chưa gắn hóa đơn nào vào chứng từ bán (xem mục rà soát cột).
+- Chứng từ bán thu tiền ngay mang số phiếu thu (PT) của chính nó nên không hiện như chứng từ riêng.
+- Tham chiếu nhập tay (ô "Tham chiếu" và nút kính lúp) giữ nguyên, hiện cạnh các liên kết tự động.
+
+## Ba vai trò Truyền thông, Thị trường, Ban giám đốc (18/12/2026)
+Migration `0026_marketing_market_board_roles.sql` thêm ba vai trò MARKETING, MARKET, BOARD vào bảng `role` (trước đó migration 0003 chỉ UPDATE quyền mà chưa INSERT nên chưa có vai trò nào). Quyền giữ theo `[GIẢ ĐỊNH]` ở mục trên: Truyền thông và Thị trường chỉ xem Thống kê bán hàng và danh mục, không xem Nhân viên bán hàng; Ban giám đốc xem tất cả, không sửa, không ghi sổ. Quyền chỉnh được trong Hệ thống → Vai trò.
+
+## Phân loại mặt hàng ngôi sao, bò sữa, dấu hỏi, chó mực (18/12/2026)
+Người dùng chốt **tính theo lợi nhuận** `[XÁC NHẬN]`; các ngưỡng còn lại là `[ĐỀ XUẤT]` chờ duyệt. Backend (`classifyItems` trong `salesAnalyticsDb.ts`) gắn `bcg` và `prevProfit` vào từng mặt hàng của `/sales-stats/items`:
+- **Cao**: nằm trong 20% mặt hàng lợi nhuận lớn nhất kỳ đang xem (và lợi nhuận > 0). **Tăng**: lợi nhuận kỳ này > kỳ so sánh.
+- Ngôi sao = cao + tăng; Bò sữa = cao + không tăng; Dấu hỏi = thấp + tăng; Chó mực = thấp + không tăng. Mặt hàng chưa có giá nhập ở cả hai kỳ thì `bcg = null`.
+- Kỳ so sánh theo ô "So sánh với" của Thống kê bán hàng; lọc vùng, kênh, nhóm hàng thì 20% tính trong phạm vi lọc.
+- Giao diện: Thống kê bán hàng có tab **Phân loại hàng** (ô đếm bốn loại, bấm để lọc) và cột "Phân loại" ở tab Mặt hàng; Bàn làm việc → Tổng quan có khung "Phân loại mặt hàng theo lợi nhuận" liệt kê 5 mặt hàng lợi nhuận lớn nhất mỗi loại; khung này luôn so quý này với quý trước, không theo kỳ đang chọn ở Bàn làm việc (kỳ "đầu năm" không có kỳ so sánh nên mọi mặt hàng đều thành "tăng"). Người không được xem lợi nhuận vẫn thấy loại của mặt hàng nhưng không thấy số tiền lợi nhuận.
+Bổ sung cùng ngày: mỗi mặt hàng ở `/sales-stats/items` có thêm `cost`/`prevCost` (tổng giá nhập của hàng đã bán, chỉ dòng đã xuất kho đúng lô), `avgPrice`/`avgCost` và bản kỳ so sánh (giá bán, giá nhập bình quân = tổng / số lượng), `uncostedRevenue` (doanh thu dòng chưa có giá nhập, không nằm trong lợi nhuận). Tab Phân loại hàng hiện đủ số lượng, giá bán, giá nhập, tổng bán, tổng nhập, lợi nhuận, lãi % của kỳ này và kỳ so sánh; giá nhập và lợi nhuận ẩn với người không được xem lợi nhuận.
+
+## Mỗi khách hàng do một nhân viên bán hàng chăm (18/12/2026)
+`[XÁC NHẬN]` Một khách chỉ có một nhân viên chăm (trường "NV bán hàng" trên khách hàng); khách mới do ai thêm thì người đó chăm; tài khoản tổ bán (vai trò SALES) chỉ xem được khách của mình.
+- Tài khoản gắn với nhân viên qua trường "Nhân viên liên kết" ở Hệ thống → Người dùng (`app_user.employee_id`). Tài khoản tổ bán **chưa gắn nhân viên thì không thấy khách nào** và không thêm được khách.
+- Backend (`ownCustomersOf`, `assertOwnCustomer` trong `common/ownership.ts`): danh sách đối tượng và danh sách đối tác chỉ trả khách của mình (nhà cung cấp, nhân viên vẫn trả để chọn); thêm khách thì nhân viên phụ trách bị ép là người thêm, không chọn người khác được; sửa, xóa khách người khác trả 404; báo giá, đơn đặt hàng, chứng từ bán, trả lại bán, tra giá đã bán chỉ cho khách của mình; công nợ phải thu và các màn đối trừ chỉ liệt kê khách của mình.
+- Vai trò khác (quản trị, kế toán, giám đốc...) vẫn thấy mọi khách và chọn được nhân viên phụ trách.
+- Dữ liệu hiện có: 14.241 khách, 6.947 đã có nhân viên phụ trách (từ MISA), 7.294 chưa. Khách chưa giao ai thì tổ bán không thấy; quản trị cần phân.
+- Dữ liệu thử (CSDL dev): 6 tài khoản nhân viên ảo bán hàng được gắn với 6 nhân viên đang chăm nhiều khách có giá bán sẵn, để họ làm việc với đúng khách của mình. Giao diện ô "NV bán hàng" trên form khách vẫn hiện cho tổ bán nhưng giá trị bị backend ép về chính người đó.
+
+## Tăng tốc Thống kê bán hàng, Bàn làm việc, báo cáo (18/12/2026)
+Mỗi yêu cầu thống kê trước đây nạp lại toàn bộ dữ liệu (sổ cái 180 nghìn dòng, kho, quỹ, 57 nghìn dòng bán...) nên mất 5 đến 18 giây; chủ yếu là thời gian đọc và dựng đối tượng từ CSDL, không phải tính toán.
+- `reports.loader.ts`: bản đã nạp được dùng chung (một trang thống kê gọi 5 API chỉ nạp một lần) và giữ lại tới khi có yêu cầu ghi dữ liệu nào xong (`common/data-version.ts`, đếm bằng SharedArrayBuffer để luồng báo cáo thấy), hoặc quá 60 giây phòng khi dữ liệu đổi ngoài API.
+- Thống kê bán hàng và Bàn làm việc dùng bản nạp nhẹ (`loadSales`, `loadDashboard`) chỉ gồm danh mục khách, hàng, nhóm, chứng từ bán, trả lại, giao nhận (và quỹ, công nợ, tồn kho cho Bàn làm việc).
+- Đo trên dữ liệu thật: mặt hàng 6 giây còn khoảng 0,6 giây khi đã nạp (lần đầu sau khi có chứng từ mới khoảng 2,7 giây); tổng quan 4,6 giây còn khoảng 0,2 giây; Bàn làm việc 7,6 giây còn khoảng 2,5 giây.
+- Còn chậm: lần gọi đầu sau mỗi lần có người lập chứng từ vẫn nạp lại. Muốn nhanh hẳn thì chuyển các công thức sang truy vấn SQL tổng hợp thay vì tính trong bộ nhớ.
+Cập nhật cùng ngày (không nạp cả lịch sử): Thống kê bán hàng và Bàn làm việc chỉ nạp chứng từ bán, trả lại trong kỳ xem và kỳ so sánh (`SalesWindow` trong `reports.loader.ts`); ngày bán đầu tiên và gần nhất của từng khách lấy bằng một truy vấn tổng hợp (`salesDates`), mở dòng hàng của một chứng từ chỉ nạp đúng ngày của chứng từ đó. Đã so kết quả với cách nạp toàn bộ cũ trên dữ liệu thật (tổng quan, mặt hàng, khách hàng, nhân viên, bàn làm việc; kỳ liền trước và cùng kỳ năm trước): giống hệt từng byte. Thời gian giờ phụ thuộc kỳ chọn chứ không phụ thuộc tổng số năm dữ liệu: kỳ một tháng nạp lần đầu khoảng 1 giây, quý khoảng 2 giây, cả năm khoảng 2,5 giây. Các báo cáo ở menu Báo cáo (sổ cái, kho, quỹ...) vẫn nạp toàn bộ; cần cùng cách (nạp theo kỳ, số dư đầu kỳ tính bằng SQL) nếu dữ liệu lớn lên nhiều.
+
+## Xem và đổi nhân viên phụ trách khách hàng (18/12/2026)
+
+Bổ sung cho quy tắc "1 khách chỉ 1 nhân viên chăm" `[XÁC NHẬN]`. Không thêm bảng hay cột mới.
+
+- **Xem khách của ai:** danh sách Khách hàng có cột "NV bán hàng" và bộ lọc "NV bán hàng" (kèm số khách của từng người, và mục "Chưa giao ai"), dùng chung được với vùng miền, nhóm khách, lọc cột. Tổ bán chỉ có khách của mình nên không thấy bộ lọc này.
+- **Đổi người phụ trách `[XÁC NHẬN 18/12/2026]`:** có hai cách, không có nút chuyển hàng loạt (đã làm rồi bỏ theo yêu cầu).
+  - Sửa ô "NV bán hàng" trong form khách. Tổ bán sửa khách thì backend luôn ép về chính họ.
+  - Trang Nhân viên, chọn một nhân viên thì dưới lưới có tab "Khách hàng đang chăm sóc": mỗi khách một ô tích, bỏ tích thì khách về "chưa giao ai". Nút "Thêm khách hàng chăm sóc" mở bảng khách chưa có người chăm (lọc theo cột, tích chọn, ô tích ở tiêu đề chọn hết các khách đang hiện) rồi bấm "Giao khách". Chỉ người có quyền Khách hàng đầy đủ và không thuộc tổ bán mới thấy tab này.
+  - Backend: `POST /objects/:employeeId/customers` (`{add, remove}`); khách đang do người khác chăm thì không nhận thêm được (409); ghi nhật ký (nhận thêm / thôi chăm, kèm mã khách).
+- **Còn lại:** 7.294 / 14.241 khách từ MISA chưa có người phụ trách; tổ bán chưa thấy các khách này cho tới khi quản trị gán. Tài khoản bán hàng phải được gắn "Nhân viên liên kết" ở Hệ thống → Người dùng.
+
+## Mức độ quá hạn công nợ: đỏ, vàng, xanh (18/12/2026)
+
+Công nợ phải thu (Bán hàng → Công nợ) và phải trả (Mua hàng → Công nợ) có cột "Mức độ" ở lưới chính để biết đòi nợ, hoặc trả nợ, ai trước.
+
+- **Quy tắc `[ĐỀ XUẤT]` (chưa được duyệt, ngưỡng đổi ở `DEBT_LATE_DAYS` trong `packages/shared/src/debt.ts`):** mức của một đối tượng theo hóa đơn còn nợ quá hạn lâu nhất tính đến ngày "Đến ngày". Đỏ: quá hạn trên 30 ngày. Vàng: quá hạn 1 đến 30 ngày. Xanh: chưa có hóa đơn nào quá hạn. Hóa đơn không có hạn nợ không tính quá hạn (cùng quy tắc `[TỪ ẢNH]` của tuổi nợ); đối tượng đã thu (trả) trước đủ, không còn nợ ròng, luôn là xanh.
+- **Hiển thị:** nhãn màu kèm chữ "Quá hạn N ngày" ở cột đầu (ghim trái); thêm cột "Số nợ đã quá hạn"; ba ô đỏ/vàng/xanh trên đầu lưới (số đối tượng, tổng nợ, nợ đã quá hạn, gợi ý việc nên làm), bấm một ô để lọc. Lưới "Chi tiết" có cột "Mức độ quá hạn" từng hóa đơn.
+- **Thứ tự:** đỏ lên đầu, rồi vàng, rồi xanh; cùng mức thì nợ đã quá hạn lớn đứng trước. Bấm tiêu đề cột "Mức độ" để sắp xếp lại theo cách này.
+- **Phải trả:** thêm tab "Phân tích nợ phải trả theo hóa đơn" (trước hạn, quá hạn) như phía phải thu; không có phần "tình trạng nợ".
+- **Còn thiếu:** nhiều khoản phải trả không có hạn nợ (813 / 1.108 hóa đơn còn nợ, phần lớn là số dư đầu kỳ) nên hiện xanh dù có thể đã nợ lâu. Chưa biết MISA của công ty tính hạn cho các khoản này thế nào.
+
+## Cảnh báo tồn kho đẩy lên đầu danh sách (18/12/2026)
+
+Trang Kho → Tồn kho có cột "Cảnh báo" (ghim trái) và danh sách xếp sẵn theo mức cảnh báo, hàng cần xử lý lên đầu. Quy tắc nằm ở `stockAlertOf` trong `packages/shared/src/inventory.ts`.
+
+- **Quy tắc `[ĐỀ XUẤT]`, chưa được duyệt:** Đỏ (khẩn): tồn âm, đã hết hạn, chờ hàng về, hết hàng mà có mức tối thiểu. Vàng: dưới mức tối thiểu (còn hàng), hạn còn dưới 3 tháng. Sau đó là hàng bình thường, và cuối cùng là hàng chỉ "hết hàng" không có mức tối thiểu (xám). Lý do xếp "hết hàng" cuối: 9.794 / 10.976 mặt hàng ở trạng thái này, phần lớn là hàng trong danh mục chưa từng nhập kho, để lên đầu thì che hết cảnh báo thật.
+- **Thứ tự:** tồn âm (âm nhiều trước), đã hết hạn (hết hạn lâu nhất trước), chờ hàng về (nhiều nhất trước), hết hàng có mức tối thiểu, dưới mức tối thiểu (thiếu nhiều trước), hạn còn dưới 3 tháng (gần hạn nhất trước). Hàng có nhiều cảnh báo lấy cái nặng nhất làm nhãn, kèm "+N".
+- **Hiển thị:** nhãn nền nhạt cùng kiểu với công nợ, vạch màu mảnh ở mép trái dòng. Bấm tiêu đề cột "Cảnh báo" để sắp lại theo thứ tự này; các ô đếm phía trên vẫn dùng để lọc.
+
+## Phân tích tài chính bằng biểu đồ (21/12/2026)
+
+Trang mới Bàn làm việc → Phân tích tài chính (`/ban-lam-viec/phan-tich-tai-chinh`), thay các bảng số khô bằng biểu đồ. Dùng Apache ECharts `[XÁC NHẬN]`; trang nạp theo yêu cầu (`React.lazy`) nên thư viện không nằm trong gói chính. Không thêm bảng hay cột.
+
+- **Kỳ và so sánh:** chọn kỳ như Thống kê bán hàng, so với kỳ liền trước hoặc cùng kỳ năm trước. Mặc định "Quý này" vì dữ liệu MISA chỉ bắt đầu từ 6/2026 nên "Năm nay" không có kỳ so sánh.
+- **5 tab, tab nào hiện tùy quyền xem của chức năng tương ứng:**
+  - *Doanh thu và lợi nhuận:* doanh thu, giá vốn, lợi nhuận, biên lợi nhuận theo tháng; so với kỳ so sánh; lợi nhuận theo nhóm hàng; doanh thu theo kênh khách hàng.
+  - *Dòng tiền:* thu, chi, dòng tiền ròng theo tháng và cộng dồn; số dư quỹ, ngân hàng.
+  - *Công nợ:* tuổi nợ phải thu, phải trả (màu trạng thái, càng quá hạn càng đậm), khách và nhà cung cấp quá hạn nhiều nhất.
+  - *Hàng hóa và tồn kho:* nhóm hàng và mặt hàng tăng, giảm (theo doanh thu hoặc lợi nhuận), giá trị tồn theo nhóm, hàng tồn nhưng không bán.
+  - *Khách hàng và thị trường:* doanh thu theo vùng miền, số lần mua của khách, bản đồ nhiệt vùng miền (hoặc kênh khách hàng) × nhóm hàng, 10 khách doanh thu cao nhất.
+- **Mỗi biểu đồ có nút "Xem bảng số"** (bản bảng của chính biểu đồ) và hộp rê chuột đủ số liệu.
+- **`[XÁC NHẬN]` 21/12/2026 công thức:** lợi nhuận = doanh thu (chưa thuế) − giá nhập; giá nhập = giá gốc − chiết khấu + thuế + phí vận chuyển (đã đúng trong `salesLineCost`); "chi phí" trên trang này là **giá nhập**, không gọi là giá vốn.
+- **Bấm vào biểu đồ để xem chi tiết (21/12/2026):** nhóm hàng (doanh thu, lợi nhuận, tăng giảm) → các mặt hàng trong nhóm; kênh khách hàng → khách của kênh, bấm khách → khách đó mua những mặt hàng nào (cũng dùng cho 10 khách doanh thu cao nhất); giá trị tồn theo nhóm → hàng đang tồn; cột tuổi nợ → các khách hàng (nhà cung cấp) trong cột, bấm một dòng → các hóa đơn đang nợ, bấm số chứng từ mở chứng từ gốc; cột "nợ quá hạn nhiều nhất" → thẳng các hóa đơn đang nợ. Bốn ô tổng nợ ở tab Công nợ bấm để mở trang Công nợ phải thu hoặc phải trả. Bấm vào tên ở trục cũng được (cột bé khó bấm).
+- **Thay đổi theo góp ý 21/12/2026:** bỏ biểu đồ biên lợi nhuận theo tháng (còn ô số Biên lợi nhuận), thay bằng "Mặt hàng lãi cao nhất" và "Mặt hàng bán lỗ hoặc lãi mỏng" (biên dưới 5% `[ĐỀ XUẤT]`); bỏ ô "số ngày thu nợ bình quân"; doanh thu từng tháng so với kỳ so sánh vẽ thành cặp cột (không còn đường) và tháng chưa trọn vẹn ghi dấu *.
+- **`[GIẢ ĐỊNH]` định nghĩa:** lợi nhuận chỉ tính hàng đã xuất kho có giá nhập (giống Thống kê bán hàng); số ngày tồn kho là ước tính theo số dư cuối kỳ. Không có ROE, ROA vì không có sổ sách kế toán đầy đủ.
+- **Quyền:** người không xem được Quỹ và Ngân hàng không thấy giá vốn, lợi nhuận, biên lợi nhuận, giá nhập.
+- **Backend:** thêm thống kê `matrix` (`POST /sales-stats/matrix`, dòng là vùng miền hoặc kênh, cột là nhóm hàng; giữ 12 dòng và 10 cột lớn nhất, còn lại gộp vào "Khác").
+- **Dữ liệu hiện tại:** hầu hết khách chưa nhập vùng miền nên biểu đồ vùng miền chỉ có một cột "Chưa nhập vùng"; bản đồ nhiệt có nút chuyển sang kênh khách hàng.
+- **Góp ý vòng 3 (21/12/2026):** (1) mọi bảng "Xem bảng số" và bảng chi tiết có đủ **Giá nhập**, Lợi nhuận, Biên lợi nhuận; cột Biên, giá bán, giá nhập bấm tiêu đề để sắp thấp đến cao (backend thêm trường `cost` vào thống kê khách hàng và `breakdown`). (2) Nhóm hàng, mặt hàng, kênh, khách hàng, giá trị tồn theo nhóm hiện **đủ mọi mục** (không còn cắt 10): thẻ "ShareCard" gồm vòng tròn cơ cấu (7 mục lớn nhất + "Khác") và thanh xếp hạng top; khi 7 mục lớn nhất chiếm dưới 40% (số liệu dàn trải, như 1.245 mặt hàng) thì bỏ vòng tròn, thanh top kéo dài 20 mục, bảng số vẫn đủ mọi mục. (3) Bỏ ô "Vòng quay hàng tồn", giữ "Số ngày tồn kho". (4) **Mở trang công nợ có lọc sẵn:** các ô Phải thu/Phải trả quá hạn và nút "Mở trang..." trong cửa sổ chi tiết tuổi nợ gửi bộ lọc (`DebtFocus`, qua `navigate(path, { state })`) tới trang Công nợ phải thu, phải trả: lọc đúng nhóm khách hoặc nhà cung cấp, chốt đúng ngày đang xem, hiện nhãn "Đang lọc: ..." kèm nút "Bỏ lọc"; lọc đúng một đối tượng thì chọn sẵn dòng đó để lưới chi tiết hiện hóa đơn.
+- **Góp ý vòng 4 (21/12/2026):** (1) Thẻ "Mặt hàng lãi cao nhất", "Lợi nhuận theo nhóm hàng" luôn có cả vòng tròn lẫn thanh top 10 (bỏ chế độ "dàn trải" chỉ có thanh). "Mặt hàng bán lỗ hoặc lãi mỏng": vòng tròn chia doanh thu theo mức biên (lỗ, 0–5%, 5–15%, 15–30%, từ 30%; bấm cung để xem mặt hàng của mức đó), thanh là các mặt hàng lỗ nhiều nhất. (2) Tab Khách hàng và thị trường: bấm cột vùng miền → khách của vùng (tab Mặt hàng đã mua cho cả vùng); bấm nhóm "số lần mua" → khách thuộc nhóm đó, bấm khách → khách mua gì; bảng nhiệt làm lại bằng bảng HTML (`HeatTable`): tên cột đầy đủ, ô ghi doanh thu và % của dòng, bấm ô → khách và mặt hàng của nhóm hàng đó trong vùng/kênh, bấm tên cột → các mặt hàng của nhóm hàng, bấm tên dòng → khách của vùng/kênh. Biểu đồ cột bấm vào chỗ trống của dải cũng chọn đúng mục. (3) **Tỉnh/TP và vùng miền của khách:** `[XÁC NHẬN 21/12/2026]` khách hàng bắt buộc có Tỉnh/TP (chọn trong danh sách 63 tỉnh ở form, nằm ngay dưới Địa chỉ; bỏ trống thì backend đoán từ địa chỉ, không đoán được thì báo lỗi); chọn tỉnh thì Vùng miền tự điền. Danh sách tỉnh, vùng ở `packages/shared/src/provinces.ts` `[GIẢ ĐỊNH]` (63 tỉnh trước sát nhập; Bắc = Hà Nội, đồng bằng sông Hồng, trung du miền núi phía Bắc; Trung = từ Thanh Hóa đến Bình Thuận và Tây Nguyên; Nam = Đông Nam Bộ và Tây Nam Bộ). Dữ liệu cũ: chạy `pnpm db:fill-province` (thêm `--dry` để chạy thử) trong `backend/`, điền tỉnh từ địa chỉ cho khách chưa có tỉnh, đổi tên tỉnh về tên chuẩn, điền vùng; không ghi đè tỉnh, vùng đã có. Trên CSDL dev: điền 5.782 tỉnh, 13.461 vùng, còn 760 khách chưa biết tỉnh (không có địa chỉ hoặc địa chỉ ngoài nước, mơ hồ); đối chiếu với 7.017 khách đã có tỉnh thì khớp 97,8%. Không thêm bảng hay cột. **Khi deploy CSDL khác phải chạy lệnh này một lần.**
+- **Mã:** `frontend/apps/web/src/features/analytics/finance-analysis/`; thành phần biểu đồ dùng chung ở `shared/charts/` (chỉ import từ `@/shared/charts/ec`).
+- **Trường bắt buộc (21/12/2026):** người dùng đánh dấu `*` trên form mua hàng; phần mềm chặn ở cả FE lẫn BE, không chỉ hiện dấu sao. *Chứng từ mua:* NV mua hàng; Người giao hàng (loại nhập kho); khi ghi nợ thì Điều khoản thanh toán, Số ngày được nợ, Hạn thanh toán. *Đơn mua:* NV mua hàng, Điều khoản thanh toán, Số ngày được nợ, Địa chỉ và Mã số thuế nhà cung cấp. Test: `purchase-vouchers.test.ts`, `purchase-orders.test.ts` (dùng `postRaw` để bỏ qua dữ liệu điền sẵn của `helpers.ts`). NV ảo (`monitor/staff/purchasing.mjs`) đã điền đủ các ô này. **Lưu ý:** khoảng 88% nhà cung cấp trong CSDL dev chưa có mã số thuế (2.204/2.501) nên đơn mua gần như bị chặn cho đến khi bổ sung; NV ảo tạm điền MST giả `0100000000`. **Mở rộng sang toàn bộ phần mềm (21/12/2026, người dùng giao tôi tự rà và bổ sung, `[XÁC NHẬN]` phạm vi, các ô cụ thể do tôi chọn):** *Báo giá:* NV bán hàng. *Đơn đặt hàng:* NV bán hàng, Điều khoản thanh toán, Số ngày được nợ. *Chứng từ bán:* NV bán hàng; khi ghi nợ thì Điều khoản thanh toán, Số ngày được nợ, Hạn thanh toán. *Hàng bán trả lại:* NV bán hàng. *Phiếu nhập kho (tay):* Diễn giải; Người giao hàng (trừ loại sản xuất); loại hàng bán bị trả lại thì thêm NV bán hàng và số chứng từ hàng bán bị trả lại; loại sản xuất thì thêm số lệnh sản xuất. *Trả lại hàng mua:* NV mua hàng; mọi dòng hàng phải chọn từ chứng từ mua gốc (hàng bán trả lại đã có quy tắc này từ trước). Phiếu nhập/xuất/chuyển kho khác không bắt buộc tham chiếu vì dùng cho điều chỉnh không có chứng từ gốc; phiếu xuất kho bán hàng luôn gắn với chứng từ bán. *Phiếu xuất kho:* Người nhận, Lý do xuất. *Chuyển kho:* Diễn giải. *Phiếu thu/chi:* Lý do thu/chi (chỉ chặn trên ô lý do, vì thu tiền theo hóa đơn và nộp thuế/bảo hiểm do hệ thống tự lập không có người nộp/nhận). *Chuyển tiền nội bộ:* Lý do chuyển. *Khách hàng, nhà cung cấp:* Địa chỉ (khách hàng đã bắt buộc Tỉnh/TP từ trước). *Hàng hóa:* Nhóm VTHH, chỉ với hàng hóa và thành phẩm (dịch vụ không cần). Mỗi ô được chặn ở FE (`message.error` khi lưu + dấu `*`) và ở BE (`badRequest`, đầu hàm ghi của từng service). Test: `backend/test/required-fields.test.ts`; `helpers.ts` tự điền sẵn các ô này cho các test khác, test kiểm tra chính ô bắt buộc dùng `postRaw`. NV ảo bán (`monitor/staff/sales.mjs`) lấy NV bán hàng và điều khoản từ khách, thiếu thì dùng nhân viên đầu danh mục và điều khoản 30 ngày. **Chưa đặt bắt buộc, chờ người dùng quyết:** Mã số thuế của khách và nhà cung cấp (đơn mua vẫn bắt buộc MST nhà cung cấp, nên nhà cung cấp chưa có MST sẽ không lên được đơn mua); Số điện thoại, Người liên hệ; Địa chỉ kho; các phiếu kiểm kê; công cụ dụng cụ. **Lưu ý khi sửa chứng từ cũ:** chứng từ nhập từ MISA thường thiếu NV bán hàng hoặc điều khoản, nên lần đầu sửa sẽ bị đòi chọn đủ.
+- **Giao nhận → Giám sát (21/12/2026):** thêm tab đầu "Giám sát" (`/giao-nhan/giam-sat`), giữ nguyên hai tab Đơn đi và Hàng về. Ba cột Chờ giao / Đang giao / Đã giao; mỗi thẻ ghi số chứng từ, khách, địa chỉ, số mặt hàng và tổng số lượng, thời gian ở giai đoạn đó (chờ giao: ngày chứng từ, trễ bao nhiêu ngày; đang giao: giờ lên xe và đã đi bao lâu; đã giao: giờ giao và thời gian giao). Bấm một thẻ thì phần dưới hiện thanh tiến độ 3 chặng, thông tin giao, hàng trong đơn và nút Bắt đầu giao / Giao xong / Hủy xác nhận. Có ô tìm theo số chứng từ, khách, địa chỉ, người giao và chọn khoảng xem (Hôm nay mặc định, 3, 7, 30 ngày, Tất cả; đơn đang giao luôn hiện). Tự nạp lại mỗi phút. Mã ở `frontend/apps/web/src/features/delivery/shipments/` (`pages/DeliveryBoardPage.tsx`, `components/BoardColumn.tsx`, `components/ShipmentDetail.tsx`, `config/board.ts`). **Còn mở:** (1) dữ liệu nhập từ MISA có 16.698 đơn cũ đều ở trạng thái "Chờ giao" vì chưa ai xác nhận giao, nên bảng mặc định chỉ xem hôm nay; (2) `GET /delivery/shipments` vẫn đọc toàn bộ chứng từ bán mỗi lần gọi (khoảng 1,3 giây), cần lọc theo kỳ ở backend nếu nhiều người mở trang Giám sát; (3) NV ảo chưa có vai trò giao hàng nên cột Đang giao / Đã giao chỉ có đơn thật bấm tay.
+- **Giao nhận: thêm cột "Chờ xuất kho" và bước kho lấy hàng (21/12/2026) `[XÁC NHẬN]`:** lập xong chứng từ bán là vào **Chờ xuất kho**, kể cả đã tích kiêm phiếu xuất kho, vì kho còn phải lấy hàng ra. Kho bấm **"Kho đã lấy hàng"** thì sang **Chờ giao**, rồi Đang giao, Đã giao (bấm Giao xong được thẳng từ Chờ giao). Chứng từ chưa xuất đủ hàng (chưa có phiếu xuất hoặc còn dòng chờ hàng về) chưa bấm được "Kho đã lấy hàng". Bảng Giám sát có 4 cột; trang Đơn đi có thêm nút "Kho đã lấy hàng", cột "Kho lấy hàng xong" và thẻ lọc "Chờ xuất kho". **Đã giao xong thì không hủy xác nhận được** (backend trả 409, nút ẩn hoặc tắt); các bước trước vẫn lùi được một bước. Migration `0027_delivery_picked.sql` thêm hai cột `picked_at`, `picked_by` vào `delivery_record` (so với SQL v10 đã có thêm bảng này từ migration 0020); khi deploy phải chạy migration. **Lưu ý:** 16.9 nghìn chứng từ nhập từ MISA chưa có xác nhận nào nên đều hiện ở "Chờ xuất kho" (trước đây hiện "Chờ giao"); bảng chỉ xem hôm nay theo mặc định. Chứng từ đã giao xong rồi mới phát hiện nhập sai thì không còn đường mở khóa ngoài sửa CSDL.
+- **Giao nhận → Bản đồ và Người giao (21/12/2026):** hai tab mới.
+  - *Bản đồ* (`/giao-nhan/ban-do`): OpenStreetMap vẽ bằng Leaflet (thư viện thêm vào `apps/web`, chỉ tải khi mở tab). Mỗi đơn là một ghim tô màu theo giai đoạn (Chờ xuất kho tím, Chờ giao vàng, Đang giao xanh dương, Đã giao xanh lá), bấm ghim xem chi tiết đơn ở cột phải. Xe người giao hiện thành nhãn tên (xanh = gửi vị trí trong 5 phút gần đây, xám = mất tín hiệu), nối nét đứt tới các đơn họ đang giao (so tên người giao trên đơn với tên người gửi vị trí). Có chọn khoảng xem, bật tắt từng giai đoạn, tìm kiếm; tối đa 400 ghim mỗi lần.
+  - *Người giao* (`/giao-nhan/nguoi-giao`): trang cho điện thoại. Bấm "Chia sẻ vị trí" thì cứ 15 giây gửi vị trí về (`POST /delivery/location`, lưu vị trí mới nhất mỗi tài khoản vào `driver_location`); hiện các đơn đang giao có tên người giao trùng tên mình, kèm nút gọi khách, chỉ đường, Giao xong. Điện thoại chỉ cho lấy vị trí khi mở trang bằng **https** (hoặc localhost); link `foodland-noibo.pages.dev` dùng được, truy cập qua IP http trong mạng nội bộ thì không.
+  - *Tọa độ khách `[XÁC NHẬN]`:* tra từ địa chỉ giao qua dịch vụ ngoài **OpenStreetMap Nominatim** (`backend/src/modules/delivery/geocode.service.ts`). Chỉ gửi phần địa chỉ đã bỏ số điện thoại, ghi chú trong ngoặc, người liên hệ; không gửi tên khách hay số chứng từ. Tra một lần rồi lưu ở bảng `geocode_cache`, chạy nền mỗi giây một địa chỉ (theo quy định dịch vụ miễn phí). Thử từ đầy đủ đến thô: cả địa chỉ → bớt số nhà, ngõ → phường quận → chỉ tỉnh; ghim mờ dần theo độ chính xác. Tắt bằng `GEOCODER_URL=` rỗng trong `.env`; kiểm thử không gọi ra ngoài.
+  - *Thay đổi CSDL:* migration `0028_delivery_map.sql` thêm bảng `geocode_cache` và `driver_location`. Khi deploy phải chạy migration.
+  - *Header bảo mật:* `deploy/Caddyfile` và `frontend/apps/web/public/_headers` đổi `geolocation=()` thành `geolocation=(self)` và thêm `https://tile.openstreetmap.org` vào `img-src` (nạp ảnh bản đồ); cần deploy lại cả web lẫn Caddy. Ô bản đồ cũng gửi vùng đang xem tới máy chủ ảnh của OpenStreetMap.
+  - *Người giao ảo:* `monitor/staff/warehouse.mjs` (thủ kho và người giao, tài khoản `giaohang.ao@foodland.local`): lấy hàng đơn mới trong ngày, lên xe tối đa 3 đơn, chạy tới từng điểm giao và gửi vị trí mỗi 15 giây, rồi bấm Giao xong. Đơn nhập từ MISA cũ để nguyên.
+  - *Còn mở:* địa chỉ ghi chung chung hoặc ngoài Việt Nam không tra được (không có ghim, đếm vào "chưa có vị trí"); chưa có đường đi và thời gian dự kiến tới khách; trang Người giao chưa giữ màn hình sáng (cần để trang mở trên điện thoại).
+
+### Biểu tượng xe người giao trên bản đồ (21/12/2026)
+- Người giao tự chọn **Xe máy / Ô tô** ở Giao nhận → Người giao (nhớ trong trình duyệt, gửi kèm mỗi lần báo vị trí). Bản đồ vẽ biểu tượng xe tương ứng cạnh tên. Hệ thống chưa có dữ liệu phương tiện của nhân viên nên chọn ở đây `[GIẢ ĐỊNH]`; nếu sau này có trường phương tiện/biển số trên hồ sơ nhân viên thì chuyển sang dùng trường đó.
+- Migration `0029_driver_vehicle.sql`: thêm cột `driver_location.vehicle` (mặc định `motorbike`). Khi deploy phải chạy migration. Bản đồ chỉ hiện đơn đang giao (đơn khác xem ở tab Giám sát); bấm đúp đơn đang giao ở Giám sát mở bản đồ riêng đơn đó.
+- Biểu tượng xe trên bản đồ dùng hai ảnh người dùng cung cấp (xe máy giao hàng, xe tải), nền trong suốt, nhìn từ trên xuống: `frontend/apps/web/src/features/delivery/shipments/assets/driver-scooter.png`, `driver-truck.png` (đã cắt sát, cao gấp đôi cỡ hiển thị 44–48 px). Xe xoay theo hướng đang chạy (tính từ hai vị trí liên tiếp, chưa di chuyển thì quay về đơn gần nhất đang giao); tên người giao hiện khi rê chuột.
+- **Phương tiện chọn lúc bắt đầu giao (21/12/2026):** form "Bắt đầu giao" có thêm trường Phương tiện (Xe máy / Ô tô, mặc định xe máy), lưu ở `delivery_record.vehicle` (migration `0030_delivery_vehicle.sql`), hiện ở cột "Phương tiện" trang Đơn đi, chi tiết đơn và bản đồ. Hủy "Bắt đầu giao" thì xóa phương tiện; giao xong giữ nguyên. Đây là nguồn chính của biểu tượng xe: xe người giao dùng phương tiện của đơn đang giao, trang Người giao không còn ô chọn phương tiện (cột `driver_location.vehicle` chỉ còn là dự phòng cho người đang chia sẻ vị trí mà chưa có đơn).
+- **Cách vẽ đơn đang giao trên bản đồ:** người giao đã chia sẻ vị trí thì xe vẽ ở vị trí xe và điểm giao đánh dấu bằng ghim đỏ; chưa chia sẻ vị trí thì xe vẽ ngay tại điểm giao (không còn chấm tròn).
+- **Bản đồ theo người giao (21/12/2026):** bấm đúp đơn đang giao ở Giám sát mở bản đồ theo dõi **người giao của đơn đó** cùng tất cả đơn họ đang giao (không còn chỉ một đơn). Cột bên phải là thẻ từng người giao (phương tiện, tình trạng chia sẻ vị trí, số đơn đang giao / đã giao hôm nay); mở thẻ thì liệt kê đơn kèm trạng thái, thứ tự đơn trùng số trên ghim điểm giao. Tooltip trên xe và ghim ghi tên người giao, không ghi số chứng từ.
+- Bấm một đơn (trong danh sách hoặc ghim trên bản đồ) thì cột bên phải đổi hẳn sang chi tiết đơn đó (người giao, phương tiện, thời gian, hàng hóa trong đơn); nút "Quay lại danh sách" về danh sách người giao với người đó đang mở. Mở từ Giám sát thì lúc đầu vẫn hiện danh sách của người giao, đơn đã bấm được tô sáng.
+
+### Vai trò Vận chuyển (21/12/2026)
+- Vai trò `DELIVERY` "Vận chuyển" (migration `0031_role_delivery.sql`) có đúng một quyền mới `driver` (không có `delivery`): chỉ thấy tab Giao nhận → Người giao, không thấy Giám sát, Bản đồ, Đơn đi, Hàng về hay module nào khác. Backend lọc theo người giao: danh sách đơn chỉ gồm đơn đang giao hoặc đã giao có tên người giao trùng tên nhân viên (hoặc tên tài khoản) của họ; chỉ bấm được "Giao xong" đơn của mình; chỉ thấy vị trí của chính mình; các API giao nhận khác trả 403. `@Permission` nay nhận danh sách chức năng (một trong các chức năng đủ mức là được).
+- Tài khoản thử trên bản dev: `taixe@foodland.local` (người giao "Tài xế Thử", mật khẩu như tài khoản quản trị dev). **Tên người giao ghi trên đơn phải trùng tên tài khoản (hoặc nhân viên gắn với tài khoản) thì đơn mới hiện cho họ.** Khi deploy chạy migration 0031 rồi tạo tài khoản ở Hệ thống → Người dùng với vai trò Vận chuyển.
+- **Giao diện người giao cho điện thoại (21/12/2026):** tài khoản chỉ có quyền `driver` dùng khung riêng `DriverShell` (thanh trên gọn có tên và nút Thoát, không menu trái, không tab, cuộn cả trang, một cột rộng tối đa 720 px ở giữa, chừa vùng an toàn tai thỏ/thanh home). Trang Người giao: thẻ chia sẻ vị trí dính ở trên (giữ màn hình sáng bằng Wake Lock khi đang chia sẻ), số đơn đang giao/đã giao hôm nay, thẻ đơn chữ lớn, nút cao 48 px (Gọi khách, Chỉ đường, Giao xong), bấm xem hàng hóa trong đơn, danh sách đã giao hôm nay. Vai trò khác mở trang này vẫn trong khung đầy đủ.
+
+### Bảo vệ tài khoản: xác thực 2 yếu tố bằng email (21/12/2026)
+
+- `[XÁC NHẬN]` 21/12/2026: **không dùng ứng dụng Authenticator** (khó với nhân viên văn phòng), dùng **mã 6 số gửi về email**. Tùy chọn cho từng người, mặc định tắt.
+- **Bật:** Tài khoản của tôi → Bảo mật → Xác thực 2 yếu tố → Bật. Nhập mật khẩu, hệ thống gửi mã thử về email, nhập được mã mới bật (để chắc email nhận được thư, khỏi tự khóa mình).
+- **Đăng nhập:** nhập email, mật khẩu như cũ; tài khoản đã bật thì hiện bước "Nhập mã xác thực" (đủ 6 số tự gửi). Tick "Đây là máy của tôi" thì máy đó 30 ngày không hỏi lại. Có nút Gửi lại mã (cách nhau 60 giây, tối đa 5 lần) và Quay lại.
+- **Giới hạn:** mã hết hạn 10 phút, dùng một lần, sai quá 5 lần thì hủy (đăng nhập lại từ đầu); nhập sai mã tính vào giới hạn 10 lần sai trong 15 phút như sai mật khẩu; tối đa 10 mã mỗi giờ cho một người (chống gửi thư rác). Mã chỉ lưu dạng băm.
+- **Đổi mật khẩu** hoặc tắt 2 yếu tố thì các máy đã nhớ phải nhập mã lại. **Đang bật thì không đổi được email đăng nhập** (mã gửi về email đó).
+- **Không nhận được email nữa:** Quản trị chọn người đó ở Hệ thống → Quản lý người dùng → "Tắt 2 yếu tố" (ghi nhật ký); họ đăng nhập bằng mật khẩu rồi tự bật lại. Không có mã khôi phục, nên chỉ tắt giúp sau khi xác minh đúng người.
+- **Cần cấu hình gửi thư** trước khi ai đó bật được: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` trong `deploy/.env` (hướng dẫn ở `deploy/.env.example`; dùng Gmail thì phải tạo "Mật khẩu ứng dụng"). Chưa cấu hình: production báo "Chưa cấu hình gửi email" khi bật; dev chỉ ghi mã vào nhật ký máy chủ. **Nếu SMTP hỏng sau này, người đã bật 2 yếu tố sẽ không đăng nhập được trên máy lạ** cho tới khi sửa SMTP hoặc quản trị tắt giúp.
+- `[ĐỀ XUẤT]` bắt buộc với tài khoản Quản trị khi bắt đầu dùng ở công ty; chưa làm.
+- **Kiểm thử:** `backend/test/two-factor.test.ts` (bật, đăng nhập, mã sai, quá 5 lần, gửi lại, hết hạn, nhớ máy, đổi mật khẩu, khóa tạm, quản trị tắt giúp).

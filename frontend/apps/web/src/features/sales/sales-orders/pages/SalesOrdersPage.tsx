@@ -8,15 +8,17 @@ import {
   type SalesOrderVoucher,
 } from '@foodland/shared';
 import { useEmployees } from '@/features/catalog/employees';
-import { DataGrid, DetailGrid, useListGrid } from '@/shared/grid';
+import { DataGrid, DetailGrid, useListGrid, withCreator } from '@/shared/grid';
 import { useHotkey } from '@/shared/hooks/useHotkey';
-import { downloadCsv } from '@/shared/lib/download';
 import { fmtDate, fmtNumber, ISO_DATE } from '@/shared/lib/format';
 import { getPeriodRange } from '@/shared/lib/period';
 import { PeriodFilterBar, Tabs, Toolbar, useAppApi, type PeriodValue, type ToolbarAction } from '@/shared/ui';
+import { OrderHistory } from '../components/OrderHistory';
 import { SalesOrderFormModal, type SalesOrderFormMode } from '../components/SalesOrderFormModal';
 import { salesOrderColumns, salesOrderTotalRow, type SalesOrderLineRow } from '../config/lineColumns';
 import { useDeleteSalesOrder, useSalesOrders } from '../hooks/useSalesOrders';
+import { exportGrid } from '@/shared/grid/exportGrid';
+import { LinkedDocs } from '@/features/vouchers/linked-docs';
 
 type Row = SalesOrder & { totalLabel?: string; employeeName: string };
 
@@ -72,8 +74,8 @@ const voucherColumns: ColDef<SalesOrderVoucher>[] = [
 ];
 
 function initialPeriod(): PeriodValue {
-  const [from, to] = getPeriodRange('thisYear');
-  return { period: 'thisYear', from, to };
+  const [from, to] = getPeriodRange('monthToDate');
+  return { period: 'monthToDate', from, to };
 }
 const toParams = (value: PeriodValue): SalesOrderListParams => ({
   from: value.from.format(ISO_DATE),
@@ -101,7 +103,15 @@ export function SalesOrdersPage() {
   }, [list.data, employees.data]);
   const selected = rows.find((o) => o.id === selectedId);
 
-  const open = (mode: SalesOrderFormMode, id: string | null = null, draft?: SalesOrder) => setForm({ mode, id, draft });
+  /** Đơn đã giao xong và qua ngày thì không sửa (quy định tổ bán): báo lý do thay vì mở form sửa. */
+  const blocked = (mode: SalesOrderFormMode, id: string | null) => {
+    const why = mode === 'edit' ? rows.find((o) => o.id === id)?.lockedReason : '';
+    if (why) message.warning(why);
+    return Boolean(why);
+  };
+  const open = (mode: SalesOrderFormMode, id: string | null = null, draft?: SalesOrder) => {
+    if (!blocked(mode, id)) setForm({ mode, id, draft });
+  };
   useHotkey('f9', () => open('create'), form === null);
 
   const handleFetch = () => {
@@ -132,7 +142,7 @@ export function SalesOrdersPage() {
 
   const handleExport = () => {
     const api = apiRef.current;
-    if (api) downloadCsv('don-dat-hang', api.getDataAsCsv({ skipPinnedBottom: true }) ?? '');
+    if (api) exportGrid(api, 'don-dat-hang', 'Danh sách đơn đặt hàng');
   };
 
   const none = !selected;
@@ -143,7 +153,7 @@ export function SalesOrdersPage() {
     { key: 'delete', label: 'Xóa', icon: <DeleteOutlined />, danger: true, disabled: none, onClick: handleDelete },
     { key: 'copy', label: 'Nhân bản', icon: <CopyOutlined />, disabled: none, onClick: () => selected && open('create', null, selected) },
     { key: 'send', label: 'Gửi email, Zalo', icon: <MailOutlined />, disabled: none, onClick: () => message.info('Chức năng này chưa làm ở bước đầu.') },
-    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất file CSV (mở được bằng Excel)', onClick: handleExport },
+    { key: 'export', label: 'Xuất excel', icon: <FileExcelOutlined />, title: 'Xuất bảng đang hiện ra file Excel', onClick: handleExport },
     { key: 'clear-filter', label: 'Bỏ lọc cột', icon: <FilterOutlined />, onClick: () => apiRef.current?.setFilterModel(null) },
   ];
 
@@ -163,7 +173,7 @@ export function SalesOrdersPage() {
         <DataGrid<Row>
           {...gridProps}
           rowData={rows}
-          columnDefs={columns}
+          columnDefs={withCreator(columns)}
           defaultColDef={GRID_DEFAULT_COL_DEF}
           pinnedBottomRowData={totalRow}
           loading={list.isFetching}
@@ -202,6 +212,20 @@ export function SalesOrdersPage() {
                 />
               ),
             },
+            {
+              key: 'links',
+              label: 'Tham chiếu',
+              children: (
+                <div className="linked-panel">
+                  <LinkedDocs kind="salesOrder" id={selected && !selected.id.startsWith('__') ? selected.id : null} />
+                </div>
+              ),
+            },
+            {
+              key: 'history',
+              label: 'Lịch sử',
+              children: <OrderHistory orderId={selected && !selected.id.startsWith('__') ? selected.id : null} />,
+            },
           ]}
         />
       </div>
@@ -216,7 +240,7 @@ export function SalesOrdersPage() {
             setSelectedId(id);
             setForm((current) => current && { mode: current.mode, id });
           }}
-          onModeChange={(mode) => setForm((current) => current && { mode, id: mode === 'create' ? null : current.id })}
+          onModeChange={(mode) => setForm((current) => (current && !blocked(mode, current.id) ? { mode, id: mode === 'create' ? null : current.id } : current))}
           onClose={() => setForm(null)}
         />
       )}
